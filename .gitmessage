@@ -1,0 +1,26 @@
+# <Component>: <imperative summary, 50 chars max>
+#
+# ------------------------------------------------------------------
+# Body (required for anything beyond a trivial fix)
+# Explain WHAT changed and, more importantly, WHY.
+# Wrap every line at 72 characters.
+# The diff already shows HOW — do not describe it here.
+#
+# Component values: sync | ui | data | net | di | build | docs | infra
+# Omit the prefix only for repo-wide changes such as formatting.
+# ------------------------------------------------------------------
+#
+# Trailers (put last, one blank line above them):
+# Bug: <GitHub issue number, omit if none>
+# Test: <how the change was verified, e.g. "./gradlew :app:assembleDebug">
+#
+# A valid commit therefore looks like:
+#
+# sync: Retry full pull when SSE drops mid-session
+#
+# The phone trusted the last known revision after a socket error and
+# skipped the /sync call, so edits made while offline on the PC never
+# arrived. Always fetch a full diff once the stream closes.
+#
+# Bug: 41
+# Test: ./gradlew :app:assembleDebug; manual airplane-mode toggle

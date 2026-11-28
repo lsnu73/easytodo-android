@@ -1,0 +1,32 @@
+# Normalize line endings: LF in the repository and LF in the worktree.
+# Explicit so a machine with core.autocrlf=true cannot rewrite the project.
+* text=auto eol=lf
+
+# Shell scripts must stay LF or they break outside Windows.
+*.sh text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Source and config
+*.kt text
+*.kts text
+*.java text
+*.xml text
+*.json text
+*.md text
+*.properties text
+*.gradle text
+
+# Binaries
+*.webp binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.ttf binary
+*.otf binary
+*.so binary
+*.jar binary
+*.aar binary
+*.zip binary
+*.apk binary
