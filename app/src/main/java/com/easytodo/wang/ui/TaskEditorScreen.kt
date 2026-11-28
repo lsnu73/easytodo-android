@@ -58,8 +58,11 @@ fun TaskEditorScreen(
     var showDatePicker by remember(task?.id) { mutableStateOf(false) }
     var showTimePicker by remember(task?.id) { mutableStateOf(false) }
 
+    val initialDate = dueAtMillis?.let {
+        Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate()
+    } ?: LocalDate.now()
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = dueAtMillis ?: System.currentTimeMillis(),
+        initialSelectedDateMillis = initialDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
     )
     val timePickerState = rememberTimePickerState(
         initialHour = dueAtMillis?.let {
