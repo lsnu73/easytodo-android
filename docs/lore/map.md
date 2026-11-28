@@ -9,3 +9,12 @@
 - 关键依赖：界面 → `TaskRepository` → `TaskStorage`；`TaskQueries` 依赖 `TodoTask` 的完成与删除时间戳。
 - 代码索引：见 [atlas/features/本地任务管理.md](../../atlas/features/本地任务管理.md)
 - 易错点：修改 `TodoTask` 字段时必须同时检查 JSON 兼容性和查询排序；只改界面状态不经过 Repository 会绕过持久化。
+
+## 任务界面模块  `app/src/main/java/com/easytodo/wang/ui/`
+
+- 职责：展示任务列表、搜索筛选、回收站和全屏编辑表单。
+- 对外暴露：`EasyTodoApp` 与 `TaskEditorScreen`。
+- 关键依赖：Compose 页面 → `TaskViewModel` → `TaskRepository`；筛选标签与 `TaskFilter` 枚举一一对应。
+- 代码索引：见 [atlas/features/手机端任务列表与编辑.md](../../atlas/features/手机端任务列表与编辑.md)
+- 决策依据：见 [decisions/2026-11-29-手机端采用单列列表与全屏编辑.md](decisions/2026-11-29-手机端采用单列列表与全屏编辑.md)
+- 易错点：新增筛选条件时必须同时更新 `TaskFilter`、查询逻辑和页面标签；编辑页必须通过 ViewModel 保存，不能直接访问存储。

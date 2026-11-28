@@ -15,7 +15,7 @@
 
 | 路径 | 内容 | 何时创建 | 是否必须保留 | 卸载 / 退出时是否清除 |
 |---|---|---|---|---|
-| /data/user/0/com.easytodo.wang/files/tasks.json | 本地任务列表 | 界面接入后首次写入时 | 是 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/tasks.json | 本地任务列表 | 首次保存或修改任务时 | 是 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/tasks.json.tmp | 写入临时文件 | 每次保存时 | 否 | 正常替换后删除 |
 | /data/user/0/com.easytodo.wang/files/tasks.corrupt-*.json | 损坏任务文件备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
 
@@ -49,5 +49,5 @@
 
 ## 已知限制
 
-- 当前只有数据层，界面接入前不会创建任务文件。
+- 应用启动不会创建任务文件，首次保存或修改任务时创建。
 - 没有云端备份；卸载或清除应用数据会丢失本地任务。

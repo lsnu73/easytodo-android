@@ -1,0 +1,12 @@
+package com.easytodo.wang
+
+import android.app.Application
+import com.easytodo.wang.data.JsonTaskStorage
+import com.easytodo.wang.data.TaskRepository
+import java.io.File
+
+class EasyTodoApplication : Application() {
+    val taskRepository: TaskRepository by lazy {
+        TaskRepository(JsonTaskStorage(File(filesDir, "tasks.json")))
+    }
+}

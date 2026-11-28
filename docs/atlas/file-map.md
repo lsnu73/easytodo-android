@@ -17,11 +17,19 @@ app/
             └── com/
                 └── easytodo/
                     └── wang/
-                        └── data/
-                            ├── TaskQueries.kt — [本地任务管理] 筛选、搜索与排序
-                            ├── TaskRepository.kt — [本地任务管理] 状态发布与串行写入
-                            ├── TaskStorage.kt — [本地任务管理] JSON 文件持久化与损坏备份
-                            └── TodoTask.kt — [本地任务管理] 任务字段与状态判断
+                        ├── EasyTodoApplication.kt — [手机端任务列表与编辑] 提供本地 Repository（次：本地任务管理）
+                        ├── MainActivity.kt — [手机端任务列表与编辑] 创建 ViewModel 和根页面
+                        ├── data/
+                        │   ├── TaskQueries.kt — [本地任务管理] 筛选、搜索与排序
+                        │   ├── TaskRepository.kt — [本地任务管理] 状态发布与串行写入
+                        │   ├── TaskStorage.kt — [本地任务管理] JSON 文件持久化与损坏备份
+                        │   └── TodoTask.kt — [本地任务管理] 任务字段与状态判断
+                        └── ui/
+                            ├── TaskEditorScreen.kt — [手机端任务列表与编辑] 全屏编辑和时间选择
+                            ├── TaskScreens.kt — [手机端任务列表与编辑] 列表、筛选、回收站和撤销
+                            ├── TaskViewModel.kt — [手机端任务列表与编辑] 合并任务、筛选和搜索状态（次：本地任务管理）
+                            └── theme/
+                                └── Theme.kt — [手机端任务列表与编辑] 日间与夜间主题
 ```
 <!-- file-tree:end -->
 
@@ -33,3 +41,9 @@ app/
 | `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt` | [本地任务管理](features/本地任务管理.md) | — | 状态发布与串行写入 |
 | `app/src/main/java/com/easytodo/wang/data/TaskStorage.kt` | [本地任务管理](features/本地任务管理.md) | — | JSON 文件持久化与损坏备份 |
 | `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | [本地任务管理](features/本地任务管理.md) | — | 筛选、搜索与排序 |
+| `app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 本地任务管理 | 提供本地 Repository |
+| `app/src/main/java/com/easytodo/wang/MainActivity.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 创建 ViewModel 和根页面 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 本地任务管理 | 合并任务、筛选和搜索状态 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 列表、筛选、回收站和撤销 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 全屏编辑和时间选择 |
+| `app/src/main/java/com/easytodo/wang/ui/theme/Theme.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 日间与夜间主题 |

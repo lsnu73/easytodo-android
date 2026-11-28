@@ -19,7 +19,7 @@ git config commit.template .gitmessage
 
 ## 启动
 
-在 Android Studio 中打开仓库根目录，选择 `app` 配置并连接 Android 9 或更高版本设备。当前 `MainActivity` 显示静态首页。
+在 Android Studio 中打开仓库根目录，选择 `app` 配置并连接 Android 9 或更高版本设备。启动后显示任务列表，可搜索、筛选、添加和编辑任务。
 
 ## 常用命令
 

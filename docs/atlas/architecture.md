@@ -7,20 +7,21 @@
 | 层 | 选型 | 版本 | 备注 |
 |---|---|---|---|
 | 语言 | Kotlin | 2.4.21 | JVM 目标 21 |
-| 界面 | Jetpack Compose、Material 3 | BOM 2026.11.01 | 当前仍为静态首页 |
+| 界面 | Jetpack Compose、Material 3 | BOM 2026.11.01 | 单列任务列表与全屏编辑 |
 | 本地存储 | JSON 文件 | kotlinx.serialization 1.13.0 | 临时文件同步后原子替换 |
 | 异步 | Kotlin 协程 | 随依赖传递 | Repository 使用 `Mutex` 串行写入 |
 | 数据库 | 空 | — | 当前没有引入 Room |
 
 ## 分层与模块
 
-界面层负责展示与输入，`TaskRepository` 负责任务状态和写入顺序，`TaskStorage` 负责 JSON 文件读写，`TaskQueries` 负责筛选与排序。当前界面尚未接入 Repository。
+界面层负责展示与输入，`TaskViewModel` 合并任务、筛选和搜索状态，`TaskRepository` 负责任务状态和写入顺序，`TaskStorage` 负责 JSON 文件读写，`TaskQueries` 负责筛选与排序。
 
 ## 目录结构
 
 | 目录 | 职责 | 不该放什么 |
 |---|---|---|
 | `app/src/main/java/com/easytodo/wang/data/` | 任务模型、持久化、状态仓库、查询 | Compose 界面代码 |
+| `app/src/main/java/com/easytodo/wang/ui/` | ViewModel、任务列表、编辑页面和主题 | 直接读写任务文件 |
 | `app/src/main/java/com/easytodo/wang/` | Activity 与应用入口 | 任务业务规则 |
 | `app/src/main/res/` | 字符串、主题、图标与备份规则 | 业务数据 |
 | `app/src/test/` | 数据层单元测试 | Android 仪器测试 |
@@ -30,7 +31,8 @@
 | 库 | 用途 | 引入原因（一句话） | 注意事项 |
 |---|---|---|---|
 | kotlinx.serialization | 任务 JSON 编解码 | 与现有 Kotlin 技术栈一致 | 字段变更需保持旧文件可读 |
-| Jetpack Compose | 安卓界面 | 项目基线已启用 | 后续页面统一使用 Material 3 |
+| Jetpack Compose | 安卓界面 | 项目基线已启用 | 页面统一使用 Material 3 |
+| Material Icons Core | 界面图标 | 提供返回、搜索、添加和删除图标 | 当前只使用核心图标 |
 | Hilt | 依赖注入 | 项目基线已启用 | 当前业务尚未接入 |
 
 ## 配置与环境变量
