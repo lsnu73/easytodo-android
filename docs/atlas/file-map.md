@@ -1,0 +1,35 @@
+# 文件 → 功能 反查表
+
+> 只收录有业务含义的源文件。自动生成文件、测试、构建脚本、纯配置不在此列。
+> 表格是唯一数据源；目录树由 project-atlas-write 的 render-file-map-tree.sh 生成，不要手改。
+> 树只包含表格登记的文件与路径上的中间目录，不是全量目录树。
+> 一个文件只登记一行；主归属放第二列，其余放第三列。
+> 功能文档名用中文，链接必须与实际文件名一致；单元格内避免半角 |，需要时用全角 ｜。
+
+## 按目录浏览
+
+<!-- file-tree:start -->
+```text
+app/
+└── src/
+    └── main/
+        └── java/
+            └── com/
+                └── easytodo/
+                    └── wang/
+                        └── data/
+                            ├── TaskQueries.kt — [本地任务管理] 筛选、搜索与排序
+                            ├── TaskRepository.kt — [本地任务管理] 状态发布与串行写入
+                            ├── TaskStorage.kt — [本地任务管理] JSON 文件持久化与损坏备份
+                            └── TodoTask.kt — [本地任务管理] 任务字段与状态判断
+```
+<!-- file-tree:end -->
+
+## 文件 → 功能 反查表（唯一数据源）
+
+| 文件 | 主归属功能 | 次要归属 | 说明 |
+|---|---|---|---|
+| `app/src/main/java/com/easytodo/wang/data/TodoTask.kt` | [本地任务管理](features/本地任务管理.md) | — | 任务字段与状态判断 |
+| `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt` | [本地任务管理](features/本地任务管理.md) | — | 状态发布与串行写入 |
+| `app/src/main/java/com/easytodo/wang/data/TaskStorage.kt` | [本地任务管理](features/本地任务管理.md) | — | JSON 文件持久化与损坏备份 |
+| `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | [本地任务管理](features/本地任务管理.md) | — | 筛选、搜索与排序 |
