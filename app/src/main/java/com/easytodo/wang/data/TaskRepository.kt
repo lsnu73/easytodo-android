@@ -8,12 +8,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.time.ZoneId
 import java.util.UUID
 
 class TaskRepository(
     private val storage: TaskStorage,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val zoneId: ZoneId = ZoneId.systemDefault(),
+    val holidayCalendar: HolidayCalendar = WeekendHolidayCalendar,
 ) {
     private val mutex = Mutex()
     private val mutableTasks = MutableStateFlow<List<TodoTask>>(emptyList())
@@ -29,6 +32,11 @@ class TaskRepository(
         title: String,
         note: String = "",
         dueAtMillis: Long? = null,
+        reminder: ReminderRule = ReminderRule(),
+        recurrence: RecurrenceRule = RecurrenceRule.NONE,
+        parentId: String? = null,
+        kind: TaskKind = TaskKind.TASK,
+        prerequisiteIds: List<String> = emptyList(),
     ): TodoTask {
         require(title.isNotBlank()) { "Task title cannot be blank" }
         val now = nowMillis()
@@ -39,6 +47,11 @@ class TaskRepository(
             dueAtMillis = dueAtMillis,
             createdAtMillis = now,
             updatedAtMillis = now,
+            reminder = reminder,
+            recurrence = recurrence,
+            parentId = parentId,
+            kind = kind,
+            prerequisiteIds = prerequisiteIds,
         )
         mutate { tasks -> tasks + task }
         return task
@@ -49,6 +62,8 @@ class TaskRepository(
         title: String,
         note: String,
         dueAtMillis: Long?,
+        reminder: ReminderRule = ReminderRule(),
+        recurrence: RecurrenceRule = RecurrenceRule.NONE,
     ) {
         require(title.isNotBlank()) { "Task title cannot be blank" }
         mutate { tasks ->
@@ -60,6 +75,8 @@ class TaskRepository(
                         note = note.trim(),
                         dueAtMillis = dueAtMillis,
                         updatedAtMillis = now,
+                        reminder = reminder,
+                        recurrence = recurrence,
                     )
                 } else {
                     task
@@ -72,20 +89,86 @@ class TaskRepository(
         val now = nowMillis()
         tasks.map { task ->
             if (task.id == id && !task.isDeleted) {
-                task.copy(
-                    completedAtMillis = if (completed) now else null,
-                    updatedAtMillis = now,
-                )
+                val nextOccurrence = if (completed && task.recurrence != RecurrenceRule.NONE) {
+                    RecurrenceCalculator.nextOccurrence(
+                        baseTimeMillis = task.dueAtMillis ?: now,
+                        rule = task.recurrence,
+                        zoneId = zoneId,
+                        holidayCalendar = holidayCalendar,
+                    )
+                } else {
+                    null
+                }
+                when {
+                    nextOccurrence != null -> task.copy(
+                        dueAtMillis = nextOccurrence,
+                        completedAtMillis = null,
+                        updatedAtMillis = now,
+                    )
+                    else -> task.copy(
+                        completedAtMillis = if (completed) now else null,
+                        updatedAtMillis = now,
+                    )
+                }
             } else {
                 task
             }
         }
     }
 
-    suspend fun deleteTask(id: String) = mutate { tasks ->
+    suspend fun setPrerequisites(id: String, prerequisiteIds: List<String>) = mutate { tasks ->
+        val errors = TaskRelations.validatePrerequisites(id, prerequisiteIds, tasks)
+        require(errors.isEmpty()) { errors.first() }
         val now = nowMillis()
         tasks.map { task ->
-            if (task.id == id) {
+            if (task.id == id && !task.isDeleted) {
+                task.copy(prerequisiteIds = prerequisiteIds.distinct(), updatedAtMillis = now)
+            } else {
+                task
+            }
+        }
+    }
+
+    suspend fun setParent(id: String, parentId: String?) = mutate { tasks ->
+        require(parentId == null || parentId != id) { "不能把自己设为父任务" }
+        val candidate = (tasks.firstOrNull { it.id == id } ?: error("任务不存在")).copy(parentId = parentId)
+        val updated = tasks.map { if (it.id == id) candidate else it }
+        if (parentId != null) {
+            require(updated.any { it.id == parentId && !it.isDeleted }) { "父任务不存在或已删除" }
+            var cursor: String? = parentId
+            val visited = mutableSetOf<String>()
+            while (cursor != null && visited.add(cursor)) {
+                require(cursor != id) { "父子关系会形成循环" }
+                cursor = updated.firstOrNull { it.id == cursor }?.parentId
+            }
+        }
+        val now = nowMillis()
+        updated.map { if (it.id == id) it.copy(updatedAtMillis = now) else it }
+    }
+
+    suspend fun removeCanvasRelations(id: String, remainingCardIds: Set<String>) = mutate { tasks ->
+        tasks.map { task ->
+            when {
+                task.id == id -> task.copy(parentId = null, prerequisiteIds = emptyList())
+                task.id in remainingCardIds -> task.copy(
+                    parentId = task.parentId?.takeUnless { it == id },
+                    prerequisiteIds = task.prerequisiteIds - id,
+                )
+                else -> task
+            }
+        }
+    }
+
+    suspend fun deleteTask(id: String) = mutate { tasks ->
+        val now = nowMillis()
+        val ids = mutableSetOf(id)
+        var changed = true
+        while (changed) {
+            changed = false
+            tasks.forEach { task -> if (task.parentId in ids && ids.add(task.id)) changed = true }
+        }
+        tasks.map { task ->
+            if (task.id in ids) {
                 task.copy(deletedAtMillis = now, updatedAtMillis = now)
             } else {
                 task
@@ -95,8 +178,14 @@ class TaskRepository(
 
     suspend fun restoreTask(id: String) = mutate { tasks ->
         val now = nowMillis()
+        val ids = mutableSetOf(id)
+        var changed = true
+        while (changed) {
+            changed = false
+            tasks.forEach { task -> if (task.parentId in ids && ids.add(task.id)) changed = true }
+        }
         tasks.map { task ->
-            if (task.id == id && task.isDeleted) {
+            if (task.id in ids && task.isDeleted) {
                 task.copy(deletedAtMillis = null, updatedAtMillis = now)
             } else {
                 task
@@ -105,6 +194,29 @@ class TaskRepository(
     }
 
     suspend fun emptyTrash() = mutate { tasks -> tasks.filterNot { it.isDeleted } }
+
+    suspend fun addGeneratedTasks(tasks: List<AiTaskDraft>): List<TodoTask> {
+        require(tasks.isNotEmpty())
+        return mutate { current ->
+            val now = nowMillis()
+            val ids = tasks.associate { draft -> draft.clientId to UUID.randomUUID().toString() }
+            val created = tasks.map { draft ->
+                TodoTask(
+                    id = requireNotNull(ids[draft.clientId]),
+                    title = draft.title.trim(),
+                    note = draft.note.trim(),
+                    dueAtMillis = draft.dueAtMillis,
+                    createdAtMillis = now,
+                    updatedAtMillis = now,
+                    reminder = draft.reminder,
+                    recurrence = draft.recurrence,
+                    parentId = draft.parentClientId?.let { ids[it] },
+                    kind = draft.kind,
+                )
+            }
+            current + created
+        }
+    }
 
     private suspend fun mutate(transform: (List<TodoTask>) -> List<TodoTask>): List<TodoTask> =
         withContext(dispatcher) {
@@ -117,6 +229,7 @@ class TaskRepository(
         }
 }
 
-fun activeTaskOrder(): Comparator<TodoTask> = compareBy<TodoTask> { it.dueAtMillis == null }
+fun activeTaskOrder(): Comparator<TodoTask> = compareBy<TodoTask> { if (it.kind == TaskKind.TASK) 0 else 1 }
+    .thenBy { it.dueAtMillis == null }
     .thenBy { it.dueAtMillis ?: Long.MAX_VALUE }
     .thenByDescending { it.updatedAtMillis }

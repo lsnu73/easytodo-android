@@ -48,6 +48,83 @@ class TaskQueriesTest {
     }
 
     @Test
+    fun todayAndTomorrowIncludeFutureRecurringOccurrences() {
+        val recurring = task(
+            title = "每日站会",
+            dueAtMillis = atDate(today.minusDays(1)),
+            recurrence = RecurrenceRule.DAILY,
+        )
+
+        val todayTasks = TaskQueries.filterTasks(
+            listOf(recurring),
+            TaskFilter.TODAY,
+            nowMillis = now,
+            zoneId = zoneId,
+        )
+        val tomorrowTasks = TaskQueries.filterTasks(
+            listOf(recurring),
+            TaskFilter.TOMORROW,
+            nowMillis = now,
+            zoneId = zoneId,
+        )
+
+        assertEquals(listOf("每日站会"), todayTasks.map { it.title })
+        assertEquals(atDate(today), todayTasks.single().dueAtMillis)
+        assertEquals(listOf("每日站会"), tomorrowTasks.map { it.title })
+        assertEquals(atDate(today.plusDays(1)), tomorrowTasks.single().dueAtMillis)
+    }
+
+    @Test
+    fun nextSevenDaysExpandsOneRecurringTaskPerOccurrence() {
+        val recurring = task(
+            title = "每天吃药",
+            dueAtMillis = atDate(today),
+            recurrence = RecurrenceRule.DAILY,
+        )
+
+        val tasks = TaskQueries.filterTasks(
+            listOf(recurring),
+            TaskFilter.NEXT_7_DAYS,
+            nowMillis = now,
+            zoneId = zoneId,
+        )
+
+        assertEquals(7, tasks.size)
+        assertEquals(
+            (0L..6L).map { atDate(today.plusDays(it)) },
+            tasks.map { it.dueAtMillis },
+        )
+        assertTrue(tasks.all { it.id == recurring.id })
+    }
+
+    @Test
+    fun calendarQueriesExpandFutureOccurrencesWithoutChangingStoredTask() {
+        val recurring = task(
+            title = "每周复盘",
+            dueAtMillis = atDate(today),
+            recurrence = RecurrenceRule.WEEKLY,
+        )
+        val nextWeek = today.plusWeeks(1)
+
+        val onDate = TaskQueries.tasksOnDate(
+            listOf(recurring),
+            nextWeek,
+            zoneId = zoneId,
+        )
+        val inRange = TaskQueries.expandCalendarTasks(
+            listOf(recurring),
+            today,
+            nextWeek,
+            zoneId = zoneId,
+        )
+
+        assertEquals(listOf("每周复盘"), onDate.map { it.title })
+        assertEquals(atDate(nextWeek), onDate.single().dueAtMillis)
+        assertEquals(listOf(atDate(today), atDate(nextWeek)), inRange.map { it.dueAtMillis })
+        assertEquals(atDate(today), recurring.dueAtMillis)
+    }
+
+    @Test
     fun searchMatchesTitleAndNoteIgnoringCase() {
         val tasks = listOf(task("Weekly Report", null, note = "Write Summary"))
 
@@ -65,6 +142,7 @@ class TaskQueriesTest {
         note: String = "",
         completed: Boolean = false,
         deleted: Boolean = false,
+        recurrence: RecurrenceRule = RecurrenceRule.NONE,
     ) = TodoTask(
         id = title,
         title = title,
@@ -74,5 +152,6 @@ class TaskQueriesTest {
         updatedAtMillis = 1L,
         completedAtMillis = if (completed) 2L else null,
         deletedAtMillis = if (deleted) 3L else null,
+        recurrence = recurrence,
     )
 }

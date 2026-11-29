@@ -1,0 +1,92 @@
+package com.easytodo.wang.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+
+class TaskListPresentationTest {
+    private val zone = ZoneId.of("Asia/Shanghai")
+    private val today = LocalDate.of(2026, 11, 29)
+    private val now = today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+
+    @Test
+    fun todayPlacesCompletedTasksInTrailingGroup() {
+        val active = task("active", today.atTime(15, 0))
+        val completed = task("completed", today.atTime(9, 0), completed = true)
+        val presentation = TaskListPresentation.build(listOf(active, completed), TaskFilter.TODAY, nowMillis = now, zoneId = zone)
+        assertEquals(
+            listOf("active", "已完成", "completed"),
+            presentation.items.map {
+                when (it) {
+                    is TaskListItem.Group -> it.title
+                    is TaskListItem.Task -> it.task.title
+                }
+            },
+        )
+    }
+
+    @Test
+    fun tomorrowAndWeekUseOccurrenceDatesForGrouping() {
+        val recurring = task("daily", today.atTime(8, 0), recurrence = RecurrenceRule.DAILY)
+        val tomorrow = TaskListPresentation.build(listOf(recurring), TaskFilter.TOMORROW, nowMillis = now, zoneId = zone)
+        val week = TaskListPresentation.build(listOf(recurring), TaskFilter.NEXT_7_DAYS, nowMillis = now, zoneId = zone)
+        assertEquals(today.plusDays(1).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(), tomorrow.items.filterIsInstance<TaskListItem.Task>().single().task.dueAtMillis)
+        assertEquals(7, week.items.filterIsInstance<TaskListItem.Task>().size)
+        assertEquals(7, week.items.filterIsInstance<TaskListItem.Group>().size)
+        assertEquals(7, week.chips.values.map { it.first().text }.toSet().size)
+        assertTrue(week.chips.values.any { it.first().text == "11/30 08:00" })
+    }
+
+    @Test
+    fun chipsFollowDesktopOrderAndOverdueColor() {
+        val task = task("step", today.atTime(8, 0), recurrence = RecurrenceRule.DAILY, kind = TaskKind.STEP).copy(
+            reminder = ReminderRule(ReminderMode.BEFORE_5_MINUTES),
+            prerequisiteIds = listOf("before"),
+            parentId = "root",
+        )
+        val chips = TaskListPresentation.chips(task, listOf(task("root", today.atTime(7, 0)), task), now, zone)
+        assertEquals(listOf("08:00", "⏰ 提前5分钟", "↻ 每天", "1/1", "⛓ 有先后"), chips.map { it.text })
+        assertTrue(chips.first().overdue)
+    }
+
+    @Test
+    fun parentRowShowsStepProgressAfterIndexChips() {
+        val parent = task("parent", today.atTime(7, 0))
+        val first = task("first", today.atTime(8, 0), kind = TaskKind.STEP).copy(parentId = parent.id, completedAtMillis = now)
+        val second = task("second", today.atTime(9, 0), kind = TaskKind.STEP).copy(parentId = parent.id)
+        val chips = TaskListPresentation.chips(parent, listOf(parent, first, second), now, zone)
+        assertEquals("▤ 1/2 步", chips.single().text)
+    }
+
+    @Test
+    fun blockedTasksAreHiddenButCompletedTasksRemainVisible() {
+        val prerequisite = task("before", today.atTime(13, 0))
+        val blocked = task("blocked", today.atTime(15, 0), prerequisiteIds = listOf("before"))
+        val hidden = TaskListPresentation.build(listOf(prerequisite, blocked), TaskFilter.TODAY, nowMillis = now, zoneId = zone)
+        assertTrue(hidden.items.none { it is TaskListItem.Task && it.task.id == "blocked" })
+        val completed = blocked.copy(completedAtMillis = now)
+        val visible = TaskListPresentation.build(listOf(prerequisite, completed), TaskFilter.TODAY, nowMillis = now, zoneId = zone)
+        assertTrue(visible.items.any { it is TaskListItem.Task && it.task.id == "blocked" })
+    }
+
+    private fun task(
+        id: String,
+        due: java.time.LocalDateTime,
+        completed: Boolean = false,
+        recurrence: RecurrenceRule = RecurrenceRule.NONE,
+        kind: TaskKind = TaskKind.TASK,
+        prerequisiteIds: List<String> = emptyList(),
+    ) = TodoTask(
+        id = id,
+        title = id,
+        dueAtMillis = due.atZone(zone).toInstant().toEpochMilli(),
+        createdAtMillis = 1L,
+        updatedAtMillis = 1L,
+        completedAtMillis = if (completed) now else null,
+        recurrence = recurrence,
+        kind = kind,
+        prerequisiteIds = prerequisiteIds,
+    )
+}

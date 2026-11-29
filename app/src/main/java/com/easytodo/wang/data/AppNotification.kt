@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 enum class NotificationKind(val label: String) {
     TODO_DUE("待办到期"),
     OVERDUE("待办逾期"),
+    REMINDER("任务提醒"),
     SOFTWARE_ERROR("系统错误"),
     AI_CONFIGURATION("AI 配置错误"),
     REMINDER_SCAN("提醒扫描异常"),

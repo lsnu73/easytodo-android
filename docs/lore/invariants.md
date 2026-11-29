@@ -31,3 +31,18 @@
   - 违反代价：滚动容器吞掉空白点击导致无法收纸，或点击任务、日期时刚打开的纸被立即关闭。
   - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:707` 的 `onBlankPaperTap` 在 `PointerEventPass.Final` 检查抬手事件是否已被消费；`selectTask` 和 `selectDate` 处理任务与日期点击。
   - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
+
+- **INV-007** 写入前置或父子关系前必须拒绝自引用、重复前置、不存在或已删除任务，以及循环依赖。
+  - 违反代价：任务永久无法执行，或删除任务后留下指向不存在任务的依赖。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:85` 的 `validatePrerequisites`；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:119` 的 `setPrerequisites` 和 `:132` 的 `setParent`。
+  - 代码索引：见 [atlas/features/分步任务与依赖.md](../../atlas/features/分步任务与依赖.md)
+
+- **INV-008** API Key 不得以明文持久化；用户参数不得覆盖 AI 请求的传输专属字段。
+  - 违反代价：配置文件泄露会暴露密钥，用户参数可能破坏消息、模型或结构化输出格式。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/ai/AiKeyCipher.kt:17` 的加密实现；`app/src/main/java/com/easytodo/wang/data/ai/AiConfigRepository.kt:111` 保存前清空明文字段；`app/src/main/java/com/easytodo/wang/data/ai/AiRequestBodyComposer.kt:13` 的受保护字段集合。
+  - 代码索引：见 [atlas/features/AI任务生成.md](../../atlas/features/AI任务生成.md)
+
+- **INV-009** AI 成功结果和本地降级结果都必须通过 `TaskRepository` 写入，不得绕过串行持久化直接更新界面。
+  - 违反代价：生成任务可能丢失或与其他写入互相覆盖，失败降级也会破坏原有任务保存流程。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt:42` 的生成入口和 `:93` 的本地降级；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:198` 的批量写入。
+  - 代码索引：见 [atlas/features/AI任务生成.md](../../atlas/features/AI任务生成.md)

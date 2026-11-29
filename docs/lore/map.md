@@ -19,7 +19,23 @@
 - 决策依据：见 [decisions/2026-11-29-手机端复刻桌面纸张布局.md](decisions/2026-11-29-手机端复刻桌面纸张布局.md)
 - 易错点：新增纸张时必须同步修改 `PaperView`、ViewModel 数量统计和舞台槽位；编辑纸必须通过 ViewModel 保存，不能直接访问存储。
 - 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。
-- 解析依赖：`TaskEditorScreen` 使用 `NaturalTimeParser` 清理标题并显示提醒/重复提示，但 `TodoTask` 尚无对应字段；增加提醒或重复功能时必须同时扩展模型、存储和解析结果保存路径。
+- 解析依赖：`TaskEditorScreen` 使用 `NaturalTimeParser` 清理标题并显示提醒/重复提示；保存路径必须同时写入 `TodoTask` 的时间、提醒和重复字段，不能只更新界面状态。
+
+## AI 配置与生成模块  `app/src/main/java/com/easytodo/wang/data/ai/`
+
+- 职责：保存厂商配置、加密 API Key、请求模型列表和生成任务。
+- 对外暴露：`AiConfigRepository.config` 与 `AiTaskGenerator.generate`。
+- 关键依赖：设置页和生成器共用同一份配置；生成结果必须通过 `TaskRepository` 写入，本地降级也不能绕过。
+- 代码索引：见 [atlas/features/AI任务生成.md](../../atlas/features/AI任务生成.md)
+- 易错点：修改请求字段时必须同步检查传输专属字段保护和 `response_format` 降级；修改密钥存储方式时必须检查明文迁移和跨设备恢复限制。
+
+## 画布与任务关系模块  `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt`
+
+- 职责：展示任务卡片和关系，持久化画布布局。
+- 对外暴露：`CanvasPaper` 的放置、连线、断开和移除回调。
+- 关键依赖：画布关系通过 `TaskRelations` 校验后写入 `TaskRepository`；移除卡片只清理关系，不删除任务。
+- 代码索引：见 [atlas/features/画布视图.md](../../atlas/features/画布视图.md)
+- 易错点：新增关系边时必须同时更新校验、断开逻辑和移除卡片时的清理；布局字段变化需要保持 canvas-layout.json 兼容。
 
 ## 通知模块  `app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt`
 

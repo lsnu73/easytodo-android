@@ -1,8 +1,10 @@
 package com.easytodo.wang.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,38 +15,75 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.easytodo.wang.data.TodoTask
+import com.easytodo.wang.data.holiday.HolidayCalendar
+import com.easytodo.wang.data.holiday.HolidayKind
+import com.easytodo.wang.data.holiday.HolidayState
+import com.easytodo.wang.data.holiday.ManualFetchResult
+import com.easytodo.wang.data.holiday.badgeText
 import com.easytodo.wang.ui.theme.EasyTodoColors
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlin.math.abs
 
 @Composable
 fun CalendarPaper(
     tasks: List<TodoTask>,
     selectedDate: LocalDate?,
     onDateSelected: (LocalDate) -> Unit,
+    holidayCalendar: HolidayCalendar? = null,
+    onMessage: (String) -> Unit = {},
 ) {
     var month by remember { mutableStateOf(YearMonth.now()) }
     val today = LocalDate.now()
+    val context = LocalContext.current
+    val effectiveHolidayCalendar = holidayCalendar ?: remember(context.applicationContext) {
+        HolidayCalendar.fromContext(context.applicationContext)
+    }
+    val holidayState by effectiveHolidayCalendar.state.collectAsState()
+    LaunchedEffect(effectiveHolidayCalendar, month.year) {
+        effectiveHolidayCalendar.ensureYear(month.year)
+    }
     val zoneId = ZoneId.systemDefault()
     val firstOffset = (month.atDay(1).dayOfWeek.value + 6) % 7
+    val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
     val tasksByDay = tasks.groupBy { task ->
         task.dueAtMillis?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
     }
@@ -52,42 +91,84 @@ fun CalendarPaper(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 54.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+            .background(EasyTodoColors.Paper)
+            .testTag("calendar-paper"),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(66.dp)
+                .drawBehind {
+                    drawRect(EasyTodoColors.Red)
+                    drawCalendarBindings()
+                }
+                .padding(start = 18.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(30.dp).clip(CircleShape)
-                    .background(Color(0xFFFFFDF6))
-                    .border(1.dp, EasyTodoColors.Red, CircleShape)
-                    .clickable { month = month.minusMonths(1) },
-                contentAlignment = Alignment.Center,
-            ) { Text("‹", color = EasyTodoColors.Red, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.titleMedium) }
+            Text(
+                text = "历",
+                color = EasyTodoColors.PaperText,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Text(
+                text = "日历",
+                modifier = Modifier.padding(start = 10.dp),
+                color = EasyTodoColors.PaperText,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Box(modifier = Modifier.weight(1f))
+            HolidayRefreshButton(
+                calendar = effectiveHolidayCalendar,
+                state = holidayState,
+                year = month.year,
+                onMessage = onMessage,
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MonthButton(
+                label = "‹",
+                description = "上个月",
+                onClick = { month = month.minusMonths(1) },
+            )
             Text(
                 text = "${month.year} 年 ${month.monthValue} 月",
-                modifier = Modifier.padding(horizontal = 14.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("calendar-month-title"),
                 color = EasyTodoColors.Red,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Black,
-                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleLarge,
             )
-            Box(
-                modifier = Modifier.size(30.dp).clip(CircleShape)
-                    .background(Color(0xFFFFFDF6))
-                    .border(1.dp, EasyTodoColors.Red, CircleShape)
-                    .clickable { month = month.plusMonths(1) },
-                contentAlignment = Alignment.Center,
-            ) { Text("›", color = EasyTodoColors.Red, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.titleMedium) }
+            MonthButton(
+                label = "›",
+                description = "下个月",
+                onClick = { month = month.plusMonths(1) },
+            )
         }
-        Row(modifier = Modifier.fillMaxWidth().height(24.dp)) {
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .height(24.dp),
+        ) {
             listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { index, label ->
                 Text(
                     text = label,
                     modifier = Modifier.weight(1f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = TextAlign.Center,
                     color = if (index >= 5) EasyTodoColors.Red else EasyTodoColors.Ink2,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
@@ -95,11 +176,44 @@ fun CalendarPaper(
                 )
             }
         }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .border(1.dp, EasyTodoColors.PaperBorder),
+                .padding(horizontal = 12.dp)
+                .padding(top = 4.dp, bottom = 12.dp)
+                .border(1.dp, EasyTodoColors.PaperBorder)
+                .pointerInput(swipeThresholdPx) {
+                    var totalDrag = 0f
+                    var monthChanged = false
+
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            totalDrag = 0f
+                            monthChanged = false
+                        },
+                        onHorizontalDrag = { _, dragAmount ->
+                            totalDrag += dragAmount
+                            if (!monthChanged && abs(totalDrag) >= swipeThresholdPx) {
+                                month = if (totalDrag < 0f) {
+                                    month.plusMonths(1)
+                                } else {
+                                    month.minusMonths(1)
+                                }
+                                monthChanged = true
+                            }
+                        },
+                        onDragCancel = {
+                            totalDrag = 0f
+                            monthChanged = false
+                        },
+                        onDragEnd = {
+                            totalDrag = 0f
+                            monthChanged = false
+                        },
+                    )
+                },
         ) {
             repeat(6) { row ->
                 Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -108,33 +222,59 @@ fun CalendarPaper(
                         val date = if (day in 1..month.lengthOfMonth()) month.atDay(day) else null
                         val dayTasks = date?.let { tasksByDay[it].orEmpty() }.orEmpty()
                         val selected = date != null && date == selectedDate
+                        val isToday = date == today
+                        val holidayKind = date?.let { effectiveHolidayCalendar.getKind(it) }
+                            ?: HolidayKind.None
+
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxSize()
-                                .background(
-                                    when {
-                                        selected -> Color(0x242F5D8A)
-                                        date == null -> Color(0x668A6D3F)
-                                        else -> Color(0xFFFFFDF6)
+                                .then(
+                                    if (date == null) {
+                                        Modifier.drawBehind {
+                                            drawRect(Color(0xFFF3EEE3))
+                                            drawDiagonalHatching()
+                                        }
+                                    } else {
+                                        Modifier.background(
+                                            when {
+                                                selected -> Color(0xFFDCE8F4)
+                                                else -> Color(0xFFFFFDF6)
+                                            },
+                                        )
                                     },
                                 )
                                 .border(
-                                    width = if (selected) 2.dp else 0.7.dp,
-                                    color = if (selected) EasyTodoColors.Blue else Color(0x388A6D3F),
+                                    width = if (selected) 1.5.dp else 0.7.dp,
+                                    color = when {
+                                        selected -> EasyTodoColors.Blue
+                                        else -> Color(0x338A6D3F)
+                                    },
                                 )
                                 .clickable(enabled = date != null) { date?.let(onDateSelected) }
-                                .then(if (date != null) Modifier.testTag("calendar-day-$date") else Modifier),
+                                .then(
+                                    if (date != null) {
+                                        Modifier.testTag("calendar-day-$date")
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
+                            if (date != null) {
+                                Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                                    HolidayBadge(date = date, kind = holidayKind)
+                                }
+                            }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(
-                                    modifier = if (date == today) {
+                                    modifier = if (isToday) {
                                         Modifier
-                                            .size(24.dp)
+                                            .size(26.dp)
                                             .border(1.5.dp, EasyTodoColors.Red, CircleShape)
                                     } else {
-                                        Modifier.size(24.dp)
+                                        Modifier.size(26.dp)
                                     },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -142,26 +282,37 @@ fun CalendarPaper(
                                         text = date?.dayOfMonth?.toString().orEmpty(),
                                         color = when {
                                             date == null -> Color.Transparent
-                                            date == today || date.dayOfWeek.value >= 6 -> EasyTodoColors.Red
+                                            isToday || date.dayOfWeek.value >= 6 -> EasyTodoColors.Red
+                                            selected -> EasyTodoColors.Blue
                                             else -> EasyTodoColors.Ink
                                         },
                                         fontFamily = FontFamily.Serif,
-                                        fontWeight = if (date == today) FontWeight.Black else FontWeight.Bold,
+                                        fontWeight = if (isToday || selected) {
+                                            FontWeight.Black
+                                        } else {
+                                            FontWeight.Bold
+                                        },
                                         style = MaterialTheme.typography.labelMedium,
                                     )
                                 }
-                                if (dayTasks.isNotEmpty()) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        dayTasks.take(4).forEach { task ->
-                                            Box(
-                                                Modifier
-                                                    .size(4.dp)
-                                                    .background(
-                                                        if (task.isCompleted) EasyTodoColors.Green else EasyTodoColors.Blue,
-                                                        CircleShape,
-                                                    ),
-                                            )
-                                        }
+                                Row(
+                                    modifier = Modifier.height(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    dayTasks.take(4).forEach { task ->
+                                        Box(
+                                            Modifier
+                                                .size(4.dp)
+                                                .background(
+                                                    if (task.isCompleted) {
+                                                        EasyTodoColors.Green
+                                                    } else {
+                                                        EasyTodoColors.Blue
+                                                    },
+                                                    CircleShape,
+                                                ),
+                                        )
                                     }
                                 }
                             }
@@ -169,6 +320,197 @@ fun CalendarPaper(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MonthButton(
+    label: String,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFFFFDF6))
+            .border(1.dp, EasyTodoColors.Red, CircleShape)
+            .semantics { contentDescription = description }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = EasyTodoColors.Red,
+            fontFamily = FontFamily.Serif,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge,
+        )
+    }
+}
+
+@Composable
+private fun HolidayRefreshButton(
+    calendar: HolidayCalendar,
+    state: HolidayState,
+    year: Int,
+    onMessage: (String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var refreshing by remember(calendar) { mutableStateOf(false) }
+    val loading = refreshing || state.manualFetchInProgress
+    val description = when {
+        loading -> "节假日刷新中"
+        state.manualFetchFailed -> "节假日刷新失败，点击重试"
+        else -> "刷新节假日"
+    }
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .semantics { contentDescription = description }
+            .clickable(enabled = !loading) {
+                scope.launch {
+                    refreshing = true
+                    val message = try {
+                        when (calendar.manualRefresh(year)) {
+                            ManualFetchResult.Success -> "节假日已更新"
+                            ManualFetchResult.Failed -> "节假日刷新失败，请稍后重试"
+                            ManualFetchResult.AlreadyFetchedToday -> "今天已刷新过节假日"
+                        }
+                    } finally {
+                        refreshing = false
+                    }
+                    onMessage(message)
+                }
+            }
+            .padding(4.dp)
+            .testTag("calendar-holiday-refresh"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                color = EasyTodoColors.PaperText,
+                strokeWidth = 2.dp,
+            )
+        } else {
+            WifiGlyph(
+                color = if (state.manualFetchFailed) {
+                    Color(0xFFFFD7CF)
+                } else {
+                    EasyTodoColors.PaperText
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HolidayBadge(date: LocalDate, kind: HolidayKind) {
+    val label = kind.badgeText() ?: return
+    val color = when (kind) {
+        HolidayKind.Holiday -> EasyTodoColors.Red
+        HolidayKind.AdjustedWorkday -> EasyTodoColors.Blue
+        HolidayKind.None -> return
+    }
+    Text(
+        text = label,
+        modifier = Modifier
+            .padding(1.dp)
+            .background(color)
+            .padding(horizontal = 2.dp)
+            .testTag("calendar-holiday-badge-$date"),
+        color = Color.White,
+        fontSize = 8.sp,
+        lineHeight = 9.sp,
+        fontWeight = FontWeight.Black,
+    )
+}
+
+@Composable
+private fun WifiGlyph(color: Color = EasyTodoColors.PaperText) {
+    Canvas(
+        modifier = Modifier
+            .size(24.dp)
+            .semantics { contentDescription = "Wifi" },
+    ) {
+        val strokeWidth = 2.dp.toPx()
+        val centerX = size.width / 2f
+        val centerY = size.height * 0.82f
+        listOf(11.dp.toPx(), 7.5.dp.toPx(), 4.dp.toPx()).forEach { radius ->
+            drawArc(
+                color = color,
+                startAngle = 225f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(centerX - radius, centerY - radius),
+                size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+            )
+        }
+        drawCircle(
+            color = color,
+            radius = 1.5.dp.toPx(),
+            center = Offset(centerX, centerY),
+        )
+    }
+}
+
+private fun DrawScope.drawCalendarBindings() {
+    val ringCount = ((size.width - 72.dp.toPx()) / 48.dp.toPx()).toInt().coerceIn(3, 8)
+    val left = 40.dp.toPx()
+    val right = size.width - 24.dp.toPx()
+    val spacing = if (ringCount > 1) (right - left) / (ringCount - 1) else 0f
+
+    repeat(ringCount) { index ->
+        val x = left + spacing * index
+        drawBindingRing(x)
+        drawBindingRing(x + 4.dp.toPx())
+    }
+}
+
+private fun DrawScope.drawBindingRing(x: Float) {
+    val width = 8.dp.toPx()
+    val top = -3.dp.toPx()
+    val bottom = 20.dp.toPx()
+    val path = Path().apply {
+        moveTo(x, bottom)
+        cubicTo(x - width, bottom, x - width, top, x, top)
+        cubicTo(x + width, top, x + width, bottom, x, bottom)
+        close()
+    }
+
+    drawPath(
+        path = path,
+        color = Color(0x66000000),
+        style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+    )
+    drawPath(
+        path = path,
+        color = Color(0xFF4A4037),
+        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+    )
+    drawPath(
+        path = path,
+        color = Color(0xFFD8C7A4),
+        style = Stroke(width = 0.7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+    )
+}
+
+private fun DrawScope.drawDiagonalHatching() {
+    clipRect {
+        val spacing = 8.dp.toPx()
+        var startX = -size.height
+        while (startX < size.width) {
+            drawLine(
+                color = Color(0x1A8A6D3F),
+                start = Offset(startX, size.height),
+                end = Offset(startX + size.height, 0f),
+                strokeWidth = 1f,
+            )
+            startX += spacing
         }
     }
 }

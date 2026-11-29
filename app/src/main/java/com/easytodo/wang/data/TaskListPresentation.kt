@@ -1,0 +1,80 @@
+package com.easytodo.wang.data
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+data class TaskChip(val text: String, val overdue: Boolean = false, val stepIndex: Boolean = false)
+
+sealed interface TaskListItem {
+    data class Group(val title: String, val completed: Boolean = false) : TaskListItem
+    data class Task(val task: TodoTask) : TaskListItem
+}
+
+data class TaskPresentation(
+    val items: List<TaskListItem>,
+    val chips: Map<String, List<TaskChip>>,
+)
+
+object TaskListPresentation {
+    fun build(
+        tasks: List<TodoTask>,
+        filter: TaskFilter,
+        query: String = "",
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        holidayCalendar: HolidayCalendar = WeekendHolidayCalendar,
+    ): TaskPresentation {
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+        val active = TaskQueries.filterTasks(tasks, filter, query, nowMillis, zoneId, holidayCalendar)
+            .filterNot { TaskRelations.isBlocked(it, tasks) }
+        val items = mutableListOf<TaskListItem>()
+        when (filter) {
+            TaskFilter.TODAY -> {
+                items += active.filter { !it.isCompleted }.map { TaskListItem.Task(it) }
+                val completed = tasks.filter {
+                    it.kind == TaskKind.TASK && !it.isDeleted && it.isCompleted &&
+                        (it.dueAtMillis == null || it.dueAtMillis >= today.atStartOfDay(zoneId).toInstant().toEpochMilli())
+                }.filter { it.matchesQuery(query.trim()) }.sortedByDescending { it.completedAtMillis }
+                if (completed.isNotEmpty()) {
+                    items += TaskListItem.Group("已完成", completed = true)
+                    items += completed.map { TaskListItem.Task(it) }
+                }
+            }
+            TaskFilter.NEXT_7_DAYS -> {
+                active.groupBy { dueDate(it, zoneId) }.toSortedMap().forEach { (date, grouped) ->
+                    items += TaskListItem.Group(date.format(DateTimeFormatter.ofPattern("M/d EEEE", java.util.Locale.CHINA)))
+                    items += grouped.map { TaskListItem.Task(it) }
+                }
+            }
+            else -> items += active.map { TaskListItem.Task(it) }
+        }
+        val allItems = items.filterIsInstance<TaskListItem.Task>().map { it.task }
+        return TaskPresentation(items, allItems.associate { "${it.id}:${it.dueAtMillis}" to chips(it, tasks, nowMillis, zoneId) })
+    }
+
+    fun chips(task: TodoTask, allTasks: List<TodoTask>, nowMillis: Long, zoneId: ZoneId): List<TaskChip> {
+        val result = mutableListOf<TaskChip>()
+        task.dueAtMillis?.let { due ->
+            val date = Instant.ofEpochMilli(due).atZone(zoneId)
+            val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+            val text = if (date.toLocalDate() == today) date.format(DateTimeFormatter.ofPattern("HH:mm"))
+            else date.format(DateTimeFormatter.ofPattern("M/d HH:mm"))
+            result += TaskChip(text, overdue = !task.isCompleted && due < nowMillis)
+        }
+        if (task.reminder.mode != ReminderMode.NONE) result += TaskChip("⏰ ${task.reminder.displayName.replace(" ", "")}")
+        if (task.recurrence != RecurrenceRule.NONE) result += TaskChip("↻ ${task.recurrence.label}")
+        TaskRelations.stepPosition(task, allTasks)?.let { (index, count) -> result += TaskChip("$index/$count", stepIndex = true) }
+        val steps = allTasks.filter { it.parentId == task.id && !it.isDeleted }
+        if (steps.isNotEmpty()) result += TaskChip("▤ ${steps.count { it.isCompleted }}/${steps.size} 步")
+        if (task.parentId != null || task.prerequisiteIds.isNotEmpty()) result += TaskChip("⛓ 有先后")
+        return result
+    }
+
+    private fun dueDate(task: TodoTask, zoneId: ZoneId): LocalDate =
+        Instant.ofEpochMilli(requireNotNull(task.dueAtMillis)).atZone(zoneId).toLocalDate()
+
+    private fun TodoTask.matchesQuery(keyword: String): Boolean = keyword.isEmpty() ||
+        title.contains(keyword, ignoreCase = true) || note.contains(keyword, ignoreCase = true)
+}

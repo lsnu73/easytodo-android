@@ -23,6 +23,8 @@ class JsonTaskStorageTest {
                 dueAtMillis = 1_000L,
                 createdAtMillis = 1L,
                 updatedAtMillis = 2L,
+                reminder = ReminderRule(mode = ReminderMode.BEFORE_1_HOUR),
+                recurrence = RecurrenceRule.WEEKLY,
             ),
         )
 
@@ -30,6 +32,22 @@ class JsonTaskStorageTest {
         val loaded = storage.read()
 
         assertEquals(tasks, loaded)
+    }
+
+    @Test
+    fun oldJsonWithoutReminderOrRecurrenceUsesDefaults() = kotlinx.coroutines.runBlocking {
+        val file = temporaryFolder.newFile("tasks.json")
+        file.writeText(
+            """
+            [{"id":"old-1","title":"旧任务","note":"","dueAtMillis":null,
+              "createdAtMillis":1,"updatedAtMillis":2,"completedAtMillis":null,"deletedAtMillis":null}]
+            """.trimIndent(),
+        )
+
+        val loaded = JsonTaskStorage(file).read()
+
+        assertEquals(ReminderRule(), loaded.single().reminder)
+        assertEquals(RecurrenceRule.NONE, loaded.single().recurrence)
     }
 
     @Test

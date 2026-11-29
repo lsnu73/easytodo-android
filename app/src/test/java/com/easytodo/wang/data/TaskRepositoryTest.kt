@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneId
 
 class TaskRepositoryTest {
     @Test
@@ -58,6 +59,97 @@ class TaskRepositoryTest {
         secondRepository.load()
 
         assertEquals("写周报", secondRepository.tasks.value.single().title)
+    }
+
+    @Test
+    fun reminderAndRecurrenceArePersistedOnAddAndUpdate() = runBlocking {
+        val storage = InMemoryTaskStorage()
+        val repository = TaskRepository(storage, { 1_000L })
+        val reminder = ReminderRule(
+            mode = ReminderMode.CUSTOM,
+            customAmount = 2,
+            customUnit = ReminderUnit.HOUR,
+        )
+
+        val task = repository.addTask(
+            title = "喝水",
+            dueAtMillis = 2_000L,
+            reminder = reminder,
+            recurrence = RecurrenceRule.DAILY,
+        )
+
+        assertEquals(reminder, storage.read().single().reminder)
+        assertEquals(RecurrenceRule.DAILY, storage.read().single().recurrence)
+
+        repository.updateTask(
+            id = task.id,
+            title = "喝水",
+            note = "",
+            dueAtMillis = 3_000L,
+            reminder = ReminderRule(mode = ReminderMode.ON_TIME),
+            recurrence = RecurrenceRule.WEEKLY,
+        )
+
+        assertEquals(ReminderRule(mode = ReminderMode.ON_TIME), storage.read().single().reminder)
+        assertEquals(RecurrenceRule.WEEKLY, storage.read().single().recurrence)
+    }
+
+    @Test
+    fun completingRecurringTaskAdvancesToNextOccurrenceAndStaysActive() = runBlocking {
+        var now = 1_000L
+        val repository = TaskRepository(
+            storage = InMemoryTaskStorage(),
+            nowMillis = { now },
+            zoneId = ZoneId.of("UTC"),
+        )
+        val task = repository.addTask(
+            title = "每日回顾",
+            dueAtMillis = 2_000L,
+            recurrence = RecurrenceRule.DAILY,
+        )
+
+        repository.setCompleted(task.id, true)
+
+        val firstAdvance = repository.tasks.value.single()
+        assertEquals(2_000L + 24L * 60L * 60L * 1000L, firstAdvance.dueAtMillis)
+        assertNull(firstAdvance.completedAtMillis)
+        assertFalse(firstAdvance.isCompleted)
+
+        now = 3_000L
+        repository.setCompleted(task.id, true)
+
+        val secondAdvance = repository.tasks.value.single()
+        assertEquals(2_000L + 2L * 24L * 60L * 60L * 1000L, secondAdvance.dueAtMillis)
+        assertNull(secondAdvance.completedAtMillis)
+    }
+
+    @Test
+    fun prerequisitesPersistAndInvalidEdgesDoNotChangeTasks() = runBlocking {
+        val storage = InMemoryTaskStorage()
+        val repository = TaskRepository(storage, { 1_000L })
+        val first = repository.addTask("前置", dueAtMillis = 1_000L)
+        val second = repository.addTask("后置", dueAtMillis = 2_000L)
+        repository.setPrerequisites(second.id, listOf(first.id))
+        assertEquals(listOf(first.id), storage.read().first { it.id == second.id }.prerequisiteIds)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.setPrerequisites(first.id, listOf(second.id)) }
+        }
+        Unit
+        assertTrue(storage.read().first { it.id == first.id }.prerequisiteIds.isEmpty())
+    }
+
+    @Test
+    fun deletingParentCascadesThroughNestedSteps() = runBlocking {
+        val repository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
+        val root = repository.addTask("父任务")
+        val child = repository.addTask("子任务", parentId = root.id, kind = TaskKind.STEP)
+        val grandchild = repository.addTask("孙任务", parentId = child.id, kind = TaskKind.STEP)
+        repository.deleteTask(root.id)
+        assertTrue(repository.tasks.value.all { it.isDeleted })
+        repository.restoreTask(root.id)
+        assertTrue(repository.tasks.value.none { it.isDeleted })
+        assertTrue(repository.tasks.value.any { it.id == grandchild.id })
     }
 
     @Test

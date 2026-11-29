@@ -1,0 +1,117 @@
+package com.easytodo.wang.ui
+
+import com.easytodo.wang.data.InMemoryNotificationStorage
+import com.easytodo.wang.data.NotificationKind
+import com.easytodo.wang.data.NotificationRepository
+import com.easytodo.wang.data.RecurrenceRule
+import com.easytodo.wang.data.ReminderMode
+import com.easytodo.wang.data.ReminderRule
+import com.easytodo.wang.data.TodoTask
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+class NotificationViewModelTest {
+    private val zoneId = ZoneId.of("UTC")
+    private val now = ZonedDateTime.of(2026, 11, 29, 10, 0, 0, 0, zoneId)
+        .toInstant().toEpochMilli()
+
+    @Test
+    fun reminderIsPublishedOnlyAfterItsCalculatedTime() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(
+            dueAt = now,
+            reminder = ReminderRule(mode = ReminderMode.BEFORE_5_MINUTES),
+        )
+
+        scanTaskNotifications(listOf(task), now - 6 * 60_000L, repository, zoneId)
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.REMINDER })
+
+        scanTaskNotifications(listOf(task), now - 4 * 60_000L, repository, zoneId)
+        assertEquals(1, repository.notifications.value.count { it.kind == NotificationKind.REMINDER })
+    }
+
+    @Test
+    fun repeatedScansDoNotDuplicateTheSameReminderInstance() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(
+            dueAt = now,
+            reminder = ReminderRule(mode = ReminderMode.BEFORE_1_HOUR),
+        )
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+
+        assertEquals(1, repository.notifications.value.count { it.kind == NotificationKind.REMINDER })
+    }
+
+    @Test
+    fun customReminderUsesAmountAndUnit() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(
+            dueAt = now,
+            reminder = ReminderRule(
+                mode = ReminderMode.CUSTOM,
+                customAmount = 1,
+                customUnit = com.easytodo.wang.data.ReminderUnit.DAY,
+            ),
+        )
+
+        scanTaskNotifications(listOf(task), now - 24 * 60 * 60_000L - 1, repository, zoneId)
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.REMINDER })
+
+        scanTaskNotifications(listOf(task), now - 24 * 60 * 60_000L, repository, zoneId)
+        assertEquals(1, repository.notifications.value.count { it.kind == NotificationKind.REMINDER })
+    }
+
+    @Test
+    fun completedAndDeletedTasksDoNotPublishReminders() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(now, ReminderRule(mode = ReminderMode.ON_TIME))
+
+        scanTaskNotifications(
+            listOf(
+                task.copy(id = "completed", completedAtMillis = now - 1),
+                task.copy(id = "deleted", deletedAtMillis = now - 1),
+            ),
+            now,
+            repository,
+            zoneId,
+        )
+
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.REMINDER })
+    }
+
+    @Test
+    fun nextRecurringInstanceGetsANewReminderSourceKey() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(
+            dueAt = now,
+            reminder = ReminderRule(mode = ReminderMode.ON_TIME),
+            recurrence = RecurrenceRule.DAILY,
+        )
+        val nextDay = 24 * 60 * 60 * 1000L
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+        scanTaskNotifications(listOf(task.copy(dueAtMillis = now + nextDay)), now + nextDay, repository, zoneId)
+
+        assertEquals(2, repository.notifications.value.count { it.kind == NotificationKind.REMINDER })
+    }
+
+    private fun task(
+        dueAt: Long,
+        reminder: ReminderRule,
+        recurrence: RecurrenceRule = RecurrenceRule.NONE,
+    ) = TodoTask(
+        id = "task-1",
+        title = "测试任务",
+        dueAtMillis = dueAt,
+        createdAtMillis = dueAt - 1_000L,
+        updatedAtMillis = dueAt - 1_000L,
+        reminder = reminder,
+        recurrence = recurrence,
+    )
+}
