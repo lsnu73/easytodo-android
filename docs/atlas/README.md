@@ -44,6 +44,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 |---|---|
 | 改任务字段或持久化 | [features/本地任务管理.md](features/本地任务管理.md) |
 | 改列表、搜索、筛选或编辑页面 | [features/手机端任务列表与编辑.md](features/手机端任务列表与编辑.md) |
+| 改木纹、纸张、阴影或控件外观 | [features/木纹桌面与活页纸外观.md](features/木纹桌面与活页纸外观.md) |
 | 改完成、删除或恢复规则 | [../lore/invariants.md](../lore/invariants.md) |
 | 项目跑不起来 | [getting-started.md](getting-started.md) |
 | 不知道某文件干嘛的 | [file-map.md](file-map.md) |

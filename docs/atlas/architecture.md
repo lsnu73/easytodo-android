@@ -21,7 +21,7 @@
 | 目录 | 职责 | 不该放什么 |
 |---|---|---|
 | `app/src/main/java/com/easytodo/wang/data/` | 任务模型、持久化、状态仓库、查询 | Compose 界面代码 |
-| `app/src/main/java/com/easytodo/wang/ui/` | ViewModel、任务列表、编辑页面和主题 | 直接读写任务文件 |
+| `app/src/main/java/com/easytodo/wang/ui/` | ViewModel、任务列表、编辑页面、程序化木纹与纸张主题 | 直接读写任务文件 |
 | `app/src/main/java/com/easytodo/wang/` | Activity 与应用入口 | 任务业务规则 |
 | `app/src/main/res/` | 字符串、主题、图标与备份规则 | 业务数据 |
 | `app/src/test/` | 数据层单元测试 | Android 仪器测试 |
@@ -33,6 +33,7 @@
 | kotlinx.serialization | 任务 JSON 编解码 | 与现有 Kotlin 技术栈一致 | 字段变更需保持旧文件可读 |
 | Jetpack Compose | 安卓界面 | 项目基线已启用 | 页面统一使用 Material 3 |
 | Material Icons Core | 界面图标 | 提供返回、搜索、添加和删除图标 | 当前只使用核心图标 |
+| Compose Canvas | 程序化木纹和纸张纹理 | 复刻桌面端规则且无需图片库 | 噪点使用固定种子位图平铺 |
 | Hilt | 依赖注入 | 项目基线已启用 | 当前业务尚未接入 |
 
 ## 配置与环境变量

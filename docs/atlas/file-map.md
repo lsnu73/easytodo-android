@@ -29,7 +29,8 @@ app/
                             ├── TaskScreens.kt — [手机端任务列表与编辑] 列表、筛选、回收站和撤销
                             ├── TaskViewModel.kt — [手机端任务列表与编辑] 合并任务、筛选和搜索状态（次：本地任务管理）
                             └── theme/
-                                └── Theme.kt — [手机端任务列表与编辑] 日间与夜间主题
+                                ├── PaperVisuals.kt — [木纹桌面与活页纸外观] 程序化木桌、活页纸、页眉和控件配色（次：手机端任务列表与编辑）
+                                └── Theme.kt — [手机端任务列表与编辑] 色板、字体和形状（次：木纹桌面与活页纸外观）
 ```
 <!-- file-tree:end -->
 
@@ -46,4 +47,5 @@ app/
 | `app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 本地任务管理 | 合并任务、筛选和搜索状态 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 列表、筛选、回收站和撤销 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 全屏编辑和时间选择 |
-| `app/src/main/java/com/easytodo/wang/ui/theme/Theme.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 日间与夜间主题 |
+| `app/src/main/java/com/easytodo/wang/ui/theme/Theme.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 木纹桌面与活页纸外观 | 色板、字体和形状 |
+| `app/src/main/java/com/easytodo/wang/ui/theme/PaperVisuals.kt` | [木纹桌面与活页纸外观](features/木纹桌面与活页纸外观.md) | 手机端任务列表与编辑 | 程序化木桌、活页纸、页眉和控件配色 |

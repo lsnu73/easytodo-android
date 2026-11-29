@@ -18,3 +18,4 @@
 - 代码索引：见 [atlas/features/手机端任务列表与编辑.md](../../atlas/features/手机端任务列表与编辑.md)
 - 决策依据：见 [decisions/2026-11-29-手机端采用单列列表与全屏编辑.md](decisions/2026-11-29-手机端采用单列列表与全屏编辑.md)
 - 易错点：新增筛选条件时必须同时更新 `TaskFilter`、查询逻辑和页面标签；编辑页必须通过 ViewModel 保存，不能直接访问存储。
+- 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。
