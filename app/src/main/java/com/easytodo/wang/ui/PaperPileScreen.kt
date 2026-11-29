@@ -949,7 +949,7 @@ private fun Modifier.onHorizontalSwipeBack(onSwipeBack: () -> Unit): Modifier {
                     downPosition = it.position
                 }
             }
-            var leftSwipe = false
+            var rightSwipe = false
             var swipeDistance = 0f
             var cancelled = false
             while (true) {
@@ -961,16 +961,16 @@ private fun Modifier.onHorizontalSwipeBack(onSwipeBack: () -> Unit): Modifier {
                 }
                 if (!change.pressed) break
                 val distance = change.position - downPosition
-                if (!leftSwipe && (kotlin.math.abs(distance.x) > touchSlop || kotlin.math.abs(distance.y) > touchSlop)) {
-                    if (distance.x < 0f && kotlin.math.abs(distance.x) > kotlin.math.abs(distance.y)) {
-                        leftSwipe = true
+                if (!rightSwipe && (kotlin.math.abs(distance.x) > touchSlop || kotlin.math.abs(distance.y) > touchSlop)) {
+                    if (distance.x > 0f && kotlin.math.abs(distance.x) > kotlin.math.abs(distance.y)) {
+                        rightSwipe = true
                     } else if (kotlin.math.abs(distance.y) >= kotlin.math.abs(distance.x)) {
                         cancelled = true
                         break
                     }
                 }
-                swipeDistance = -distance.x
-                if (leftSwipe && swipeDistance >= threshold) change.consume()
+                swipeDistance = distance.x
+                if (rightSwipe && swipeDistance >= threshold) change.consume()
             }
             if (!cancelled && swipeDistance >= threshold) currentOnSwipeBack()
         }
