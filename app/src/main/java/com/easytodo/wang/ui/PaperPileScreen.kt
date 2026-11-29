@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -88,6 +89,8 @@ fun PaperPileScreen(
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
     onSettings: () -> Unit,
+    onNotifications: () -> Unit,
+    unreadCount: Int,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -117,6 +120,27 @@ fun PaperPileScreen(
                     )
                 },
                 actions = {
+                    Box {
+                        IconButton(onClick = onNotifications) {
+                            Icon(
+                                Icons.Default.Notifications,
+                                contentDescription = "通知",
+                                tint = EasyTodoColors.BrassLight,
+                            )
+                        }
+                        if (unreadCount > 0) {
+                            Text(
+                                text = if (unreadCount > 9) "9+" else unreadCount.toString(),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(3.dp)
+                                    .background(EasyTodoColors.Red, CircleShape)
+                                    .padding(horizontal = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                            )
+                        }
+                    }
                     IconButton(onClick = onSettings) {
                         Icon(
                             Icons.Default.Settings,

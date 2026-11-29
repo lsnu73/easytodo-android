@@ -70,6 +70,8 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         searchQuery.value = query
     }
 
+    fun findTask(id: String): TodoTask? = repository.tasks.value.firstOrNull { it.id == id }
+
     fun addTask(title: String, note: String, dueAtMillis: Long?) {
         viewModelScope.launch { repository.addTask(title, note, dueAtMillis) }
     }

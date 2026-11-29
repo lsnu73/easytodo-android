@@ -20,7 +20,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 
 - 当前不开发电脑与手机同步，也不开发账号、云端存储或局域网连接。
 - 当前不开发 AI 生成、桌面组件、托盘和全局快捷键。
-- 重复任务、系统提醒、分步依赖和通知中心尚未实现。
+- 重复任务、系统提醒和分步依赖尚未实现。
 
 ## 核心术语
 
@@ -46,6 +46,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 | 改列表、搜索、筛选或编辑页面 | [features/手机端任务列表与编辑.md](features/手机端任务列表与编辑.md) |
 | 改纸堆切换或窄屏上下排列 | [features/纸堆舞台与窄屏排列.md](features/纸堆舞台与窄屏排列.md) |
 | 改设置项或设置持久化 | [features/设置资料卷.md](features/设置资料卷.md) |
+| 改通知列表、未读或任务动作 | [features/通知中心.md](features/通知中心.md) |
 | 改木纹、纸张、阴影或控件外观 | [features/木纹桌面与活页纸外观.md](features/木纹桌面与活页纸外观.md) |
 | 改完成、删除或恢复规则 | [../lore/invariants.md](../lore/invariants.md) |
 | 项目跑不起来 | [getting-started.md](getting-started.md) |

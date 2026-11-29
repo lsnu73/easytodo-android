@@ -20,7 +20,10 @@ app/
                         ├── EasyTodoApplication.kt — [手机端任务列表与编辑] 提供本地 Repository（次：本地任务管理）
                         ├── MainActivity.kt — [手机端任务列表与编辑] 创建 ViewModel 和根页面
                         ├── data/
+                        │   ├── AppNotification.kt — [通知中心] 通知类型、动作和来源键
                         │   ├── AppSettings.kt — [设置资料卷] 即时通知与动画档位
+                        │   ├── NotificationRepository.kt — [通知中心] 去重、已读、7 天清理和串行写入
+                        │   ├── NotificationStorage.kt — [通知中心] 通知 JSON 持久化
                         │   ├── SettingsRepository.kt — [设置资料卷] 设置状态与串行更新
                         │   ├── SettingsStorage.kt — [设置资料卷] 设置 JSON 持久化
                         │   ├── TaskQueries.kt — [本地任务管理] 筛选、搜索与排序
@@ -28,6 +31,8 @@ app/
                         │   ├── TaskStorage.kt — [本地任务管理] JSON 文件持久化与损坏备份
                         │   └── TodoTask.kt — [本地任务管理] 任务字段与状态判断
                         └── ui/
+                            ├── NotificationCenterScreen.kt — [通知中心] 信封列表、筛选和信纸
+                            ├── NotificationViewModel.kt — [通知中心] 任务扫描、未读统计和动作
                             ├── PaperPileScreen.kt — [纸堆舞台与窄屏排列] 纸堆舞台、预览纸、日历和画布（次：手机端任务列表与编辑）
                             ├── PaperView.kt — [纸堆舞台与窄屏排列] 七纸顺序与筛选映射
                             ├── SettingsScreen.kt — [设置资料卷] 四卷设置页面
@@ -50,6 +55,9 @@ app/
 | `app/src/main/java/com/easytodo/wang/data/TaskStorage.kt` | [本地任务管理](features/本地任务管理.md) | — | JSON 文件持久化与损坏备份 |
 | `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | [本地任务管理](features/本地任务管理.md) | — | 筛选、搜索与排序 |
 | `app/src/main/java/com/easytodo/wang/data/AppSettings.kt` | [设置资料卷](features/设置资料卷.md) | — | 即时通知与动画档位 |
+| `app/src/main/java/com/easytodo/wang/data/AppNotification.kt` | [通知中心](features/通知中心.md) | — | 通知类型、动作和来源键 |
+| `app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt` | [通知中心](features/通知中心.md) | — | 去重、已读、7 天清理和串行写入 |
+| `app/src/main/java/com/easytodo/wang/data/NotificationStorage.kt` | [通知中心](features/通知中心.md) | — | 通知 JSON 持久化 |
 | `app/src/main/java/com/easytodo/wang/data/SettingsRepository.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置状态与串行更新 |
 | `app/src/main/java/com/easytodo/wang/data/SettingsStorage.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置 JSON 持久化 |
 | `app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 本地任务管理 | 提供本地 Repository |
@@ -59,6 +67,8 @@ app/
 | `app/src/main/java/com/easytodo/wang/ui/PaperView.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | — | 七纸顺序与筛选映射 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsViewModel.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置加载、更新和发布 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷.md) | — | 四卷设置页面 |
+| `app/src/main/java/com/easytodo/wang/ui/NotificationViewModel.kt` | [通知中心](features/通知中心.md) | — | 任务扫描、未读统计和动作 |
+| `app/src/main/java/com/easytodo/wang/ui/NotificationCenterScreen.kt` | [通知中心](features/通知中心.md) | — | 信封列表、筛选和信纸 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑 | 纸堆舞台、预览纸、日历和画布 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 全屏编辑和时间选择 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/Theme.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 木纹桌面与活页纸外观 | 色板、字体和形状 |

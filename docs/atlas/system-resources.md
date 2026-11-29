@@ -21,6 +21,9 @@
 | /data/user/0/com.easytodo.wang/files/settings.json | 本地设置 | 首次修改设置时 | 是 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/settings.json.tmp | 设置写入临时文件 | 每次保存设置时 | 否 | 正常替换后删除 |
 | /data/user/0/com.easytodo.wang/files/settings.corrupt-*.json | 损坏设置文件备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/notifications.json | 本地通知 | 首次生成通知时 | 是 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/notifications.json.tmp | 通知写入临时文件 | 每次保存通知时 | 否 | 正常替换后删除 |
+| /data/user/0/com.easytodo.wang/files/notifications.corrupt-*.json | 损坏通知文件备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
 
 ## 持久化数据
 
@@ -28,6 +31,7 @@
 |---|---|---|---|---|
 | 任务 | 应用私有目录中的任务 JSON 文件 | JSON 数组 | 暂无导入导出 | 忽略未知字段；损坏文件先备份 |
 | 设置 | 应用私有目录中的设置 JSON 文件 | JSON 对象 | 暂无导入导出 | 忽略未知字段；损坏文件先备份 |
+| 通知 | 应用私有目录中的通知 JSON 文件 | JSON 数组 | 暂无导入导出 | 只保留近 7 天；损坏文件先备份 |
 
 ## 缓存与日志
 
@@ -47,11 +51,11 @@
 
 ## 卸载与残留清单
 
-- 卸载时应当删除：应用私有目录中的任务文件、设置文件、临时文件和损坏备份。
+- 卸载时应当删除：应用私有目录中的任务、设置、通知文件，以及临时文件和损坏备份。
 - 按设计保留：空 —— 当前没有应用卸载后仍保留的数据。
 - 已知残留：暂无。
 
 ## 已知限制
 
-- 应用启动不会创建任务或设置文件，首次保存或修改时创建。
-- 没有云端备份；卸载或清除应用数据会丢失本地任务和设置。
+- 应用启动不会创建任务、设置或通知文件，首次保存或修改时创建。
+- 没有云端备份；卸载或清除应用数据会丢失本地任务、设置和通知。

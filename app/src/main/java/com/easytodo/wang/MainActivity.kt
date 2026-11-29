@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
 import com.easytodo.wang.ui.EasyTodoApp
+import com.easytodo.wang.ui.NotificationViewModel
 import com.easytodo.wang.ui.SettingsViewModel
 import com.easytodo.wang.ui.TaskViewModel
 import com.easytodo.wang.ui.theme.EasyTodoTheme
@@ -28,11 +29,18 @@ class MainActivity : ComponentActivity() {
             this,
             SettingsViewModel.factory((application as EasyTodoApplication).settingsRepository),
         )[SettingsViewModel::class.java]
+        val notificationViewModel = ViewModelProvider(
+            this,
+            NotificationViewModel.factory(
+                repository,
+                (application as EasyTodoApplication).notificationRepository,
+            ),
+        )[NotificationViewModel::class.java]
 
         setContent {
             EasyTodoTheme {
                 Box(modifier = Modifier.fillMaxSize().deskBackground()) {
-                    EasyTodoApp(taskViewModel, settingsViewModel)
+                    EasyTodoApp(taskViewModel, settingsViewModel, notificationViewModel)
                 }
             }
         }

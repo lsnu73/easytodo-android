@@ -20,8 +20,8 @@
 
 | 目录 | 职责 | 不该放什么 |
 |---|---|---|
-| `app/src/main/java/com/easytodo/wang/data/` | 任务与设置模型、持久化、状态仓库、查询 | Compose 界面代码 |
-| `app/src/main/java/com/easytodo/wang/ui/` | ViewModel、纸堆舞台、设置、编辑页面和程序化主题 | 直接读写任务或设置文件 |
+| `app/src/main/java/com/easytodo/wang/data/` | 任务、设置与通知模型、持久化、状态仓库、查询 | Compose 界面代码 |
+| `app/src/main/java/com/easytodo/wang/ui/` | ViewModel、纸堆舞台、设置、通知、编辑页面和程序化主题 | 直接读写任务、设置或通知文件 |
 | `app/src/main/java/com/easytodo/wang/` | Activity 与应用入口 | 任务业务规则 |
 | `app/src/main/res/` | 字符串、主题、图标与备份规则 | 业务数据 |
 | `app/src/test/` | 数据层单元测试 | Android 仪器测试 |
@@ -30,7 +30,7 @@
 
 | 库 | 用途 | 引入原因（一句话） | 注意事项 |
 |---|---|---|---|
-| kotlinx.serialization | 任务与设置 JSON 编解码 | 与现有 Kotlin 技术栈一致 | 字段变更需保持旧文件可读 |
+| kotlinx.serialization | 任务、设置与通知 JSON 编解码 | 与现有 Kotlin 技术栈一致 | 字段变更需保持旧文件可读 |
 | Jetpack Compose | 安卓界面 | 项目基线已启用 | 页面统一使用 Material 3 |
 | Material Icons Core | 界面图标 | 提供返回、搜索、添加和删除图标 | 当前只使用核心图标 |
 | Compose Canvas | 程序化木纹和纸张纹理 | 复刻桌面端规则且无需图片库 | 噪点使用固定种子位图平铺 |

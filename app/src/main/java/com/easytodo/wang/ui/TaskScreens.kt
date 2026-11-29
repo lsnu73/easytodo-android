@@ -10,10 +10,16 @@ import androidx.compose.runtime.setValue
 import com.easytodo.wang.data.TodoTask
 
 @Composable
-fun EasyTodoApp(viewModel: TaskViewModel, settingsViewModel: SettingsViewModel) {
+fun EasyTodoApp(
+    viewModel: TaskViewModel,
+    settingsViewModel: SettingsViewModel,
+    notificationViewModel: NotificationViewModel,
+) {
     val state by viewModel.uiState.collectAsState()
+    val unreadCount by notificationViewModel.unreadCount.collectAsState()
     var editorOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var notificationsOpen by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TodoTask?>(null) }
 
     fun openEditor(task: TodoTask?) {
@@ -21,7 +27,19 @@ fun EasyTodoApp(viewModel: TaskViewModel, settingsViewModel: SettingsViewModel) 
         editorOpen = true
     }
 
-    if (settingsOpen) {
+    if (notificationsOpen) {
+        BackHandler { notificationsOpen = false }
+        NotificationCenterScreen(
+            viewModel = notificationViewModel,
+            onDismiss = { notificationsOpen = false },
+            onOpenTask = { id ->
+                viewModel.findTask(id)?.let { task ->
+                    notificationsOpen = false
+                    openEditor(task)
+                }
+            },
+        )
+    } else if (settingsOpen) {
         BackHandler { settingsOpen = false }
         SettingsScreen(viewModel = settingsViewModel, onDismiss = { settingsOpen = false })
     } else if (editorOpen) {
@@ -55,6 +73,8 @@ fun EasyTodoApp(viewModel: TaskViewModel, settingsViewModel: SettingsViewModel) 
             onEdit = ::openEditor,
             onAdd = { openEditor(null) },
             onSettings = { settingsOpen = true },
+            onNotifications = { notificationsOpen = true },
+            unreadCount = unreadCount,
         )
     }
 }

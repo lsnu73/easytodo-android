@@ -19,3 +19,11 @@
 - 决策依据：见 [decisions/2026-11-29-手机端采用单列列表与全屏编辑.md](decisions/2026-11-29-手机端采用单列列表与全屏编辑.md)
 - 易错点：新增纸张时必须同步修改 `PaperView`、ViewModel 数量统计和舞台预览；编辑页必须通过 ViewModel 保存，不能直接访问存储。
 - 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。
+
+## 通知模块  `app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt`
+
+- 职责：保存近 7 天通知，处理去重、已读状态和任务到期扫描。
+- 对外暴露：`NotificationRepository.notifications` 与发布、已读、清理操作。
+- 关键依赖：`NotificationViewModel` 同时读取 `TaskRepository.tasks` 和 `NotificationRepository.notifications`；任务完成或删除后必须重新扫描，避免继续显示新的到期提醒。
+- 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
+- 易错点：修改来源键规则时必须同步检查 INV-004；只改通知列表而不更新铃铛未读统计会造成入口状态不一致。

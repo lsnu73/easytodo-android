@@ -16,3 +16,8 @@
   - 违反代价：误删无法恢复，违背电脑端回收站交互。
   - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:85` 的 `deleteTask`、`TaskRepository.kt:96` 的 `restoreTask`、`TaskRepository.kt:107` 的 `emptyTrash`。
   - 代码索引：见 [atlas/features/本地任务管理.md](../../atlas/features/本地任务管理.md)
+
+- **INV-004** 本地通知只保留近 7 天，同一通知类型和来源键不得重复保存。
+  - 违反代价：过期通知不断累积，重复扫描产生多条相同提醒，未读角标失真。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:39` 的来源键去重；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:85` 的 7 天清理。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
