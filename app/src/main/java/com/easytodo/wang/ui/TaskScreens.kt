@@ -10,9 +10,10 @@ import androidx.compose.runtime.setValue
 import com.easytodo.wang.data.TodoTask
 
 @Composable
-fun EasyTodoApp(viewModel: TaskViewModel) {
+fun EasyTodoApp(viewModel: TaskViewModel, settingsViewModel: SettingsViewModel) {
     val state by viewModel.uiState.collectAsState()
     var editorOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TodoTask?>(null) }
 
     fun openEditor(task: TodoTask?) {
@@ -20,7 +21,10 @@ fun EasyTodoApp(viewModel: TaskViewModel) {
         editorOpen = true
     }
 
-    if (editorOpen) {
+    if (settingsOpen) {
+        BackHandler { settingsOpen = false }
+        SettingsScreen(viewModel = settingsViewModel, onDismiss = { settingsOpen = false })
+    } else if (editorOpen) {
         BackHandler { editorOpen = false }
         TaskEditorScreen(
             task = editingTask,
@@ -50,6 +54,7 @@ fun EasyTodoApp(viewModel: TaskViewModel) {
             onEmptyTrash = viewModel::emptyTrash,
             onEdit = ::openEditor,
             onAdd = { openEditor(null) },
+            onSettings = { settingsOpen = true },
         )
     }
 }

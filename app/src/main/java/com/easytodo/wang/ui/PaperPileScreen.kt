@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -86,6 +87,7 @@ fun PaperPileScreen(
     onEmptyTrash: () -> Unit,
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -115,6 +117,13 @@ fun PaperPileScreen(
                     )
                 },
                 actions = {
+                    IconButton(onClick = onSettings) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = "设置",
+                            tint = EasyTodoColors.BrassLight,
+                        )
+                    }
                     if (state.view == PaperView.TRASH && state.tasks.isNotEmpty()) {
                         TextButton(onClick = { showEmptyTrashDialog = true }) {
                             Text("清空")
