@@ -10,7 +10,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 
 ## 解决什么问题
 
-电脑端 easyTodo 的核心待办流程不依赖网络，但无法直接覆盖手机使用场景。安卓端先提供相同的本地任务管理能力，并针对小屏幕将纸堆改为中央纸加上下预览纸，不使用底部导航栏。
+电脑端 easyTodo 的核心待办流程不依赖网络，但无法直接覆盖手机使用场景。安卓端提供相同的本地任务管理能力，并按电脑端规则保留七张纸、固定槽位、纸张移动动画和级联关闭，不使用底部导航栏。
 
 ## 使用方
 
@@ -44,7 +44,9 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 |---|---|
 | 改任务字段或持久化 | [features/本地任务管理.md](features/本地任务管理.md) |
 | 改列表、搜索、筛选或编辑页面 | [features/手机端任务列表与编辑.md](features/手机端任务列表与编辑.md) |
-| 改纸堆切换或窄屏上下排列 | [features/纸堆舞台与窄屏排列.md](features/纸堆舞台与窄屏排列.md) |
+| 改纸堆切换、槽位或级联关闭 | [features/纸堆舞台与窄屏排列.md](features/纸堆舞台与窄屏排列.md) |
+| 改日历、日期点击或当日纸 | [features/日历视图.md](features/日历视图.md) |
+| 改中文日期、提醒或重复词解析 | [features/中文时间解析.md](features/中文时间解析.md) |
 | 改设置项或设置持久化 | [features/设置资料卷.md](features/设置资料卷.md) |
 | 改通知列表、未读或任务动作 | [features/通知中心.md](features/通知中心.md) |
 | 改木纹、纸张、阴影或控件外观 | [features/木纹桌面与活页纸外观.md](features/木纹桌面与活页纸外观.md) |

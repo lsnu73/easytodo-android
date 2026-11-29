@@ -26,11 +26,11 @@ class TaskQueriesTest {
         )
 
         assertEquals(
-            listOf("today", "tomorrow"),
+            listOf("today"),
             TaskQueries.filterTasks(tasks, TaskFilter.TODAY, nowMillis = now, zoneId = zoneId).map { it.title },
         )
         assertEquals(
-            listOf("today", "tomorrow"),
+            listOf("today", "tomorrow", "unscheduled"),
             TaskQueries.filterTasks(tasks, TaskFilter.ALL, nowMillis = now, zoneId = zoneId).map { it.title },
         )
         assertEquals(

@@ -27,9 +27,10 @@ git config commit.template .gitmessage
 |---|---|
 | 构建 Debug APK | `./gradlew :app:assembleDebug` |
 | 编译单元测试源码 | `./gradlew :app:compileDebugUnitTestKotlin` |
-| 运行单元测试 | `./gradlew :app:testDebugUnitTest`（? 本轮未运行） |
-| Lint | `./gradlew :app:lintDebug`（? 本轮未运行） |
-| 安装到设备 | `./gradlew :app:installDebug`（? 本轮未运行） |
+| 运行单元测试 | `./gradlew :app:testDebugUnitTest` |
+| Lint | `./gradlew :app:lintDebug` |
+| 运行 Compose UI 测试 | `ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest` |
+| 安装到设备 | `./gradlew :app:installDebug` |
 
 Windows CMD 使用 `gradlew.bat`。
 

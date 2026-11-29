@@ -67,5 +67,6 @@ class TaskRepositoryTest {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { repository.addTask("   ") }
         }
+        Unit
     }
 }
