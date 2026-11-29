@@ -53,6 +53,14 @@ object TaskQueries {
         }
     }
 
+    fun completedOn(task: TodoTask, date: LocalDate, zoneId: ZoneId): Boolean {
+        if (task.dueAtMillis != null) {
+            return Instant.ofEpochMilli(task.dueAtMillis).atZone(zoneId).toLocalDate() == date
+        }
+        val completedAt = task.completedAtMillis ?: return false
+        return Instant.ofEpochMilli(completedAt).atZone(zoneId).toLocalDate() == date
+    }
+
     fun tasksOnDate(
         tasks: List<TodoTask>,
         date: LocalDate,
@@ -62,11 +70,9 @@ object TaskQueries {
         holidayCalendar: HolidayCalendar = WeekendHolidayCalendar,
     ): List<TodoTask> {
         val active = expandCalendarTasks(tasks, date, date, query, zoneId, holidayCalendar)
-        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
         val completed = tasks.filter {
             it.kind == TaskKind.TASK && !it.isDeleted && it.isCompleted &&
-                ((it.dueAtMillis == null && date == today) ||
-                    (it.dueAtMillis != null && Instant.ofEpochMilli(it.dueAtMillis).atZone(zoneId).toLocalDate() == date))
+                completedOn(it, date, zoneId)
         }.filter { it.matchesQuery(query.trim()) }.sortedByDescending { it.completedAtMillis }
         return active + completed
     }

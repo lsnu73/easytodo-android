@@ -28,6 +28,35 @@ class TaskListPresentationTest {
     }
 
     @Test
+    fun todayIncludesOnlyUndatedTasksCompletedToday() {
+        val completedToday = task("completed-today", today.atTime(9, 0)).copy(
+            dueAtMillis = null,
+            completedAtMillis = now,
+        )
+        val completedYesterday = task("completed-yesterday", today.atTime(9, 0)).copy(
+            dueAtMillis = null,
+            completedAtMillis = now - 24L * 60L * 60L * 1000L,
+        )
+
+        val presentation = TaskListPresentation.build(
+            listOf(completedToday, completedYesterday),
+            TaskFilter.TODAY,
+            nowMillis = now,
+            zoneId = zone,
+        )
+
+        assertEquals(
+            listOf("已完成", "completed-today"),
+            presentation.items.map {
+                when (it) {
+                    is TaskListItem.Group -> it.title
+                    is TaskListItem.Task -> it.task.title
+                }
+            },
+        )
+    }
+
+    @Test
     fun tomorrowAndWeekUseOccurrenceDatesForGrouping() {
         val recurring = task("daily", today.atTime(8, 0), recurrence = RecurrenceRule.DAILY)
         val tomorrow = TaskListPresentation.build(listOf(recurring), TaskFilter.TOMORROW, nowMillis = now, zoneId = zone)

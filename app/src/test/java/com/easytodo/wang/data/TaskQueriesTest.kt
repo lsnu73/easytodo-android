@@ -125,6 +125,33 @@ class TaskQueriesTest {
     }
 
     @Test
+    fun calendarIncludesUndatedTaskOnlyOnItsCompletionDate() {
+        val completedToday = task("completed-today", null, completed = true).copy(completedAtMillis = now)
+        val completedYesterday = task("completed-yesterday", null, completed = true).copy(
+            completedAtMillis = atDate(today.minusDays(1)),
+        )
+
+        assertEquals(
+            listOf("completed-today"),
+            TaskQueries.tasksOnDate(
+                listOf(completedToday, completedYesterday),
+                today,
+                nowMillis = now,
+                zoneId = zoneId,
+            ).map { it.title },
+        )
+        assertEquals(
+            listOf("completed-yesterday"),
+            TaskQueries.tasksOnDate(
+                listOf(completedToday, completedYesterday),
+                today.minusDays(1),
+                nowMillis = now,
+                zoneId = zoneId,
+            ).map { it.title },
+        )
+    }
+
+    @Test
     fun searchMatchesTitleAndNoteIgnoringCase() {
         val tasks = listOf(task("Weekly Report", null, note = "Write Summary"))
 

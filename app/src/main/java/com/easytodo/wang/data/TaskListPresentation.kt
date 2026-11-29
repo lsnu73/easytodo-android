@@ -35,7 +35,7 @@ object TaskListPresentation {
                 items += active.filter { !it.isCompleted }.map { TaskListItem.Task(it) }
                 val completed = tasks.filter {
                     it.kind == TaskKind.TASK && !it.isDeleted && it.isCompleted &&
-                        (it.dueAtMillis == null || it.dueAtMillis >= today.atStartOfDay(zoneId).toInstant().toEpochMilli())
+                        TaskQueries.completedOn(it, today, zoneId)
                 }.filter { it.matchesQuery(query.trim()) }.sortedByDescending { it.completedAtMillis }
                 if (completed.isNotEmpty()) {
                     items += TaskListItem.Group("已完成", completed = true)
