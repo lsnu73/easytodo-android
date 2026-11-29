@@ -1,6 +1,6 @@
 # 系统资源清单
 
-- 最后校验：2026-11-29
+- 最后校验：2026-11-30
 - 适用项目类型：C 端客户端（桌面 App、移动 App、CLI 工具、浏览器扩展）
 
 ## 环境变量
@@ -31,6 +31,7 @@
 | /data/user/0/com.easytodo.wang/files/providers.corrupt-*.json | 损坏 AI 配置备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/canvas-layout.json | 画布卡片坐标、缩放和平移 | 首次保存画布布局时 | 是 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/canvas-layout.json.tmp | 画布布局写入临时文件 | 每次保存布局时 | 否 | 正常替换后删除 |
+| /data/user/0/com.easytodo.wang/shared_prefs/reminder_alarms.xml | 已登记的提醒任务 ID | 首次重排闹钟时 | 是 | 卸载时由系统清除 |
 
 ## 持久化数据
 
@@ -42,6 +43,7 @@
 | 节假日缓存 | 应用私有目录中的 holidays-cache.json | JSON 对象 | 无需手动备份；可重新拉取 | 忽略未知字段；损坏文件忽略并使用内置数据 |
 | AI 配置 | 应用私有目录中的 providers.json | JSON 对象 | 无导入导出；密钥密文依赖本机 Keystore | 忽略未知字段；损坏文件先备份，明文 Key 自动迁移为密文 |
 | 画布布局 | 应用私有目录中的 canvas-layout.json | JSON 对象 | 无导入导出 | 忽略未知字段；损坏文件回到默认布局 |
+| 已登记提醒 | SharedPreferences `reminder_alarms` | 字符串集合 | 随任务变化重写 | 仅保存当前需要调度的任务 ID |
 
 ## 缓存与日志
 
@@ -53,7 +55,11 @@
 
 ## 系统服务 / 计划任务 / 开机自启
 
-空 —— 当前没有服务、计划任务或开机自启。
+- AlarmManager：按任务提醒时间注册精确或近似闹钟；已登记任务 ID 保存在 SharedPreferences。
+- WorkManager：注册每 15 分钟的补救任务和一次性重排任务，用于重新扫描通知和重排闹钟。
+- BroadcastReceiver：`ReminderReceiver` 接收闹钟，`NotificationActionReceiver` 接收完成/推迟动作，`ReminderRescheduleReceiver` 在开机、时间修改、时区修改和应用更新后重排。
+- NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道。
+- 系统权限：`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`；精确闹钟未授权时降级为近似闹钟。
 
 ## 网络监听与端口
 
@@ -67,7 +73,7 @@
 
 ## 卸载与残留清单
 
-- 卸载时应当删除：应用私有目录中的任务、设置、通知、节假日缓存、AI 配置和画布布局文件，以及临时文件和损坏备份。
+- 卸载时应当删除：应用私有目录中的任务、设置、通知、节假日缓存、AI 配置和画布布局文件，SharedPreferences `reminder_alarms`，以及临时文件和损坏备份。
 - 按设计保留：空 —— 当前没有应用卸载后仍保留的数据。
 - 已知残留：暂无。
 
@@ -77,3 +83,4 @@
 - 没有云端备份；卸载或清除应用数据会丢失本地任务、设置、通知、节假日缓存、AI 配置和画布布局。
 - AI Key 密文依赖本机 Keystore；把应用数据恢复到其他设备后需要重新录入 API Key。
 - 节假日 API 不可用时会使用内置 2026/2027 数据或周末降级，不影响任务数据。
+- 精确闹钟权限被拒绝时使用近似闹钟；WorkManager 周期间隔受系统后台策略影响，不保证固定时刻执行。

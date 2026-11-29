@@ -51,3 +51,13 @@
   - 违反代价：用户无法准确区分选择、打开和删除，误触会删除卡片或打开不需要的详情。
   - 强制点：`app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:741` 的卡片点击、`:615` 的空白长按判断、`:376` 的工具栏删除按钮、`:390` 与 `:408` 的展开/收起按钮。
   - 代码索引：见 [atlas/features/画布视图.md](../../atlas/features/画布视图.md)
+
+- **INV-011** 系统通知的完成和延期动作必须携带预期截止时间或预期提醒时间，并只在任务当前值仍一致时执行条件更新。
+  - 违反代价：旧 PendingIntent 可能重复完成任务，或把已经变化的重复任务延期到错误时间。
+  - 强制点：`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:124` 写入预期值；`app/src/main/java/com/easytodo/wang/notifications/NotificationActionReceiver.kt:12` 分发动作；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:103` 的 `completeTaskIfDueAt` 和 `:138` 的 `snoozeReminderIfCurrent`。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
+
+- **INV-012** 清空通知必须保留七日 dismissal 记录；系统投递状态必须区分未记录、明确失败和已发送，旧记录的 `null` 不得补投。
+  - 违反代价：清空后的通知会被下一次扫描重新发布，或旧通知在恢复投递时重复出现在系统通知栏。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/AppNotification.kt:42` 的字段定义；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:33` 的发布去重、`:71` 的发送标记、`:82` 的清空和 `:126` 的七日清理。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)

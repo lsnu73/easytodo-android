@@ -39,4 +39,6 @@ data class AppNotification(
     val taskId: String? = null,
     val sourceKey: String? = null,
     val action: NotificationAction? = null,
+    val isDismissed: Boolean = false,
+    val systemNotificationPosted: Boolean? = null,
 )

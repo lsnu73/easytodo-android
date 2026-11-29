@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -309,6 +310,87 @@ class PaperInteractionTest {
         clickTag("detail-recurrence-cell")
         clickText("每天")
         composeRule.onNodeWithText("每天").assertExists()
+    }
+
+    @Test
+    fun detailDraftSavesOnBackButtonAndSystemBack() {
+        clickTag("paper-preview-TOMORROW")
+        clickDescription("添加任务")
+        val title = "保存待办${System.currentTimeMillis()}"
+        composeRule.onNodeWithTag("task-title-input").performTextInput("明天下午3点$title")
+        composeRule.onNodeWithText("返回").assertExists()
+        composeRule.onNodeWithText("备注").assertDoesNotExist()
+        clickTag("detail-back-button")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        clickText(title)
+        clickTag("detail-reminder-cell")
+        clickText("提前 5 分钟")
+        clickTag("detail-recurrence-cell")
+        clickText("每天")
+        clickTag("detail-back-button")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("⏰ 提前5分钟").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        clickText(title)
+        composeRule.onNodeWithTag("detail-reminder-value", useUnmergedTree = true).assertTextEquals("提前 5 分钟")
+        composeRule.onNodeWithTag("detail-recurrence-value", useUnmergedTree = true).assertTextEquals("每天")
+        clickTag("detail-reminder-cell")
+        clickText("提前 1 小时")
+        clickTag("detail-recurrence-cell")
+        clickText("每周")
+        back()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("⏰ 提前1小时").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        clickText(title)
+        composeRule.onNodeWithTag("detail-reminder-value", useUnmergedTree = true).assertTextEquals("提前 1 小时")
+        composeRule.onNodeWithTag("detail-recurrence-value", useUnmergedTree = true).assertTextEquals("每周")
+    }
+
+    @Test
+    fun detailShowsCompletionAndDeletionStampsAndUndatedTaskMovesToToday() {
+        clickTag("paper-preview-UNDATED")
+        clickDescription("添加任务")
+        val title = "印章待办${System.currentTimeMillis()}"
+        composeRule.onNodeWithTag("task-title-input").performTextInput(title)
+        clickText("保存")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        clickText(title)
+        clickText("完成")
+        composeRule.onNodeWithTag("detail-completed-stamp").assertExists()
+        composeRule.onNodeWithText("100").assertDoesNotExist()
+        back()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
+        }
+
+        clickTag("paper-preview-TODAY")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+        clickText(title)
+        clickText("删除")
+        composeRule.onNodeWithTag("detail-deleted-stamp").assertExists()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
+        }
+        clickTag("paper-preview-TRASH")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test

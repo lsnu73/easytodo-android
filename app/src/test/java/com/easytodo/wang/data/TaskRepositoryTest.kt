@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 import java.time.ZoneId
 
 class TaskRepositoryTest {
@@ -95,6 +96,28 @@ class TaskRepositoryTest {
     }
 
     @Test
+    fun completingUnscheduledTaskRecordsTodayAndShowsInTodayPaper() = runBlocking {
+        val zoneId = ZoneId.of("Asia/Shanghai")
+        val today = LocalDate.of(2026, 11, 29)
+        val now = today.atTime(12, 0).atZone(zoneId).toInstant().toEpochMilli()
+        val repository = TaskRepository(InMemoryTaskStorage(), { now }, zoneId = zoneId)
+        val task = repository.addTask("未定时任务")
+
+        repository.setCompleted(task.id, true)
+
+        val completed = repository.tasks.value.single()
+        assertEquals(now, completed.completedAtMillis)
+        val presentation = TaskListPresentation.build(
+            repository.tasks.value,
+            TaskFilter.TODAY,
+            nowMillis = now,
+            zoneId = zoneId,
+        )
+        assertTrue(presentation.items.any { it is TaskListItem.Task && it.task.id == task.id })
+        assertTrue(TaskQueries.filterTasks(repository.tasks.value, TaskFilter.UNSCHEDULED, nowMillis = now, zoneId = zoneId).isEmpty())
+    }
+
+    @Test
     fun completingRecurringTaskAdvancesToNextOccurrenceAndStaysActive() = runBlocking {
         var now = 1_000L
         val repository = TaskRepository(
@@ -121,6 +144,102 @@ class TaskRepositoryTest {
         val secondAdvance = repository.tasks.value.single()
         assertEquals(2_000L + 2L * 24L * 60L * 60L * 1000L, secondAdvance.dueAtMillis)
         assertNull(secondAdvance.completedAtMillis)
+    }
+
+    @Test
+    fun snoozeReminderChangesOnlyTheNextReminderAndPersists() = runBlocking {
+        val now = 1_000L
+        val storage = InMemoryTaskStorage()
+        val repository = TaskRepository(storage, { now })
+        val reminder = ReminderRule(mode = ReminderMode.BEFORE_5_MINUTES)
+        val task = repository.addTask("推迟提醒", dueAtMillis = 601_000L, reminder = reminder)
+
+        repository.snoozeReminder(task.id, 15)
+
+        val updated = repository.tasks.value.single()
+        assertEquals(601_000L, updated.dueAtMillis)
+        assertEquals(reminder, updated.reminder)
+        assertEquals(1_201_000L, updated.snoozedReminderAtMillis)
+        assertEquals(1_201_000L, storage.read().single().snoozedReminderAtMillis)
+    }
+
+    @Test
+    fun editingTaskClearsSnoozedReminder() = runBlocking {
+        val repository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
+        val task = repository.addTask(
+            "编辑提醒",
+            dueAtMillis = 601_000L,
+            reminder = ReminderRule(mode = ReminderMode.BEFORE_5_MINUTES),
+        )
+        repository.snoozeReminder(task.id, 15)
+
+        repository.updateTask(
+            task.id,
+            "编辑提醒",
+            "",
+            901_000L,
+            ReminderRule(mode = ReminderMode.ON_TIME),
+            RecurrenceRule.NONE,
+        )
+
+        assertNull(repository.tasks.value.single().snoozedReminderAtMillis)
+    }
+
+    @Test
+    fun snoozeRequiresAnExistingReminder() = runBlocking {
+        val repository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
+        val task = repository.addTask("没有提醒", dueAtMillis = 2_000L)
+
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { repository.snoozeReminder(task.id, 15) }
+        }
+        assertNull(repository.tasks.value.single().snoozedReminderAtMillis)
+    }
+
+    @Test
+    fun completingNotificationInstanceIsIdempotentForRecurringTasks() = runBlocking {
+        val repository = TaskRepository(
+            storage = InMemoryTaskStorage(),
+            nowMillis = { 1_000L },
+            zoneId = ZoneId.of("UTC"),
+        )
+        val task = repository.addTask("每日任务", dueAtMillis = 2_000L, recurrence = RecurrenceRule.DAILY)
+
+        assertTrue(repository.completeTaskIfDueAt(task.id, 2_000L))
+        assertFalse(repository.completeTaskIfDueAt(task.id, 2_000L))
+
+        assertEquals(2_000L + 24L * 60L * 60L * 1000L, repository.tasks.value.single().dueAtMillis)
+    }
+
+    @Test
+    fun snoozingNotificationInstanceIsIdempotent() = runBlocking {
+        val repository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
+        val task = repository.addTask(
+            "推迟一次",
+            dueAtMillis = 601_000L,
+            reminder = ReminderRule(mode = ReminderMode.BEFORE_5_MINUTES),
+        )
+        val expectedReminderAt = 301_000L
+
+        assertTrue(repository.snoozeReminderIfCurrent(task.id, expectedReminderAt, 15))
+        assertFalse(repository.snoozeReminderIfCurrent(task.id, expectedReminderAt, 15))
+
+        assertEquals(1_201_000L, repository.tasks.value.single().snoozedReminderAtMillis)
+    }
+
+    @Test
+    fun snoozingPastReminderStartsFromNow() = runBlocking {
+        val now = 10_000L
+        val repository = TaskRepository(InMemoryTaskStorage(), { now })
+        val task = repository.addTask(
+            "过期提醒",
+            dueAtMillis = 5_000L,
+            reminder = ReminderRule(mode = ReminderMode.ON_TIME),
+        )
+
+        repository.snoozeReminderIfCurrent(task.id, 5_000L, 15)
+
+        assertEquals(now + 15 * 60_000L, repository.tasks.value.single().snoozedReminderAtMillis)
     }
 
     @Test

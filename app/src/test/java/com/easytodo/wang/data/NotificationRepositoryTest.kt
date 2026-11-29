@@ -3,6 +3,7 @@ package com.easytodo.wang.data
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,11 +13,13 @@ class NotificationRepositoryTest {
         var now = 10_000L
         val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
 
-        repository.publish(NotificationKind.OVERDUE, "任务", "已逾期", sourceKey = "task-1")
-        repository.publish(NotificationKind.OVERDUE, "任务", "已逾期", sourceKey = "task-1")
+        val first = repository.publish(NotificationKind.OVERDUE, "任务", "已逾期", sourceKey = "task-1")
+        val duplicate = repository.publish(NotificationKind.OVERDUE, "任务", "已逾期", sourceKey = "task-1")
 
         assertEquals(1, repository.notifications.value.size)
         assertFalse(repository.notifications.value.single().isRead)
+        assertEquals("task-1", first?.sourceKey)
+        assertNull(duplicate)
     }
 
     @Test
@@ -32,6 +35,54 @@ class NotificationRepositoryTest {
 
         repository.markAllRead()
         assertTrue(repository.notifications.value.all { it.isRead })
+    }
+
+    @Test
+    fun markReadLoadsPersistedNotificationsBeforeUpdating() = runBlocking {
+        val stored = AppNotification(
+            id = "stored",
+            kind = NotificationKind.MILESTONE,
+            title = "已保存",
+            message = "内容",
+            occurredAtMillis = 10_000L,
+        )
+        val storage = InMemoryNotificationStorage(listOf(stored))
+        val repository = NotificationRepository(storage, { 10_000L })
+
+        repository.markRead(stored.id)
+
+        assertEquals(1, repository.notifications.value.size)
+        assertTrue(repository.notifications.value.single().isRead)
+        assertTrue(storage.read().single().isRead)
+    }
+
+    @Test
+    fun pendingSystemDeliveryCanBeMarkedPosted() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { 10_000L })
+        val notification = repository.publish(NotificationKind.MILESTONE, "一", "第一条", sourceKey = "pending")
+
+        assertEquals(listOf(notification), repository.pendingSystemNotifications())
+        assertFalse(requireNotNull(notification).systemNotificationPosted!!)
+
+        repository.markSystemNotificationPosted(requireNotNull(notification).id)
+
+        assertTrue(repository.pendingSystemNotifications().isEmpty())
+        assertTrue(repository.notifications.value.single().systemNotificationPosted!!)
+    }
+
+    @Test
+    fun deleteAllClearsVisibleNotificationsAndSuppressesTheirSources() = runBlocking {
+        val storage = InMemoryNotificationStorage()
+        val repository = NotificationRepository(storage, { 10_000L })
+        repository.publish(NotificationKind.MILESTONE, "一", "第一条", sourceKey = "one")
+        repository.publish(NotificationKind.MILESTONE, "二", "第二条", sourceKey = "two")
+
+        repository.deleteAll()
+
+        assertTrue(repository.notifications.value.isEmpty())
+        assertTrue(storage.read().all { it.isDismissed })
+        assertNull(repository.publish(NotificationKind.MILESTONE, "一", "第一条", sourceKey = "one"))
+        assertTrue(repository.notifications.value.isEmpty())
     }
 
     @Test

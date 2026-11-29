@@ -9,13 +9,29 @@ import com.easytodo.wang.data.CanvasLayoutStore
 import com.easytodo.wang.data.JsonNotificationStorage
 import com.easytodo.wang.data.JsonSettingsStorage
 import com.easytodo.wang.data.JsonTaskStorage
+import com.easytodo.wang.data.NotificationKind
 import com.easytodo.wang.data.NotificationRepository
 import com.easytodo.wang.data.SettingsRepository
 import com.easytodo.wang.data.TaskRepository
+import com.easytodo.wang.data.TodoTask
 import com.easytodo.wang.data.holiday.HolidayCalendar
+import com.easytodo.wang.notifications.ReminderScheduler
+import com.easytodo.wang.notifications.ReminderWorker
+import com.easytodo.wang.notifications.SystemNotificationDispatcher
+import com.easytodo.wang.notifications.SystemNotificationPresenter
+import com.easytodo.wang.notifications.isTaskNotificationCurrent
+import com.easytodo.wang.ui.scanTaskNotifications
 import java.io.File
+import java.time.ZoneId
 
 class EasyTodoApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        SystemNotificationPresenter.ensureChannels(this)
+        ReminderWorker.enqueuePeriodic(this)
+        ReminderWorker.enqueueNow(this)
+    }
+
     val taskRepository: TaskRepository by lazy {
         TaskRepository(
             storage = JsonTaskStorage(File(filesDir, "tasks.json")),
@@ -35,6 +51,64 @@ class EasyTodoApplication : Application() {
 
     val notificationRepository: NotificationRepository by lazy {
         NotificationRepository(JsonNotificationStorage(File(filesDir, "notifications.json")))
+    }
+
+    internal val notificationPresenter: SystemNotificationPresenter by lazy {
+        SystemNotificationPresenter(this)
+    }
+
+    internal val reminderScheduler: ReminderScheduler by lazy {
+        ReminderScheduler(this)
+    }
+
+    internal val notificationDispatcher: SystemNotificationDispatcher by lazy {
+        SystemNotificationDispatcher(
+            context = this,
+            settingsRepository = settingsRepository,
+            notificationRepository = notificationRepository,
+            taskRepository = taskRepository,
+            presenter = notificationPresenter,
+        )
+    }
+
+    suspend fun refreshNotificationsAndReminders() {
+        taskRepository.load()
+        notificationRepository.load()
+        settingsRepository.load()
+        reminderScheduler.rescheduleAll(taskRepository.tasks.value)
+        scanTaskNotifications(
+            tasks = taskRepository.tasks.value,
+            now = System.currentTimeMillis(),
+            notificationRepository = notificationRepository,
+            zoneId = ZoneId.systemDefault(),
+        )
+        notificationDispatcher.displayPending()
+        notificationRepository.pruneExpired()
+    }
+
+    suspend fun cancelStaleTaskNotifications(tasks: List<TodoTask>) {
+        val now = System.currentTimeMillis()
+        val zoneId = ZoneId.systemDefault()
+        notificationRepository.notifications.value.forEach { notification ->
+            val taskId = notification.taskId ?: return@forEach
+            val task = tasks.firstOrNull { it.id == taskId }
+            if (!isTaskNotificationCurrent(notification, task, now, zoneId)) {
+                notificationPresenter.cancel(notification)
+                if (notification.systemNotificationPosted == false) {
+                    notificationRepository.markSystemNotificationPosted(notification.id)
+                }
+            }
+        }
+    }
+
+    suspend fun sendTestNotification() {
+        notificationRepository.load()
+        notificationDispatcher.publish(
+            kind = NotificationKind.MILESTONE,
+            title = "测试通知",
+            message = "系统通知已接入。点击可打开通知中心。",
+            sourceKey = "test:${System.currentTimeMillis()}",
+        )
     }
 
     val aiConfigRepository: AiConfigRepository by lazy {

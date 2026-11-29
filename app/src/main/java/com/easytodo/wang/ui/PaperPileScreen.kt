@@ -11,7 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +32,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,7 +48,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -67,10 +70,12 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -99,12 +104,13 @@ import com.easytodo.wang.data.holiday.HolidayCalendar
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import com.easytodo.wang.ui.theme.PaperHeader
 import com.easytodo.wang.ui.theme.PaperSheet
-import com.easytodo.wang.ui.theme.deskTextFieldColors
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private val TopBarActionSize = 36.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,10 +147,18 @@ fun PaperPileScreen(
     onCanvasConnect: (String, List<String>) -> Unit = { _, _ -> },
     onCanvasDisconnect: (String, String?, String?) -> Unit = { _, _, _ -> },
     onCanvasRemove: (String, Set<String>) -> Unit = { _, _ -> },
+    onSettingsSection: (SettingsSection) -> Unit = {},
+    settingsContent: (@Composable () -> Unit)? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var showEmptyTrashDialog by remember { mutableStateOf(false) }
+    var searchExpanded by remember { mutableStateOf(false) }
+    var selectedSearchIndex by remember { mutableStateOf(0) }
+    val searchResults = remember(state.allTasks, state.query, backgroundObscured) {
+        buildSearchResults(state.allTasks, state.query, backgroundObscured)
+    }
+    LaunchedEffect(state.query, backgroundObscured) { selectedSearchIndex = 0 }
     aiMessage?.let { message ->
         LaunchedEffect(message) {
             val result = snackbarHostState.showSnackbar(message, actionLabel = if (!message.contains("AI 已")) "AI 设置" else null)
@@ -158,21 +172,54 @@ fun PaperPileScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    OutlinedTextField(
-                        value = state.query,
-                        onValueChange = onQuery,
-                        modifier = Modifier.fillMaxWidth().height(34.dp),
-                        singleLine = true,
-                        colors = deskTextFieldColors(),
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = EasyTodoColors.BrassLight)
-                        },
-                        placeholder = { Text("搜索代办或设置…", style = MaterialTheme.typography.bodyMedium) },
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(TopBarActionSize)
+                            .background(Color(0x59000000), RoundedCornerShape(4.dp))
+                            .border(1.dp, EasyTodoColors.Brass, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = EasyTodoColors.BrassLight,
+                            )
+                            Box(
+                                modifier = Modifier.padding(start = 8.dp).weight(1f),
+                            ) {
+                                BasicTextField(
+                                    value = state.query,
+                                    onValueChange = onQuery,
+                                    modifier = Modifier.fillMaxWidth()
+                                        .onFocusChanged { if (it.isFocused) searchExpanded = true },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        color = EasyTodoColors.PaperText,
+                                    ),
+                                    cursorBrush = SolidColor(EasyTodoColors.BrassLight),
+                                )
+                                if (state.query.isEmpty()) {
+                                    Text(
+                                        if (backgroundObscured) "搜索设置项…" else "搜索代办…",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = EasyTodoColors.PaperText.copy(alpha = 0.6f),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 },
                 actions = {
                     Box {
-                        IconButton(onClick = onNotifications, modifier = Modifier.size(36.dp)) {
+                        IconButton(
+                            onClick = onNotifications,
+                            modifier = Modifier.size(TopBarActionSize),
+                        ) {
                             Icon(Icons.Default.Notifications, contentDescription = "通知", modifier = Modifier.size(19.dp), tint = EasyTodoColors.BrassLight)
                         }
                         if (unreadCount > 0) {
@@ -185,7 +232,7 @@ fun PaperPileScreen(
                             )
                         }
                     }
-                    IconButton(onClick = onSettings, modifier = Modifier.size(36.dp).testTag("settings-button")) {
+                    IconButton(onClick = onSettings, modifier = Modifier.size(TopBarActionSize).testTag("settings-button")) {
                         Icon(Icons.Default.Settings, contentDescription = "设置", modifier = Modifier.size(19.dp), tint = EasyTodoColors.BrassLight)
                     }
                     if (state.view == PaperView.TRASH && state.tasks.isNotEmpty()) {
@@ -243,9 +290,36 @@ fun PaperPileScreen(
             }
             if (backgroundObscured) {
                 Box(
+                    modifier = Modifier.fillMaxSize().testTag("settings-backdrop"),
+                ) {
+                    settingsContent?.invoke()
+                }
+            }
+            if (searchExpanded && state.query.isNotBlank()) {
+                Box(
                     modifier = Modifier.fillMaxSize()
-                        .background(Color(0x59301F0D))
-                        .testTag("settings-backdrop"),
+                        .pointerInput(Unit) {
+                            detectTapGestures(onTap = { searchExpanded = false })
+                        }
+                        .zIndex(90f),
+                )
+                SearchResultsDropdown(
+                    results = searchResults,
+                    selectedIndex = selectedSearchIndex,
+                    onSelect = { index ->
+                        val result = searchResults.getOrNull(index)
+                        when {
+                            result?.task != null -> {
+                                onView(result.task.searchPaper())
+                                onEdit(result.task)
+                            }
+                            result?.section != null -> onSettingsSection(result.section)
+                        }
+                        onQuery("")
+                        searchExpanded = false
+                    },
+                    modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 6.dp)
+                        .fillMaxWidth().zIndex(100f),
                 )
             }
         }
@@ -259,6 +333,118 @@ fun PaperPileScreen(
             confirmButton = { TextButton(onClick = { onEmptyTrash(); showEmptyTrashDialog = false }) { Text("清空") } },
             dismissButton = { TextButton(onClick = { showEmptyTrashDialog = false }) { Text("取消") } },
         )
+    }
+}
+
+private data class SearchResultRow(
+    val group: String,
+    val title: String,
+    val detail: String,
+    val task: TodoTask? = null,
+    val section: SettingsSection? = null,
+)
+
+private val SettingsSearchEntries = mapOf(
+    SettingsSection.AI to listOf(
+        "添加模型厂商",
+        "模型厂商",
+        "Base URL",
+        "API Key",
+        "获取模型列表",
+        "自定义参数",
+        "思考强度",
+        "高级设置",
+        "重新加载配置文件",
+    ),
+    SettingsSection.ABOUT to listOf("通知", "即时弹出", "通知权限", "纸张过渡", "版本"),
+)
+
+private fun buildSearchResults(
+    tasks: List<TodoTask>,
+    query: String,
+    settingsMode: Boolean,
+): List<SearchResultRow> {
+    val keyword = query.trim()
+    if (keyword.isEmpty()) return emptyList()
+    if (settingsMode) {
+        return SettingsSection.entries.flatMap { section ->
+            val entries = SettingsSearchEntries[section].orEmpty()
+            val matches = if (section.title.contains(keyword, ignoreCase = true)) entries else entries.filter {
+                it.contains(keyword, ignoreCase = true)
+            }
+            matches.map { SearchResultRow(section.title, it, section.title, section = section) }
+        }.take(8)
+    }
+    val zoneId = java.time.ZoneId.systemDefault()
+    return tasks.filter { !it.isDeleted && it.title.contains(keyword, ignoreCase = true) }.take(8).map { task ->
+        val detail = task.dueAtMillis?.let {
+            java.time.Instant.ofEpochMilli(it).atZone(zoneId)
+                .format(DateTimeFormatter.ofPattern("M/d HH:mm"))
+        } ?: "未定时"
+        SearchResultRow(task.searchPaper().title, task.title, detail, task = task)
+    }
+}
+
+private fun TodoTask.searchPaper(): PaperView {
+    val zoneId = java.time.ZoneId.systemDefault()
+    val today = LocalDate.now(zoneId)
+    val date = dueAtMillis?.let { java.time.Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
+    return when (date) {
+        null -> PaperView.UNDATED
+        today -> PaperView.TODAY
+        today.plusDays(1) -> PaperView.TOMORROW
+        else -> if (date > today.plusDays(1) && date < today.plusDays(7)) PaperView.WEEK else PaperView.CALENDAR
+    }
+}
+
+@Composable
+private fun SearchResultsDropdown(
+    results: List<SearchResultRow>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .background(EasyTodoColors.Paper, RoundedCornerShape(8.dp))
+            .border(1.dp, EasyTodoColors.Brass, RoundedCornerShape(8.dp)),
+    ) {
+        if (results.isEmpty()) {
+            Text(
+                text = "无匹配结果",
+                modifier = Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = EasyTodoColors.Ink3,
+            )
+        } else {
+            LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                itemsIndexed(results) { index, result ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(if (index == selectedIndex) EasyTodoColors.Brass.copy(alpha = 0.22f) else Color.Transparent)
+                            .clickable { onSelect(index) }
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier.background(EasyTodoColors.Brass.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(result.group, style = MaterialTheme.typography.labelSmall, color = EasyTodoColors.Ink2)
+                        }
+                        Text(
+                            text = result.title,
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = EasyTodoColors.Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(result.detail, style = MaterialTheme.typography.labelSmall, color = EasyTodoColors.Ink3)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -294,6 +480,7 @@ private fun PaperPileStage(
     var selectedDate by remember(state.view) { mutableStateOf<LocalDate?>(null) }
     var canvasCardCount by remember { mutableStateOf(0) }
     var previousView by remember { mutableStateOf(state.view) }
+    var previousEditorTaskId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(canvasLayoutStore, state.allTasks.map { it.id to it.isDeleted }) {
         if (canvasLayoutStore != null) {
             val activeIds = state.allTasks.filterNot { it.isDeleted }.map { it.id }.toSet()
@@ -316,14 +503,23 @@ private fun PaperPileStage(
     val paperCount = (if (daySelected) 1 else 0) + (if (editorOpen) 1 else 0)
     val duration = paperMotionDuration(animationMode)
     val currentEditorOpen by rememberUpdatedState(editorOpen)
+    var editorDraft by remember(editorOpen, editorTask?.id) { mutableStateOf<TaskEditorDraft?>(null) }
+
+    fun saveAndDismissEditor() {
+        val draft = editorDraft
+        if (draft?.canSave == true) {
+            onEditorSave(draft.title, draft.note, draft.dueAtMillis, draft.reminder, draft.recurrence)
+        }
+        onEditorDismiss()
+    }
 
     fun closeRightPapers() {
         selectedDate = null
-        if (editorOpen) onEditorDismiss()
+        if (editorOpen) saveAndDismissEditor()
     }
 
     fun closeTopPaper() {
-        if (currentEditorOpen) onEditorDismiss() else selectedDate = null
+        if (currentEditorOpen) saveAndDismissEditor() else selectedDate = null
     }
 
     fun selectDate(date: LocalDate) {
@@ -341,23 +537,24 @@ private fun PaperPileStage(
             selectedDate == date -> closeRightPapers()
             else -> {
                 selectedDate = date
-                if (editorOpen) onEditorDismiss()
+                if (editorOpen) saveAndDismissEditor()
             }
         }
     }
 
     fun selectTask(task: TodoTask) {
-        if (editorOpen && editorTask?.id == task.id) onEditorDismiss() else onEdit(task)
+        if (editorOpen && editorTask?.id == task.id) saveAndDismissEditor() else onEdit(task)
     }
 
-    LaunchedEffect(state.view) {
+    LaunchedEffect(state.view, editorTask?.id) {
         if (previousView != state.view) {
             selectedDate = null
-            if (editorOpen) onEditorDismiss()
+            if (editorOpen && editorTask?.id == previousEditorTaskId) saveAndDismissEditor()
             previousView = state.view
         }
+        previousEditorTaskId = editorTask?.id
     }
-    BackHandler(enabled = editorOpen) { onEditorDismiss() }
+    BackHandler(enabled = editorOpen) { saveAndDismissEditor() }
     BackHandler(enabled = !editorOpen && daySelected) { selectedDate = null }
 
     BoxWithConstraints(modifier = modifier) {
@@ -464,7 +661,7 @@ private fun PaperPileStage(
                     .rotate(10f + (1.1f - 10f) * progress.value)
                     .alpha(visibility)
                     .zIndex(if (dayVisible) 36f else 5f)
-                    .onBlankPaperTap(dayVisible) { if (editorOpen) onEditorDismiss() }
+                    .onBlankPaperTap(dayVisible) { if (editorOpen) saveAndDismissEditor() }
                     .testTag("day-paper")
                     .width(detailWidth)
                     .height(detailHeight),
@@ -509,7 +706,8 @@ private fun PaperPileStage(
                     onSave = onEditorSave,
                     onToggle = onToggle,
                     onDelete = onEditorDelete,
-                    onDismiss = onEditorDismiss,
+                    onDismiss = ::saveAndDismissEditor,
+                    onDraftChange = { editorDraft = it },
                 )
             }
         }
@@ -539,7 +737,7 @@ private fun PaperPreview(view: PaperView, titleAtThreeQuarters: Boolean) {
             }
             Text(
                 text = view.title,
-                modifier = Modifier.align(Alignment.Center).offset(y = maxHeight * 0.25f),
+                modifier = Modifier.align(Alignment.Center).offset(y = maxHeight * (1f / 6f)),
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.headlineMedium,

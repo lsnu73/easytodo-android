@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,11 @@ fun EasyTodoApp(
     notificationViewModel: NotificationViewModel,
     holidayCalendar: HolidayCalendar,
     canvasLayoutStore: CanvasLayoutStore,
+    notificationTaskId: String? = null,
+    onNotificationTaskHandled: () -> Unit = {},
+    notificationCenterRequested: Boolean = false,
+    onNotificationCenterHandled: () -> Unit = {},
+    onTestNotification: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val settings by settingsViewModel.uiState.collectAsState()
@@ -29,9 +35,9 @@ fun EasyTodoApp(
     val aiGenerating by viewModel.aiGenerating.collectAsState()
     var editorOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
-    var settingsInitialSection by remember { mutableStateOf(SettingsSection.ABOUT) }
+    var settingsSection by remember { mutableStateOf(SettingsSection.ABOUT) }
     var aiMessage by remember { mutableStateOf<String?>(null) }
-    var notificationsOpen by remember { mutableStateOf(false) }
+    var notificationsOpen by remember { mutableStateOf(notificationCenterRequested) }
     var editingTask by remember { mutableStateOf<TodoTask?>(null) }
 
     fun openEditor(task: TodoTask?) {
@@ -39,11 +45,29 @@ fun EasyTodoApp(
         editorOpen = true
     }
 
+    LaunchedEffect(notificationTaskId, state.allTasks) {
+        val id = notificationTaskId ?: return@LaunchedEffect
+        val task = viewModel.findTask(id) ?: return@LaunchedEffect
+        notificationsOpen = false
+        openEditor(task)
+        onNotificationTaskHandled()
+    }
+
+    LaunchedEffect(notificationCenterRequested) {
+        if (notificationCenterRequested) notificationsOpen = true
+    }
+
     if (notificationsOpen) {
-        BackHandler { notificationsOpen = false }
+        BackHandler {
+            notificationsOpen = false
+            onNotificationCenterHandled()
+        }
         NotificationCenterScreen(
             viewModel = notificationViewModel,
-            onDismiss = { notificationsOpen = false },
+            onDismiss = {
+                notificationsOpen = false
+                onNotificationCenterHandled()
+            },
             onOpenTask = { id ->
                 viewModel.findTask(id)?.let { task ->
                     notificationsOpen = false
@@ -63,7 +87,7 @@ fun EasyTodoApp(
                 aiMessage = aiMessage,
                 onAiMessageConsumed = { aiMessage = null },
                 onOpenAiSettings = {
-                    settingsInitialSection = SettingsSection.AI
+                    settingsSection = SettingsSection.AI
                     settingsOpen = true
                 },
                 editorOpen = editorOpen,
@@ -90,7 +114,18 @@ fun EasyTodoApp(
                     editorOpen = false
                 },
                 onEditorDismiss = { editorOpen = false },
-                onSettings = { settingsOpen = true },
+                onSettings = { settingsOpen = !settingsOpen },
+                onSettingsSection = { settingsSection = it },
+                settingsContent = {
+                    SettingsScreen(
+                        viewModel = settingsViewModel,
+                        aiViewModel = aiSettingsViewModel,
+                        onDismiss = { settingsOpen = false },
+                        section = settingsSection,
+                        onSectionChange = { settingsSection = it },
+                        onTestNotification = onTestNotification,
+                    )
+                },
                 onAiGenerate = { title, note ->
                     viewModel.generateWithAi(title, note) { result ->
                         editorOpen = false
@@ -113,14 +148,6 @@ fun EasyTodoApp(
                 },
                 onCanvasRemove = viewModel::removeCanvasRelations,
             )
-            if (settingsOpen) {
-                SettingsScreen(
-                    viewModel = settingsViewModel,
-                    aiViewModel = aiSettingsViewModel,
-                    onDismiss = { settingsOpen = false },
-                    initialSection = settingsInitialSection,
-                )
-            }
         }
     }
 }

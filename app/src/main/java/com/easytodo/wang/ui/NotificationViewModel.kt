@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter
 
 data class NotificationUiState(
     val notifications: List<AppNotification> = emptyList(),
+    val totalCount: Int = 0,
     val unreadCount: Int = 0,
     val onlyUnread: Boolean = false,
 )
@@ -34,6 +35,10 @@ class NotificationViewModel(
     private val notificationRepository: NotificationRepository,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val zoneId: ZoneId = ZoneId.systemDefault(),
+    private val onTasksChanged: suspend (List<TodoTask>) -> Unit = {},
+    private val onNotificationPublished: suspend (AppNotification) -> Unit = {},
+    private val onNotificationsDeleted: () -> Unit = {},
+    private val onNotificationHandled: (AppNotification) -> Unit = {},
 ) : ViewModel() {
     private val onlyUnread = MutableStateFlow(false)
 
@@ -47,6 +52,7 @@ class NotificationViewModel(
     ) { items, unreadOnly ->
         NotificationUiState(
             notifications = if (unreadOnly) items.filterNot { it.isRead } else items,
+            totalCount = items.size,
             unreadCount = items.count { !it.isRead },
             onlyUnread = unreadOnly,
         )
@@ -59,11 +65,16 @@ class NotificationViewModel(
     init {
         viewModelScope.launch {
             notificationRepository.load()
-            taskRepository.tasks.collect { tasks -> scanTasks(tasks) }
+            taskRepository.tasks.collect { tasks ->
+                val published = scanTasks(tasks)
+                published.forEach { onNotificationPublished(it) }
+                onTasksChanged(tasks)
+            }
         }
         viewModelScope.launch {
             while (true) {
-                scanTasks(taskRepository.tasks.value)
+                val published = scanTasks(taskRepository.tasks.value)
+                published.forEach { onNotificationPublished(it) }
                 delay(60_000L)
             }
         }
@@ -81,17 +92,40 @@ class NotificationViewModel(
         viewModelScope.launch { notificationRepository.markAllRead() }
     }
 
-    fun completeTask(id: String) {
-        viewModelScope.launch { taskRepository.setCompleted(id, true) }
+    fun deleteAll() {
+        viewModelScope.launch {
+            notificationRepository.deleteAll()
+            onNotificationsDeleted()
+        }
+    }
+
+    fun completeTask(id: String, notification: AppNotification? = null) {
+        viewModelScope.launch {
+            taskRepository.setCompleted(id, true)
+            notification?.let(onNotificationHandled)
+        }
+    }
+
+    fun snoozeTask(id: String, minutes: Int = 15, notification: AppNotification? = null) {
+        viewModelScope.launch {
+            try {
+                taskRepository.snoozeReminder(id, minutes)
+                notification?.let(onNotificationHandled)
+            } catch (_: IllegalStateException) {
+                Unit
+            }
+        }
     }
 
     fun rescan() {
-        viewModelScope.launch { scanTasks(taskRepository.tasks.value) }
+        viewModelScope.launch {
+            val published = scanTasks(taskRepository.tasks.value)
+            published.forEach { onNotificationPublished(it) }
+        }
     }
 
-    private suspend fun scanTasks(tasks: List<TodoTask>) {
+    private suspend fun scanTasks(tasks: List<TodoTask>): List<AppNotification> =
         scanTaskNotifications(tasks, nowMillis(), notificationRepository, zoneId)
-    }
 
     companion object {
         fun factory(
@@ -99,8 +133,23 @@ class NotificationViewModel(
             notificationRepository: NotificationRepository,
             nowMillis: () -> Long = System::currentTimeMillis,
             zoneId: ZoneId = ZoneId.systemDefault(),
+            onTasksChanged: suspend (List<TodoTask>) -> Unit = {},
+            onNotificationPublished: suspend (AppNotification) -> Unit = {},
+            onNotificationsDeleted: () -> Unit = {},
+            onNotificationHandled: (AppNotification) -> Unit = {},
         ) = viewModelFactory {
-            initializer { NotificationViewModel(taskRepository, notificationRepository, nowMillis, zoneId) }
+            initializer {
+                NotificationViewModel(
+                    taskRepository,
+                    notificationRepository,
+                    nowMillis,
+                    zoneId,
+                    onTasksChanged,
+                    onNotificationPublished,
+                    onNotificationsDeleted,
+                    onNotificationHandled,
+                )
+            }
         }
     }
 }
@@ -110,7 +159,8 @@ internal suspend fun scanTaskNotifications(
     now: Long,
     notificationRepository: NotificationRepository,
     zoneId: ZoneId,
-) {
+): List<AppNotification> {
+    val published = mutableListOf<AppNotification>()
     val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
     tasks.filter { !it.isDeleted && !it.isCompleted && it.dueAtMillis != null }
         .forEach { task ->
@@ -124,7 +174,7 @@ internal suspend fun scanTaskNotifications(
                     taskId = task.id,
                     sourceKey = "overdue:${task.id}:$dueDate",
                     action = NotificationAction("完成任务", NotificationActionKind.COMPLETE_TASK, task.id),
-                )
+                )?.let(published::add)
                 dueDate == today -> notificationRepository.publish(
                     kind = NotificationKind.TODO_DUE,
                     title = task.title,
@@ -132,10 +182,10 @@ internal suspend fun scanTaskNotifications(
                     taskId = task.id,
                     sourceKey = "due:${task.id}:$dueDate",
                     action = NotificationAction("完成任务", NotificationActionKind.COMPLETE_TASK, task.id),
-                )
+                )?.let(published::add)
             }
 
-            val reminderAt = task.reminder.reminderAtMillis(dueAt) ?: return@forEach
+            val reminderAt = task.nextReminderAtMillis() ?: return@forEach
             if (reminderAt > now || reminderAt < now - REMINDER_STALE_MILLIS) return@forEach
             val reminderTime = Instant.ofEpochMilli(reminderAt).atZone(zoneId)
                 .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
@@ -146,8 +196,9 @@ internal suspend fun scanTaskNotifications(
                 taskId = task.id,
                 sourceKey = "reminder:${task.id}:$reminderAt",
                 action = NotificationAction("查看任务", NotificationActionKind.OPEN_TASK, task.id),
-            )
+            )?.let(published::add)
         }
+    return published
 }
 
 private const val REMINDER_STALE_MILLIS = 24L * 60L * 60L * 1000L

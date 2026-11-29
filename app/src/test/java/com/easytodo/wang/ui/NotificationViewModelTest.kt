@@ -86,6 +86,42 @@ class NotificationViewModelTest {
     }
 
     @Test
+    fun scanReturnsOnlyNewlyPublishedNotifications() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(now, ReminderRule(mode = ReminderMode.ON_TIME))
+
+        val first = scanTaskNotifications(listOf(task), now, repository, zoneId)
+        val second = scanTaskNotifications(listOf(task), now, repository, zoneId)
+
+        assertEquals(1, first.count { it.kind == NotificationKind.REMINDER })
+        assertTrue(second.none { it.kind == NotificationKind.REMINDER })
+    }
+
+    @Test
+    fun snoozedReminderUsesTheNewTimeAndSourceKey() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(now, ReminderRule(mode = ReminderMode.ON_TIME))
+            .copy(snoozedReminderAtMillis = now + 15 * 60_000L)
+
+        scanTaskNotifications(listOf(task), now + 14 * 60_000L, repository, zoneId)
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.REMINDER })
+
+        scanTaskNotifications(listOf(task), now + 15 * 60_000L, repository, zoneId)
+        val reminder = repository.notifications.value.single { it.kind == NotificationKind.REMINDER }
+        assertEquals("reminder:${task.id}:${now + 15 * 60_000L}", reminder.sourceKey)
+    }
+
+    @Test
+    fun staleRemindersAreNotPublished() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(now - 25 * 60 * 60_000L, ReminderRule(mode = ReminderMode.ON_TIME))
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.REMINDER })
+    }
+
+    @Test
     fun nextRecurringInstanceGetsANewReminderSourceKey() = runBlocking {
         val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
         val task = task(

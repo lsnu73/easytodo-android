@@ -1,6 +1,16 @@
 package com.easytodo.wang.ui
 
+import android.Manifest
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,7 +60,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.easytodo.wang.data.AnimationMode
+import com.easytodo.wang.notifications.ReminderWorker
+import androidx.core.content.ContextCompat
 import com.easytodo.wang.ui.theme.ArchivePaper
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import com.easytodo.wang.ui.theme.SettingsBrown
@@ -91,13 +107,14 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     aiViewModel: AiSettingsViewModel,
     onDismiss: () -> Unit,
-    initialSection: SettingsSection = SettingsSection.ABOUT,
+    section: SettingsSection,
+    onSectionChange: (SettingsSection) -> Unit,
+    onTestNotification: () -> Unit = {},
 ) {
     val settings by viewModel.uiState.collectAsState()
     val aiState by aiViewModel.uiState.collectAsState()
     val armed = remember { mutableStateMapOf<String, Boolean>() }
     val focusManager = LocalFocusManager.current
-    var section by remember(initialSection) { mutableStateOf(initialSection) }
     var appeared by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val versionName = remember(context) {
@@ -193,7 +210,7 @@ fun SettingsScreen(
                                     indication = null,
                                     onClick = {
                                         closeModelEditor()
-                                        section = current
+                                        onSectionChange(current)
                                     },
                                 )
                             },
@@ -210,6 +227,7 @@ fun SettingsScreen(
                             versionName = versionName,
                             onInstantNotifications = viewModel::setInstantNotifications,
                             onAnimationMode = viewModel::setAnimationMode,
+                            onTestNotification = onTestNotification,
                             aiViewModel = aiViewModel,
                             armed = armed,
                         )
@@ -249,13 +267,14 @@ private fun SettingsDocument(
     versionName: String,
     onInstantNotifications: (Boolean) -> Unit,
     onAnimationMode: (AnimationMode) -> Unit,
+    onTestNotification: () -> Unit,
     aiViewModel: AiSettingsViewModel,
     armed: MutableMap<String, Boolean>,
 ) {
     Column(modifier = Modifier.fillMaxSize().testTag("settings-document")) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = "ET-SET-${(index + 1).toString().padStart(2, '0')}  ·  本地配置",
+                text = "ET-SET-${(index + 1).toString().padStart(2, '0')}",
                 fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.labelSmall,
                 color = ArchiveMuted,
@@ -299,7 +318,7 @@ private fun SettingsDocument(
                         SettingsFormRow("即时弹出") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "开启后通知发生时直接显示；关闭后仅在标题栏通知图标上累计未读数量",
+                                    text = "开启后显示系统通知横幅；关闭后仅保留在通知栏和通知中心",
                                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = ArchiveMuted,
@@ -308,6 +327,13 @@ private fun SettingsDocument(
                                     onInstantNotifications(!settings.instantNotifications)
                                 }
                             }
+                        }
+                    }
+                    item { SettingsFormRow("通知权限") { NotificationPermissionControl() } }
+                    item { SettingsFormRow("精确提醒") { ExactAlarmControl() } }
+                    item {
+                        SettingsFormRow("测试通知") {
+                            SettingsPaperButton("发送测试", false, onClick = onTestNotification)
                         }
                     }
                     item { SettingsSectionHeading("动画") }
@@ -337,13 +363,121 @@ private fun SettingsDocument(
 }
 
 @Composable
+private fun NotificationPermissionControl() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var granted by remember(context) { mutableStateOf(hasNotificationPermission(context)) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        granted = allowed
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) granted = hasNotificationPermission(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(granted) {
+        if (granted) ReminderWorker.enqueueNow(context)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (granted) "系统通知已允许" else "允许应用发送系统通知"
+            } else {
+                "当前系统无需单独授权"
+            },
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = ArchiveMuted,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !granted) {
+            SettingsPaperButton("获取权限", false) {
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        SettingsPaperButton("系统设置", false) {
+            openNotificationSettings(context)
+        }
+    }
+}
+
+@Composable
+private fun ExactAlarmControl() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var allowed by remember(context) { mutableStateOf(canScheduleExactAlarms(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) allowed = canScheduleExactAlarms(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(allowed) {
+        if (allowed) ReminderWorker.enqueueNow(context)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> "当前系统支持准时提醒"
+                allowed -> "精确提醒已允许"
+                else -> "未允许精确提醒时将使用系统近似时间"
+            },
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = ArchiveMuted,
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SettingsPaperButton(if (allowed) "已允许" else "去设置", allowed, enabled = !allowed) {
+                openExactAlarmSettings(context)
+            }
+        }
+    }
+}
+
+private fun hasNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+private fun canScheduleExactAlarms(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+private fun openNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    startSettings(context, intent)
+}
+
+private fun openExactAlarmSettings(context: Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    } else {
+        appDetailsIntent(context)
+    }
+    startSettings(context, intent)
+}
+
+private fun startSettings(context: Context, intent: Intent) {
+    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { runCatching { context.startActivity(appDetailsIntent(context)) } }
+}
+
+private fun appDetailsIntent(context: Context): Intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        .setData(Uri.fromParts("package", context.packageName, null))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+@Composable
 private fun SettingsPreviewPaper(section: SettingsSection) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Text(
             text = section.title,
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = maxHeight * 0.25f)
+                .offset(y = maxHeight * (1f / 6f))
                 .testTag("settings-preview-title-${section.name}"),
             textAlign = TextAlign.Center,
             fontFamily = FontFamily.Serif,

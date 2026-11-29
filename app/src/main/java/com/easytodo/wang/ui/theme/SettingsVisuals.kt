@@ -64,19 +64,27 @@ internal fun SettingsSectionHeading(text: String, modifier: Modifier = Modifier)
 @Composable
 internal fun SettingsFormRow(label: String, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
     Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = 42.dp).padding(top = 6.dp).border(1.dp, SettingsBrown)
+        modifier = modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 42.dp)
+            .background(SettingsPaper)
+            .border(1.dp, SettingsBrown)
             .drawBehind {
                 val x = 82.dp.toPx()
-                drawLine(SettingsBrown, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
+                val border = 1.dp.toPx()
+                drawRect(
+                    SettingsKeyCell,
+                    topLeft = Offset(border, border),
+                    size = androidx.compose.ui.geometry.Size(x - border, size.height - border * 2),
+                )
+                drawLine(SettingsBrown, Offset(x, border), Offset(x, size.height - border), strokeWidth = border)
             }.testTag("settings-form-row"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.width(82.dp).background(SettingsKeyCell).padding(horizontal = 8.dp, vertical = 6.dp).testTag("settings-form-key"),
+            modifier = Modifier.width(82.dp).fillMaxHeight().padding(horizontal = 8.dp, vertical = 6.dp).testTag("settings-form-key"),
         ) {
             Text(label, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.labelSmall, color = SettingsInk)
         }
-        Box(modifier = Modifier.weight(1f).background(SettingsPaper).padding(horizontal = 6.dp, vertical = 4.dp).testTag("settings-form-value")) {
+        Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 4.dp).testTag("settings-form-value")) {
             value()
         }
     }

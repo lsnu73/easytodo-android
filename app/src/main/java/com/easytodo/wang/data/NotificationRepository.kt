@@ -17,11 +17,16 @@ class NotificationRepository(
 ) {
     private val mutex = Mutex()
     private val mutableNotifications = MutableStateFlow<List<AppNotification>>(emptyList())
+    private var dismissedNotifications = emptyList<AppNotification>()
+    private var loaded = false
     val notifications: StateFlow<List<AppNotification>> = mutableNotifications.asStateFlow()
 
     suspend fun load() = withContext(dispatcher) {
         mutex.withLock {
-            mutableNotifications.value = prune(storage.read(), nowMillis())
+            val stored = prune(storage.read(), nowMillis())
+            dismissedNotifications = stored.filter { it.isDismissed }
+            mutableNotifications.value = stored.filterNot { it.isDismissed }
+            loaded = true
         }
     }
 
@@ -32,27 +37,27 @@ class NotificationRepository(
         taskId: String? = null,
         sourceKey: String? = null,
         action: NotificationAction? = null,
-    ) = withContext(dispatcher) {
-        mutex.withLock {
-            val now = nowMillis()
-            val current = prune(mutableNotifications.value, now)
-            if (sourceKey != null && current.any { it.kind == kind && it.sourceKey == sourceKey }) {
-                return@withLock
-            }
-            val notification = AppNotification(
-                id = UUID.randomUUID().toString(),
-                kind = kind,
-                title = title,
-                message = message,
-                occurredAtMillis = now,
-                taskId = taskId,
-                sourceKey = sourceKey,
-                action = action,
-            )
-            val updated = (listOf(notification) + current).sortedByDescending { it.occurredAtMillis }
-            storage.write(updated)
-            mutableNotifications.value = updated
+    ): AppNotification? = withLoadedLock {
+        val now = nowMillis()
+        val current = prune(mutableNotifications.value + dismissedNotifications, now)
+        if (sourceKey != null && current.any { it.kind == kind && it.sourceKey == sourceKey }) {
+            return@withLoadedLock null
         }
+        val notification = AppNotification(
+            id = UUID.randomUUID().toString(),
+            kind = kind,
+            title = title,
+            message = message,
+            occurredAtMillis = now,
+            taskId = taskId,
+            sourceKey = sourceKey,
+            action = action,
+            systemNotificationPosted = false,
+        )
+        val updated = (listOf(notification) + current.filterNot { it.isDismissed })
+            .sortedByDescending { it.occurredAtMillis }
+        persist(updated, current.filter { it.isDismissed })
+        notification
     }
 
     suspend fun markRead(id: String) = update { items ->
@@ -63,24 +68,60 @@ class NotificationRepository(
         items.map { it.copy(isRead = true) }
     }
 
-    suspend fun pruneExpired() = withContext(dispatcher) {
-        mutex.withLock {
-            val updated = prune(mutableNotifications.value, nowMillis())
-            if (updated != mutableNotifications.value) {
-                storage.write(updated)
-                mutableNotifications.value = updated
-            }
+    suspend fun markSystemNotificationPosted(id: String) = update { items ->
+        items.map { if (it.id == id) it.copy(systemNotificationPosted = true) else it }
+    }
+
+    suspend fun pendingSystemNotifications(): List<AppNotification> = withLoadedLock {
+        val oldestPendingMillis = nowMillis() - SYSTEM_DELIVERY_STALE_MILLIS
+        mutableNotifications.value.filter {
+            it.systemNotificationPosted == false && it.occurredAtMillis >= oldestPendingMillis
+        }
+    }
+
+    suspend fun deleteAll() = withLoadedLock {
+        val updatedDismissed = prune(
+            dismissedNotifications + mutableNotifications.value.map { it.copy(isDismissed = true) },
+            nowMillis(),
+        ).distinctBy { it.id }
+        persist(emptyList(), updatedDismissed)
+    }
+
+    suspend fun pruneExpired() = withLoadedLock {
+        val visible = prune(mutableNotifications.value, nowMillis())
+        val dismissed = prune(dismissedNotifications, nowMillis())
+        if (visible != mutableNotifications.value || dismissed != dismissedNotifications) {
+            persist(visible, dismissed)
         }
     }
 
     private suspend fun update(transform: (List<AppNotification>) -> List<AppNotification>) =
-        withContext(dispatcher) {
-            mutex.withLock {
-                val updated = transform(mutableNotifications.value)
-                storage.write(updated)
-                mutableNotifications.value = updated
-            }
+        withLoadedLock {
+            val updated = transform(mutableNotifications.value)
+            persist(updated)
         }
+
+    private suspend fun persist(
+        visible: List<AppNotification>,
+        dismissed: List<AppNotification> = dismissedNotifications,
+    ) {
+        val records = (visible + dismissed).sortedByDescending { it.occurredAtMillis }
+        storage.write(records)
+        dismissedNotifications = dismissed
+        mutableNotifications.value = visible
+    }
+
+    private suspend fun <T> withLoadedLock(block: suspend () -> T): T = withContext(dispatcher) {
+        mutex.withLock {
+            if (!loaded) {
+                val stored = prune(storage.read(), nowMillis())
+                dismissedNotifications = stored.filter { it.isDismissed }
+                mutableNotifications.value = stored.filterNot { it.isDismissed }
+                loaded = true
+            }
+            block()
+        }
+    }
 
     private fun prune(items: List<AppNotification>, now: Long): List<AppNotification> =
         items.filter { it.occurredAtMillis >= now - SEVEN_DAYS_MILLIS }
@@ -88,5 +129,6 @@ class NotificationRepository(
 
     companion object {
         private const val SEVEN_DAYS_MILLIS = 7L * 24L * 60L * 60L * 1000L
+        private const val SYSTEM_DELIVERY_STALE_MILLIS = 24L * 60L * 60L * 1000L
     }
 }

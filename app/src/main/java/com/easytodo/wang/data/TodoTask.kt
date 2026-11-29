@@ -91,6 +91,7 @@ data class TodoTask(
     val completedAtMillis: Long? = null,
     val deletedAtMillis: Long? = null,
     val reminder: ReminderRule = ReminderRule(),
+    val snoozedReminderAtMillis: Long? = null,
     val recurrence: RecurrenceRule = RecurrenceRule.NONE,
     val parentId: String? = null,
     val prerequisiteIds: List<String> = emptyList(),
@@ -98,4 +99,7 @@ data class TodoTask(
 ) {
     val isCompleted: Boolean get() = completedAtMillis != null
     val isDeleted: Boolean get() = deletedAtMillis != null
+
+    fun nextReminderAtMillis(): Long? =
+        snoozedReminderAtMillis ?: reminder.reminderAtMillis(dueAtMillis)
 }

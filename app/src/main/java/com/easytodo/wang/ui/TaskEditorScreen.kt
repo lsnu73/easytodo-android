@@ -2,6 +2,7 @@ package com.easytodo.wang.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,7 +28,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,12 +37,14 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -79,6 +82,15 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
+data class TaskEditorDraft(
+    val title: String,
+    val note: String,
+    val dueAtMillis: Long?,
+    val reminder: ReminderRule,
+    val recurrence: RecurrenceRule,
+    val canSave: Boolean,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskEditorScreen(
@@ -92,6 +104,7 @@ fun TaskEditorScreen(
     onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
     onDismiss: () -> Unit,
+    onDraftChange: (TaskEditorDraft) -> Unit = {},
 ) {
     val zoneId = ZoneId.systemDefault()
     val density = LocalDensity.current
@@ -149,20 +162,35 @@ fun TaskEditorScreen(
     val titleDecoration = if (deleting || completed) TextDecoration.LineThrough else null
     val noteDecoration = if (deleting) TextDecoration.LineThrough else null
 
-    fun saveEditor() {
-        if (!canSave) return
+    fun currentDraft(): TaskEditorDraft {
         val effectiveTime = when {
             manualTime -> dueAtMillis
             parsedPast && pastConfirmed -> parsed?.time?.plusWeeks(1)?.toInstant()?.toEpochMilli()
             else -> parsed?.time?.toInstant()?.toEpochMilli() ?: dueAtMillis
         }
-        val effectiveReminder = if (effectiveTime == null) ReminderRule() else reminder
-        onSave(saveTitle.trim(), note.trim(), effectiveTime, effectiveReminder, recurrence)
+        return TaskEditorDraft(
+            title = saveTitle.trim(),
+            note = note.trim(),
+            dueAtMillis = effectiveTime,
+            reminder = if (effectiveTime == null) ReminderRule() else reminder,
+            recurrence = recurrence,
+            canSave = canSave,
+        )
+    }
+
+    fun saveEditor() {
+        val draft = currentDraft()
+        if (!draft.canSave) return
+        onSave(draft.title, draft.note, draft.dueAtMillis, draft.reminder, draft.recurrence)
+    }
+
+    SideEffect {
+        onDraftChange(currentDraft())
     }
 
     LaunchedEffect(deleting, task?.id, task?.dueAtMillis) {
         if (deleting) {
-            delay(420)
+            delay(800)
             task?.let(onDelete)
         }
     }
@@ -217,10 +245,7 @@ fun TaskEditorScreen(
         ) {
         DetailSheetHeader(
             isNewTask = task == null,
-            onDismiss = {
-                if (canSave) saveEditor()
-                onDismiss()
-            },
+            onDismiss = onDismiss,
         )
         HorizontalDivider(color = EasyTodoColors.Red.copy(alpha = 0.5f), thickness = 1.dp)
 
@@ -229,6 +254,18 @@ fun TaskEditorScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .imePadding()
+                .drawBehind {
+                    val lineX = 32.dp.toPx()
+                    val lineTop = 150.dp.toPx()
+                    if (lineTop < size.height) {
+                        drawLine(
+                            color = EasyTodoColors.Red.copy(alpha = 0.45f),
+                            start = Offset(lineX, lineTop),
+                            end = Offset(lineX, size.height),
+                            strokeWidth = 0.8.dp.toPx(),
+                        )
+                    }
+                }
                 .verticalScroll(rememberScrollState())
                 .padding(start = 52.dp, end = 18.dp, top = 14.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -322,6 +359,7 @@ fun TaskEditorScreen(
                         showDatePicker = true
                     },
                     modifier = Modifier.weight(1.45f),
+                    valueTag = "detail-time-value",
                 )
                 VerticalDivider(modifier = Modifier.height(38.dp), color = EasyTodoColors.PaperBorder)
                 DetailMetaCell(
@@ -329,6 +367,7 @@ fun TaskEditorScreen(
                     value = reminder.displayName,
                     onClick = { showReminderPicker = true },
                     modifier = Modifier.weight(1f).testTag("detail-reminder-cell"),
+                    valueTag = "detail-reminder-value",
                 )
                 VerticalDivider(modifier = Modifier.height(38.dp), color = EasyTodoColors.PaperBorder)
                 DetailMetaCell(
@@ -336,6 +375,7 @@ fun TaskEditorScreen(
                     value = recurrence.label,
                     onClick = { showRecurrencePicker = true },
                     modifier = Modifier.weight(1f).testTag("detail-recurrence-cell"),
+                    valueTag = "detail-recurrence-value",
                 )
             }
 
@@ -404,11 +444,6 @@ fun TaskEditorScreen(
             }
 
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "备注",
-                style = MaterialTheme.typography.labelMedium,
-                color = EasyTodoColors.Ink2,
-            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -425,12 +460,6 @@ fun TaskEditorScreen(
                             )
                             y += 32.dp.toPx()
                         }
-                        drawLine(
-                            color = EasyTodoColors.Red.copy(alpha = 0.45f),
-                            start = Offset(36.dp.toPx(), 0f),
-                            end = Offset(36.dp.toPx(), size.height),
-                            strokeWidth = 0.8.dp.toPx(),
-                        )
                     },
             ) {
                 BasicTextField(
@@ -472,10 +501,6 @@ fun TaskEditorScreen(
                         .testTag("detail-note-count"),
                 )
             }
-
-            if (completed && !deleting) {
-                CompletedGrade(modifier = Modifier.align(Alignment.End))
-            }
         }
 
         DetailSheetFooter(
@@ -498,26 +523,9 @@ fun TaskEditorScreen(
             aiGenerating = aiGenerating,
         )
         }
-        if (deleting) {
-            Canvas(modifier = Modifier.fillMaxSize().testTag("detail-strike-lines")) {
-                listOf(0.24f, 0.42f, 0.61f, 0.79f).forEachIndexed { index, fraction ->
-                    val path = Path().apply {
-                        val y = size.height * fraction
-                        moveTo(18.dp.toPx(), y)
-                        var x = 18.dp.toPx()
-                        while (x < size.width - 18.dp.toPx()) {
-                            val nextX = minOf(x + 36.dp.toPx(), size.width - 18.dp.toPx())
-                            quadraticTo((x + nextX) / 2f, y + if (index % 2 == 0) -3.dp.toPx() else 3.dp.toPx(), nextX, y)
-                            x = nextX
-                        }
-                    }
-                    drawPath(
-                        path = path,
-                        color = EasyTodoColors.Red.copy(alpha = 0.62f),
-                        style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round),
-                    )
-                }
-            }
+        when {
+            deleting -> DetailStamp(text = "已删除", tag = "detail-deleted-stamp")
+            completed -> DetailStamp(text = "已完成", tag = "detail-completed-stamp")
         }
     }
 
@@ -580,6 +588,7 @@ fun TaskEditorScreen(
                                 } else {
                                     reminder = ReminderRule(mode = mode)
                                     manualReminder = true
+                                    onDraftChange(currentDraft())
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -645,6 +654,7 @@ fun TaskEditorScreen(
                     )
                     manualReminder = true
                     showCustomReminder = false
+                    onDraftChange(currentDraft())
                 }) { Text("确定") }
             },
             dismissButton = {
@@ -665,6 +675,7 @@ fun TaskEditorScreen(
                                 recurrence = rule
                                 manualRecurrence = true
                                 showRecurrencePicker = false
+                                onDraftChange(currentDraft())
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(rule.label) }
@@ -725,13 +736,19 @@ private fun DetailSheetHeader(
                 letterSpacing = 1.5.sp,
             )
         }
-        IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+        TextButton(
+            onClick = onDismiss,
+            modifier = Modifier.height(36.dp).testTag("detail-back-button"),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
+        ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回",
-                modifier = Modifier.size(20.dp),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
                 tint = EasyTodoColors.Ink2,
             )
+            Spacer(modifier = Modifier.width(2.dp))
+            Text("返回", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Ink2)
         }
     }
 }
@@ -742,6 +759,7 @@ private fun DetailMetaCell(
     value: String,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    valueTag: String? = null,
 ) {
     val cellModifier = modifier
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -754,6 +772,19 @@ private fun DetailMetaCell(
         )
         Text(
             text = value,
+            modifier = Modifier
+                .then(if (valueTag != null) Modifier.testTag(valueTag) else Modifier)
+                .drawBehind {
+                    val y = size.height - 1.dp.toPx()
+                    drawLine(
+                        color = EasyTodoColors.Ink3.copy(alpha = 0.65f),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 0.8.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx())),
+                    )
+                }
+                .padding(bottom = 3.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = if (onClick != null) EasyTodoColors.Ink else EasyTodoColors.Ink2,
             maxLines = 1,
@@ -762,36 +793,32 @@ private fun DetailMetaCell(
 }
 
 @Composable
-private fun CompletedGrade(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .padding(top = 12.dp, end = 12.dp)
-            .testTag("detail-grade"),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun DetailStamp(text: String, tag: String) {
+    val stampColor = EasyTodoColors.Red.copy(alpha = 0.78f)
+    Box(
+        modifier = Modifier.fillMaxSize().padding(28.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "100",
-            style = MaterialTheme.typography.displaySmall,
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Bold,
-            fontStyle = FontStyle.Italic,
-            color = EasyTodoColors.Red,
-        )
-        Canvas(modifier = Modifier.width(82.dp).height(14.dp)) {
-            for (waveY in listOf(3f, 9f)) {
-                val path = Path().apply {
-                    moveTo(0f, waveY)
-                    var x = 0f
-                    while (x < size.width) {
-                        val nextX = minOf(x + 14f, size.width)
-                        quadraticTo((x + nextX) / 2f, waveY - 4f, nextX, waveY)
-                        x = nextX
-                    }
-                }
-                drawPath(
-                    path = path,
-                    color = EasyTodoColors.Red,
-                    style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round),
+        Box(modifier = Modifier.rotate(-12f).alpha(0.88f).testTag(tag)) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .border(3.dp, stampColor, RoundedCornerShape(6.dp)),
+            )
+            Box(
+                modifier = Modifier
+                    .padding(6.dp)
+                    .border(1.dp, stampColor, RoundedCornerShape(3.dp))
+                    .padding(horizontal = 22.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 5.sp,
+                    ),
+                    color = stampColor,
                 )
             }
         }
@@ -874,7 +901,7 @@ private fun DetailSheetFooter(
                 )
                 Spacer(modifier = Modifier.width(28.dp))
                 AnnotationButton(
-                    text = if (deleting) "划掉…" else "删除",
+                    text = if (deleting) "盖章中…" else "删除",
                     enabled = !deleting,
                     deleting = deleting,
                     onClick = onDelete,

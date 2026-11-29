@@ -3,6 +3,7 @@ package com.easytodo.wang.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.easytodo.wang.data.AppNotification
 import com.easytodo.wang.data.NotificationActionKind
+import com.easytodo.wang.data.NotificationKind
 import com.easytodo.wang.ui.theme.DeskTopBar
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import com.easytodo.wang.ui.theme.PaperHeader
@@ -92,7 +95,7 @@ fun NotificationCenterScreen(
                 FilterChip(
                     selected = !state.onlyUnread,
                     onClick = { viewModel.setOnlyUnread(false) },
-                    label = { Text("全部 ${state.notifications.size}") },
+                    label = { Text("全部 ${state.totalCount}") },
                 )
                 FilterChip(
                     selected = state.onlyUnread,
@@ -104,6 +107,17 @@ fun NotificationCenterScreen(
                     enabled = unreadCount > 0,
                     onClick = viewModel::markAllRead,
                 ) { Text("全部已读") }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 64.dp, end = 12.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    enabled = state.totalCount > 0,
+                    onClick = viewModel::deleteAll,
+                ) { Text("清空通知") }
             }
             if (state.notifications.isEmpty()) {
                 Box(
@@ -126,18 +140,11 @@ fun NotificationCenterScreen(
                         val notification = state.notifications[index]
                         NotificationEnvelope(
                             notification = notification,
-                            onOpen = {
-                                viewModel.markRead(notification.id)
-                                when (notification.action?.kind) {
-                                    NotificationActionKind.OPEN_TASK -> notification.taskId?.let(onOpenTask)
-                                    NotificationActionKind.RESCAN_REMINDERS -> viewModel.rescan()
-                                    else -> Unit
-                                }
-                            },
-                            onComplete = {
-                                notification.taskId?.let(viewModel::completeTask)
-                                viewModel.markRead(notification.id)
-                            },
+                            onRead = { viewModel.markRead(notification.id) },
+                            onOpenTask = { notification.taskId?.let(onOpenTask) },
+                            onComplete = { notification.taskId?.let { viewModel.completeTask(it, notification) } },
+                            onSnooze = { notification.taskId?.let { viewModel.snoozeTask(it, notification = notification) } },
+                            onRescan = viewModel::rescan,
                         )
                     }
                 }
@@ -149,14 +156,18 @@ fun NotificationCenterScreen(
 @Composable
 private fun NotificationEnvelope(
     notification: AppNotification,
-    onOpen: () -> Unit,
+    onRead: () -> Unit,
+    onOpenTask: () -> Unit,
     onComplete: () -> Unit,
+    onSnooze: () -> Unit,
+    onRescan: () -> Unit,
 ) {
     var expanded by remember(notification.id) { mutableStateOf(false) }
+    val typeColor = notification.kind.color()
     Card(
         onClick = {
             expanded = !expanded
-            onOpen()
+            if (!notification.isRead) onRead()
         },
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -164,14 +175,14 @@ private fun NotificationEnvelope(
         ),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (notification.isRead) EasyTodoColors.PaperBorder else EasyTodoColors.Red.copy(alpha = 0.45f),
+            if (notification.isRead) EasyTodoColors.PaperBorder else typeColor.copy(alpha = 0.45f),
         ),
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            NotificationStamp(notification.kind.label)
+            NotificationStamp(notification.kind.label, typeColor)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -182,14 +193,14 @@ private fun NotificationEnvelope(
                     Text(
                         text = notification.kind.label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = EasyTodoColors.Red,
+                        color = typeColor,
                         modifier = Modifier.weight(1f),
                     )
                     if (!notification.isRead) {
                         Box(
                             Modifier
                                 .size(8.dp)
-                                .background(EasyTodoColors.Red, CircleShape),
+                                .background(typeColor, CircleShape),
                         )
                     }
                 }
@@ -210,11 +221,13 @@ private fun NotificationEnvelope(
                         style = MaterialTheme.typography.bodyMedium,
                         color = EasyTodoColors.Ink2,
                     )
-                    if (notification.action?.kind == NotificationActionKind.COMPLETE_TASK) {
-                        TextButton(onClick = onComplete) {
-                            Text(notification.action.label)
-                        }
-                    }
+                    NotificationActions(
+                        notification = notification,
+                        onOpenTask = onOpenTask,
+                        onComplete = onComplete,
+                        onSnooze = onSnooze,
+                        onRescan = onRescan,
+                    )
                 }
             }
         }
@@ -222,11 +235,44 @@ private fun NotificationEnvelope(
 }
 
 @Composable
-private fun NotificationStamp(label: String) {
+private fun NotificationActions(
+    notification: AppNotification,
+    onOpenTask: () -> Unit,
+    onComplete: () -> Unit,
+    onSnooze: () -> Unit,
+    onRescan: () -> Unit,
+) {
+    val actionKind = notification.action?.kind
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (notification.taskId != null && actionKind != NotificationActionKind.OPEN_TASK) {
+            TextButton(onClick = onOpenTask) { Text("查看任务") }
+        }
+        when (actionKind) {
+            NotificationActionKind.OPEN_TASK -> TextButton(onClick = onOpenTask) { Text("查看任务") }
+            NotificationActionKind.COMPLETE_TASK -> TextButton(onClick = onComplete) { Text("完成任务") }
+            NotificationActionKind.RESCAN_REMINDERS -> TextButton(onClick = onRescan) { Text("重新扫描") }
+            NotificationActionKind.SNOOZE_TASK -> TextButton(onClick = onSnooze) { Text("推迟15分钟") }
+            else -> Unit
+        }
+        if (notification.kind == NotificationKind.REMINDER && notification.taskId != null &&
+            actionKind != NotificationActionKind.SNOOZE_TASK
+        ) {
+            TextButton(onClick = onSnooze) { Text("推迟15分钟") }
+        }
+    }
+}
+
+@Composable
+private fun NotificationStamp(label: String, color: Color) {
     Box(
         modifier = Modifier
             .size(52.dp)
-            .border(1.dp, EasyTodoColors.Red, CircleShape)
+            .border(1.dp, color, CircleShape)
             .padding(5.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -235,9 +281,19 @@ private fun NotificationStamp(label: String) {
             fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.labelMedium,
-            color = EasyTodoColors.Red,
+            color = color,
         )
     }
+}
+
+private fun NotificationKind.color(): Color = when (this) {
+    NotificationKind.TODO_DUE -> Color(0xFF2B5A4C)
+    NotificationKind.OVERDUE -> Color(0xFFB07522)
+    NotificationKind.REMINDER -> Color(0xFF2B5A4C)
+    NotificationKind.SOFTWARE_ERROR -> Color(0xFFA32B2B)
+    NotificationKind.AI_CONFIGURATION -> Color(0xFF65558C)
+    NotificationKind.REMINDER_SCAN -> Color(0xFF4D4740)
+    NotificationKind.MILESTONE -> Color(0xFF2F4FA2)
 }
 
 private fun Long.formatNotificationTime(): String =

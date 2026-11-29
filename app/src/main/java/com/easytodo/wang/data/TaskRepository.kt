@@ -76,6 +76,7 @@ class TaskRepository(
                         dueAtMillis = dueAtMillis,
                         updatedAtMillis = now,
                         reminder = reminder,
+                        snoozedReminderAtMillis = null,
                         recurrence = recurrence,
                     )
                 } else {
@@ -89,31 +90,75 @@ class TaskRepository(
         val now = nowMillis()
         tasks.map { task ->
             if (task.id == id && !task.isDeleted) {
-                val nextOccurrence = if (completed && task.recurrence != RecurrenceRule.NONE) {
-                    RecurrenceCalculator.nextOccurrence(
-                        baseTimeMillis = task.dueAtMillis ?: now,
-                        rule = task.recurrence,
-                        zoneId = zoneId,
-                        holidayCalendar = holidayCalendar,
-                    )
-                } else {
-                    null
-                }
-                when {
-                    nextOccurrence != null -> task.copy(
-                        dueAtMillis = nextOccurrence,
-                        completedAtMillis = null,
-                        updatedAtMillis = now,
-                    )
-                    else -> task.copy(
-                        completedAtMillis = if (completed) now else null,
-                        updatedAtMillis = now,
-                    )
-                }
+                if (completed) completeTask(task, now) else task.copy(
+                    completedAtMillis = null,
+                    updatedAtMillis = now,
+                )
             } else {
                 task
             }
         }
+    }
+
+    suspend fun completeTaskIfDueAt(id: String, expectedDueAtMillis: Long): Boolean {
+        var applied = false
+        val now = nowMillis()
+        mutate { tasks ->
+            tasks.map { task ->
+                if (task.id == id && !task.isDeleted && !task.isCompleted &&
+                    task.dueAtMillis == expectedDueAtMillis
+                ) {
+                    applied = true
+                    completeTask(task, now)
+                } else {
+                    task
+                }
+            }
+        }
+        return applied
+    }
+
+    suspend fun snoozeReminder(id: String, minutes: Int) = mutate { tasks ->
+        require(minutes > 0) { "延期时长必须大于 0" }
+        val now = nowMillis()
+        tasks.map { task ->
+            if (task.id == id && !task.isDeleted && !task.isCompleted) {
+                val currentReminderAt = task.nextReminderAtMillis()
+                    ?: error("任务没有可延期的提醒")
+                task.copy(
+                    snoozedReminderAtMillis = maxOf(currentReminderAt, now) + minutes * 60_000L,
+                    updatedAtMillis = now,
+                )
+            } else {
+                task
+            }
+        }
+    }
+
+    suspend fun snoozeReminderIfCurrent(
+        id: String,
+        expectedReminderAtMillis: Long,
+        minutes: Int,
+    ): Boolean {
+        require(minutes > 0) { "延期时长必须大于 0" }
+        var applied = false
+        val now = nowMillis()
+        mutate { tasks ->
+            tasks.map { task ->
+                if (task.id == id && !task.isDeleted && !task.isCompleted &&
+                    task.nextReminderAtMillis() == expectedReminderAtMillis
+                ) {
+                    applied = true
+                    task.copy(
+                        snoozedReminderAtMillis = maxOf(expectedReminderAtMillis, now) + minutes * 60_000L,
+                        updatedAtMillis = now,
+                    )
+                } else {
+                    task
+                }
+            }
+        }
+        return applied
     }
 
     suspend fun setPrerequisites(id: String, prerequisiteIds: List<String>) = mutate { tasks ->
@@ -215,6 +260,32 @@ class TaskRepository(
                 )
             }
             current + created
+        }
+    }
+
+    private fun completeTask(task: TodoTask, now: Long): TodoTask {
+        val nextOccurrence = if (task.recurrence != RecurrenceRule.NONE) {
+            RecurrenceCalculator.nextOccurrence(
+                baseTimeMillis = task.dueAtMillis ?: now,
+                rule = task.recurrence,
+                zoneId = zoneId,
+                holidayCalendar = holidayCalendar,
+            )
+        } else {
+            null
+        }
+        return if (nextOccurrence != null) {
+            task.copy(
+                dueAtMillis = nextOccurrence,
+                completedAtMillis = null,
+                snoozedReminderAtMillis = null,
+                updatedAtMillis = now,
+            )
+        } else {
+            task.copy(
+                completedAtMillis = now,
+                updatedAtMillis = now,
+            )
         }
     }
 
