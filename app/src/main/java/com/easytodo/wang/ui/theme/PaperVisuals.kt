@@ -188,19 +188,21 @@ fun PaperSheet(
 fun PaperHeader(
     title: String,
     count: String? = null,
+    compact: Boolean = false,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(start = 64.dp, end = 16.dp),
+                .heightIn(min = if (compact) 50.dp else 64.dp)
+                .padding(start = if (compact) 52.dp else 64.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
+                style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                 color = EasyTodoColors.Ink,
             )
             if (count != null) {
@@ -210,6 +212,7 @@ fun PaperHeader(
                     color = EasyTodoColors.Ink3,
                 )
             }
+            actions()
         }
         HorizontalDivider(color = EasyTodoColors.Red.copy(alpha = 0.45f), thickness = 2.dp)
     }

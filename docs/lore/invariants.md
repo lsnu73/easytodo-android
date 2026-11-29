@@ -21,3 +21,13 @@
   - 违反代价：过期通知不断累积，重复扫描产生多条相同提醒，未读角标失真。
   - 强制点：`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:39` 的来源键去重；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:85` 的 7 天清理。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
+
+- **INV-005** 七张纸必须保持相同尺寸并遵循桌面槽位；中央纸宽度为舞台宽度的 94%，切纸必须动画交换位置、旋转和缩放，不得用内容淡入淡出代替。中央纸页眉与正文必须保持竖向布局。
+  - 违反代价：非中央纸变回短矩形，切纸动画与电脑端不一致，页眉和正文可能重叠。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:750` 的 `paperPose`；`app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt:6` 的动画曲线与时长；`PaperPileStage` 的七纸布局。
+  - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
+
+- **INV-006** 纸面级联关闭必须区分交互子控件：中央纸空白关闭全部右侧纸，当日纸空白关闭详情纸；任务行、日期格和按钮必须由自身处理点击，不能触发父纸关闭。
+  - 违反代价：滚动容器吞掉空白点击导致无法收纸，或点击任务、日期时刚打开的纸被立即关闭。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:707` 的 `onBlankPaperTap` 在 `PointerEventPass.Final` 检查抬手事件是否已被消费；`selectTask` 和 `selectDate` 处理任务与日期点击。
+  - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
