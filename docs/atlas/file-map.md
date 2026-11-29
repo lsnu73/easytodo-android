@@ -51,11 +51,11 @@ app/
                         └── ui/
                             ├── AiSettingsViewModel.kt — [AI任务生成] 配置编辑、连接测试和模型列表状态（次：设置资料卷）
                             ├── CalendarPaper.kt — [日历视图] 台历月视图、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标（次：纸堆舞台与窄屏排列）
-                            ├── CanvasPaper.kt — [画布视图] 卡片放置、手势、关系连线、展开与布局保存（次：纸堆舞台与窄屏排列、分步任务与依赖）
+                            ├── CanvasPaper.kt — [画布视图] 卡片放置、选择、拖动、框选、关系连线、白板外观、展开图标与布局保存（次：纸堆舞台与窄屏排列、分步任务与依赖）
                             ├── NotificationCenterScreen.kt — [通知中心] 信封列表、筛选和信纸
                             ├── NotificationViewModel.kt — [通知中心] 任务变化扫描、每分钟提醒扫描、未读统计和动作（次：本地任务管理）
                             ├── PaperMotion.kt — [纸堆舞台与窄屏排列] 纸张动画时长、缓动曲线和任务/资料共享尺寸（次：设置资料卷）
-                            ├── PaperPileScreen.kt — [纸堆舞台与窄屏排列] 七纸槽位、移动动画、任务行、当日纸、级联关闭、左滑返回和画布入口（次：手机端任务列表与编辑、日历视图、画布视图）
+                            ├── PaperPileScreen.kt — [纸堆舞台与窄屏排列] 七纸槽位、移动动画、任务行、当日纸、级联关闭、右滑返回和画布入口（次：手机端任务列表与编辑、日历视图、画布视图）
                             ├── PaperView.kt — [纸堆舞台与窄屏排列] 七纸顺序与筛选映射
                             ├── SettingsAiDocument.kt — [AI任务生成] 厂商卡片、模型列表、高级设置和模型纸内容（次：设置资料卷）
                             ├── SettingsScreen.kt — [设置资料卷] 两卷档案纸、下方槽位、表单、预览和模型级联纸（次：AI任务生成）
@@ -108,10 +108,10 @@ app/
 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷.md) | AI任务生成 | 两卷档案纸、下方槽位、表单、预览和模型级联纸 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsAiDocument.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 厂商卡片、模型列表、高级设置和模型纸内容 |
 | `app/src/main/java/com/easytodo/wang/ui/AiSettingsViewModel.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 配置编辑、连接测试和模型列表状态 |
-| `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt` | [画布视图](features/画布视图.md) | 纸堆舞台与窄屏排列、分步任务与依赖 | 卡片放置、手势、关系连线、展开与布局保存 |
+| `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt` | [画布视图](features/画布视图.md) | 纸堆舞台与窄屏排列、分步任务与依赖 | 卡片放置、选择、拖动、框选、关系连线、白板外观、展开图标与布局保存 |
 | `app/src/main/java/com/easytodo/wang/ui/NotificationViewModel.kt` | [通知中心](features/通知中心.md) | 本地任务管理 | 任务变化扫描、每分钟提醒扫描、未读统计和动作 |
 | `app/src/main/java/com/easytodo/wang/ui/NotificationCenterScreen.kt` | [通知中心](features/通知中心.md) | — | 信封列表、筛选和信纸 |
-| `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、画布视图 | 七纸槽位、移动动画、任务行、当日纸、级联关闭、左滑返回和画布入口 |
+| `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、画布视图 | 七纸槽位、移动动画、任务行、当日纸、级联关闭、右滑返回和画布入口 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 设置资料卷 | 纸张动画时长、缓动曲线和任务/资料共享尺寸 |
 | `app/src/main/java/com/easytodo/wang/ui/CalendarPaper.kt` | [日历视图](features/日历视图.md) | 纸堆舞台与窄屏排列 | 台历月视图、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 中文时间解析、AI任务生成、分步任务与依赖 | 作文纸详情、时间/提醒/重复、步骤、AI 拆解和完成删除 |

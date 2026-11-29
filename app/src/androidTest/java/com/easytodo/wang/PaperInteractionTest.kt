@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -223,13 +224,13 @@ class PaperInteractionTest {
     }
 
     @Test
-    fun cascadeSupportsSwipeLeftToPreviousPaper() {
+    fun cascadeSupportsSwipeRightToPreviousPaper() {
         clickDescription("添加任务")
         composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
         composeRule.onRoot().performTouchInput {
             swipe(
-                start = Offset(width * 0.9f, height * 0.5f),
-                end = Offset(width * 0.1f, height * 0.5f),
+                start = Offset(width * 0.1f, height * 0.5f),
+                end = Offset(width * 0.9f, height * 0.5f),
             )
         }
         composeRule.waitUntil(timeoutMillis = 5_000) {
@@ -239,21 +240,21 @@ class PaperInteractionTest {
     }
 
     @Test
-    fun cascadeIgnoresRightAndShortSwipesAndStillClosesOnUpperPaperTap() {
+    fun cascadeIgnoresLeftAndShortSwipesAndStillClosesOnUpperPaperTap() {
         clickDescription("添加任务")
         composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
         composeRule.onRoot().performTouchInput {
             swipe(
-                start = Offset(width * 0.1f, height * 0.5f),
-                end = Offset(width * 0.9f, height * 0.5f),
+                start = Offset(width * 0.9f, height * 0.5f),
+                end = Offset(width * 0.1f, height * 0.5f),
             )
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
         composeRule.onRoot().performTouchInput {
             swipe(
-                start = Offset(width * 0.9f, height * 0.5f),
-                end = Offset(width * 0.8f, height * 0.5f),
+                start = Offset(width * 0.1f, height * 0.5f),
+                end = Offset(width * 0.2f, height * 0.5f),
             )
         }
         composeRule.waitForIdle()
@@ -487,12 +488,12 @@ class PaperInteractionTest {
         }
         clickText(title)
         composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
-        composeRule.onRoot().performTouchInput { swipeLeft() }
+        composeRule.onRoot().performTouchInput { swipeRight() }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
         }
         composeRule.onNodeWithTag("day-paper").assertIsDisplayed()
-        composeRule.onRoot().performTouchInput { swipeLeft() }
+        composeRule.onRoot().performTouchInput { swipeRight() }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("day-paper").fetchSemanticsNodes().isEmpty()
         }

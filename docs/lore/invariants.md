@@ -46,3 +46,8 @@
   - 违反代价：生成任务可能丢失或与其他写入互相覆盖，失败降级也会破坏原有任务保存流程。
   - 强制点：`app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt:42` 的生成入口和 `:93` 的本地降级；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:198` 的批量写入。
   - 代码索引：见 [atlas/features/AI任务生成.md](../../atlas/features/AI任务生成.md)
+
+- **INV-010** 画布交互必须保持以下分工：单击卡片只选择，双击卡片打开详情；空白短按清空选择，空白长按选择全部；删除入口放在工具栏，展开与收起使用右下角箭头图标。
+  - 违反代价：用户无法准确区分选择、打开和删除，误触会删除卡片或打开不需要的详情。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:741` 的卡片点击、`:615` 的空白长按判断、`:376` 的工具栏删除按钮、`:390` 与 `:408` 的展开/收起按钮。
+  - 代码索引：见 [atlas/features/画布视图.md](../../atlas/features/画布视图.md)

@@ -39,7 +39,8 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 5. [file-map.md](file-map.md) —— 按目录树浏览、按文件反查功能
 6. [system-resources.md](system-resources.md) —— 应用私有数据与系统资源
 7. [interfaces.md](interfaces.md) —— 第三方节假日与 OpenAI 兼容模型接口
-8. 仓库既有文档：[Git 工作流](../git-workflow.md) —— 提交信息、钩子与提交粒度要求
+8. [playbook/playbook.md](playbook/playbook.md) —— 可复用的实现经验
+9. 仓库既有文档：[Git 工作流](../git-workflow.md) —— 提交信息、钩子与提交粒度要求
 
 ## 我要改 X，该看哪里（task-router）
 

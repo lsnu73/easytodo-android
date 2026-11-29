@@ -36,6 +36,7 @@
 - 关键依赖：画布关系通过 `TaskRelations` 校验后写入 `TaskRepository`；移除卡片只清理关系，不删除任务。
 - 代码索引：见 [atlas/features/画布视图.md](../../atlas/features/画布视图.md)
 - 易错点：新增关系边时必须同时更新校验、断开逻辑和移除卡片时的清理；布局字段变化需要保持 canvas-layout.json 兼容。
+- 手势依赖：卡片与空白区域的手势必须分层。父容器消费卡片按下或抬手事件会导致拖拽、双击和空白长按失效；修改手势时必须同步检查 INV-010 和画布交互测试。
 
 ## 通知模块  `app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt`
 
