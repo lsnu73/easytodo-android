@@ -7,14 +7,14 @@
 | 层 | 选型 | 版本 | 备注 |
 |---|---|---|---|
 | 语言 | Kotlin | 2.4.21 | JVM 目标 21 |
-| 界面 | Jetpack Compose、Material 3 | BOM 2026.11.01 | 单列任务列表与全屏编辑 |
+| 界面 | Jetpack Compose、Material 3 | BOM 2026.11.01 | 七纸舞台、窄屏上下排列和全屏编辑 |
 | 本地存储 | JSON 文件 | kotlinx.serialization 1.13.0 | 临时文件同步后原子替换 |
 | 异步 | Kotlin 协程 | 随依赖传递 | Repository 使用 `Mutex` 串行写入 |
 | 数据库 | 空 | — | 当前没有引入 Room |
 
 ## 分层与模块
 
-界面层负责展示与输入，`TaskViewModel` 合并任务、筛选和搜索状态，`TaskRepository` 负责任务状态和写入顺序，`TaskStorage` 负责 JSON 文件读写，`TaskQueries` 负责筛选与排序。
+界面层负责展示与输入，`TaskViewModel` 合并当前纸张、任务、数量和搜索状态，`TaskRepository` 负责任务状态和写入顺序，`TaskStorage` 负责 JSON 文件读写，`TaskQueries` 负责筛选与排序。
 
 ## 目录结构
 

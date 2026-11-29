@@ -25,9 +25,11 @@ app/
                         │   ├── TaskStorage.kt — [本地任务管理] JSON 文件持久化与损坏备份
                         │   └── TodoTask.kt — [本地任务管理] 任务字段与状态判断
                         └── ui/
+                            ├── PaperPileScreen.kt — [纸堆舞台与窄屏排列] 纸堆舞台、预览纸、日历和画布（次：手机端任务列表与编辑）
+                            ├── PaperView.kt — [纸堆舞台与窄屏排列] 七纸顺序与筛选映射
                             ├── TaskEditorScreen.kt — [手机端任务列表与编辑] 全屏编辑和时间选择
-                            ├── TaskScreens.kt — [手机端任务列表与编辑] 列表、筛选、回收站和撤销
-                            ├── TaskViewModel.kt — [手机端任务列表与编辑] 合并任务、筛选和搜索状态（次：本地任务管理）
+                            ├── TaskScreens.kt — [纸堆舞台与窄屏排列] 页面宿主与编辑切换（次：手机端任务列表与编辑）
+                            ├── TaskViewModel.kt — [纸堆舞台与窄屏排列] 合并纸张、任务、数量和搜索状态（次：本地任务管理）
                             └── theme/
                                 ├── PaperVisuals.kt — [木纹桌面与活页纸外观] 程序化木桌、活页纸、页眉和控件配色（次：手机端任务列表与编辑）
                                 └── Theme.kt — [手机端任务列表与编辑] 色板、字体和形状（次：木纹桌面与活页纸外观）
@@ -44,8 +46,10 @@ app/
 | `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | [本地任务管理](features/本地任务管理.md) | — | 筛选、搜索与排序 |
 | `app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 本地任务管理 | 提供本地 Repository |
 | `app/src/main/java/com/easytodo/wang/MainActivity.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 创建 ViewModel 和根页面 |
-| `app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 本地任务管理 | 合并任务、筛选和搜索状态 |
-| `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 列表、筛选、回收站和撤销 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 本地任务管理 | 合并纸张、任务、数量和搜索状态 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑 | 页面宿主与编辑切换 |
+| `app/src/main/java/com/easytodo/wang/ui/PaperView.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | — | 七纸顺序与筛选映射 |
+| `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑 | 纸堆舞台、预览纸、日历和画布 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | — | 全屏编辑和时间选择 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/Theme.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 木纹桌面与活页纸外观 | 色板、字体和形状 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/PaperVisuals.kt` | [木纹桌面与活页纸外观](features/木纹桌面与活页纸外观.md) | 手机端任务列表与编辑 | 程序化木桌、活页纸、页眉和控件配色 |

@@ -14,22 +14,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
 data class TaskUiState(
     val tasks: List<TodoTask> = emptyList(),
-    val filter: TaskFilter = TaskFilter.ALL,
+    val filter: TaskFilter = TaskFilter.TODAY,
     val query: String = "",
+    val view: PaperView = PaperView.TODAY,
+    val counts: Map<PaperView, Int> = emptyMap(),
 )
 
 class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
-    private val selectedFilter = MutableStateFlow(TaskFilter.ALL)
+    private val selectedView = MutableStateFlow(PaperView.TODAY)
+    private val selectedFilter = MutableStateFlow(TaskFilter.TODAY)
     private val searchQuery = MutableStateFlow("")
 
     val uiState: StateFlow<TaskUiState> = combine(
         repository.tasks,
+        selectedView,
         selectedFilter,
         searchQuery,
-    ) { tasks, filter, query ->
+    ) { tasks, view, filter, query ->
         TaskUiState(
             tasks = TaskQueries.filterTasks(
                 tasks = tasks,
@@ -38,6 +44,8 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
             ),
             filter = filter,
             query = query,
+            view = view,
+            counts = PaperView.entries.associateWith { paper -> paper.count(tasks) },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -49,8 +57,13 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         viewModelScope.launch { repository.load() }
     }
 
+    fun setView(view: PaperView) {
+        selectedView.value = view
+        selectedFilter.value = view.filter ?: TaskFilter.ALL
+    }
+
     fun setFilter(filter: TaskFilter) {
-        selectedFilter.value = filter
+        setView(PaperView.fromFilter(filter))
     }
 
     fun setQuery(query: String) {
@@ -86,4 +99,12 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
             initializer { TaskViewModel(repository) }
         }
     }
+}
+
+private fun PaperView.count(tasks: List<TodoTask>): Int = when (this) {
+    PaperView.CALENDAR -> tasks.count { task ->
+        !task.isDeleted && !task.isCompleted && task.dueAtMillis != null
+    }
+    PaperView.CANVAS -> tasks.count { !it.isDeleted && !it.isCompleted }
+    else -> TaskQueries.filterTasks(tasks, requireNotNull(filter)).size
 }

@@ -12,10 +12,10 @@
 
 ## 任务界面模块  `app/src/main/java/com/easytodo/wang/ui/`
 
-- 职责：展示任务列表、搜索筛选、回收站和全屏编辑表单。
-- 对外暴露：`EasyTodoApp` 与 `TaskEditorScreen`。
-- 关键依赖：Compose 页面 → `TaskViewModel` → `TaskRepository`；筛选标签与 `TaskFilter` 枚举一一对应。
-- 代码索引：见 [atlas/features/手机端任务列表与编辑.md](../../atlas/features/手机端任务列表与编辑.md)
+- 职责：展示七纸舞台、任务列表、搜索、回收站和全屏编辑表单。
+- 对外暴露：`EasyTodoApp`、`PaperPileScreen` 与 `TaskEditorScreen`。
+- 关键依赖：Compose 页面 → `TaskViewModel` → `TaskRepository`；`PaperView` 顺序同时影响预览纸、筛选映射和数量统计。
+- 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
 - 决策依据：见 [decisions/2026-11-29-手机端采用单列列表与全屏编辑.md](decisions/2026-11-29-手机端采用单列列表与全屏编辑.md)
-- 易错点：新增筛选条件时必须同时更新 `TaskFilter`、查询逻辑和页面标签；编辑页必须通过 ViewModel 保存，不能直接访问存储。
+- 易错点：新增纸张时必须同步修改 `PaperView`、ViewModel 数量统计和舞台预览；编辑页必须通过 ViewModel 保存，不能直接访问存储。
 - 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。
