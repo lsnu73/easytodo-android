@@ -31,6 +31,10 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         viewModelScope.launch { repository.setAnimationMode(mode) }
     }
 
+    fun confirmAiPrivacy() {
+        viewModelScope.launch { repository.confirmAiPrivacy() }
+    }
+
     companion object {
         fun factory(repository: SettingsRepository) = viewModelFactory {
             initializer { SettingsViewModel(repository) }

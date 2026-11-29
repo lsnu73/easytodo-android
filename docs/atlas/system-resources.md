@@ -24,6 +24,13 @@
 | /data/user/0/com.easytodo.wang/files/notifications.json | 本地通知 | 首次生成通知时 | 是 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/notifications.json.tmp | 通知写入临时文件 | 每次保存通知时 | 否 | 正常替换后删除 |
 | /data/user/0/com.easytodo.wang/files/notifications.corrupt-*.json | 损坏通知文件备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/holidays-cache.json | 官方节假日缓存与每日手动刷新额度 | 首次成功拉取或手动刷新节假日时 | 是 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/holidays-cache.json.tmp | 节假日缓存写入临时文件 | 每次保存缓存时 | 否 | 正常替换后删除；失败时清理 |
+| /data/user/0/com.easytodo.wang/files/providers.json | AI 厂商、模型、参数和密钥密文 | 首次保存 AI 配置时 | 是 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/providers.json.tmp | AI 配置写入临时文件 | 每次保存配置时 | 否 | 正常替换后删除 |
+| /data/user/0/com.easytodo.wang/files/providers.corrupt-*.json | 损坏 AI 配置备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/canvas-layout.json | 画布卡片坐标、缩放和平移 | 首次保存画布布局时 | 是 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/canvas-layout.json.tmp | 画布布局写入临时文件 | 每次保存布局时 | 否 | 正常替换后删除 |
 
 ## 持久化数据
 
@@ -32,10 +39,17 @@
 | 任务 | 应用私有目录中的任务 JSON 文件 | JSON 数组 | 暂无导入导出 | 忽略未知字段；损坏文件先备份 |
 | 设置 | 应用私有目录中的设置 JSON 文件 | JSON 对象 | 暂无导入导出 | 忽略未知字段；损坏文件先备份 |
 | 通知 | 应用私有目录中的通知 JSON 文件 | JSON 数组 | 暂无导入导出 | 只保留近 7 天；损坏文件先备份 |
+| 节假日缓存 | 应用私有目录中的 holidays-cache.json | JSON 对象 | 无需手动备份；可重新拉取 | 忽略未知字段；损坏文件忽略并使用内置数据 |
+| AI 配置 | 应用私有目录中的 providers.json | JSON 对象 | 无导入导出；密钥密文依赖本机 Keystore | 忽略未知字段；损坏文件先备份，明文 Key 自动迁移为密文 |
+| 画布布局 | 应用私有目录中的 canvas-layout.json | JSON 对象 | 无导入导出 | 忽略未知字段；损坏文件回到默认布局 |
 
 ## 缓存与日志
 
-空 —— 当前没有自定义缓存或业务日志。
+| 类型 | 位置 | 清理策略 | 最大占用 |
+|---|---|---|---|
+| 节假日缓存 | /data/user/0/com.easytodo.wang/files/holidays-cache.json | 随成功拉取覆盖更新；无独立过期删除，卸载时由系统清除 | 取决于已缓存年份，当前规模很小 |
+
+日志：空 —— 当前没有自定义业务日志。
 
 ## 系统服务 / 计划任务 / 开机自启
 
@@ -43,19 +57,23 @@
 
 ## 网络监听与端口
 
-空 —— 当前不监听端口。Manifest 预置的网络权限尚未使用。
+空 —— 应用不监听端口。Manifest 已声明 `INTERNET` 和 `ACCESS_NETWORK_STATE`，用于访问 apisbo 节假日 API 和用户配置的 OpenAI 兼容模型端点；契约见 [interfaces.md](interfaces.md)。
 
 ## 凭据与密钥
 
-空 —— 当前没有账号、令牌或加密密钥。
+| 资源 | 标识 | 何时创建 | 是否必须保留 | 卸载 / 退出时是否清除 |
+|---|---|---|---|---|
+| Android Keystore | 别名 `easytodo_ai_api_key` | 首次加密 API Key 时生成 | 是 | 应用卸载时由系统清除；不可导出 |
 
 ## 卸载与残留清单
 
-- 卸载时应当删除：应用私有目录中的任务、设置、通知文件，以及临时文件和损坏备份。
+- 卸载时应当删除：应用私有目录中的任务、设置、通知、节假日缓存、AI 配置和画布布局文件，以及临时文件和损坏备份。
 - 按设计保留：空 —— 当前没有应用卸载后仍保留的数据。
 - 已知残留：暂无。
 
 ## 已知限制
 
-- 应用启动不会创建任务、设置或通知文件，首次保存或修改时创建。
-- 没有云端备份；卸载或清除应用数据会丢失本地任务、设置和通知。
+- 应用启动不会创建任务、设置或通知文件，首次保存或修改时创建；节假日缓存只在成功拉取或手动刷新时创建；AI 配置和画布布局在首次保存时创建。
+- 没有云端备份；卸载或清除应用数据会丢失本地任务、设置、通知、节假日缓存、AI 配置和画布布局。
+- AI Key 密文依赖本机 Keystore；把应用数据恢复到其他设备后需要重新录入 API Key。
+- 节假日 API 不可用时会使用内置 2026/2027 数据或周末降级，不影响任务数据。

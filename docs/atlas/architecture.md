@@ -20,17 +20,19 @@
 
 | 目录 | 职责 | 不该放什么 |
 |---|---|---|
-| `app/src/main/java/com/easytodo/wang/data/` | 任务、设置与通知模型、持久化、状态仓库、查询 | Compose 界面代码 |
-| `app/src/main/java/com/easytodo/wang/ui/` | ViewModel、纸堆舞台、设置、通知、编辑页面和程序化主题 | 直接读写任务、设置或通知文件 |
+| `app/src/main/java/com/easytodo/wang/data/` | 任务、关系、设置、通知、AI 配置、画布布局、重复计算和节假日日历 | Compose 界面代码 |
+| `app/src/main/java/com/easytodo/wang/ui/` | ViewModel、纸堆舞台、设置、AI 配置、通知、编辑页面和程序化主题 | 直接读写任务、设置或通知文件 |
 | `app/src/main/java/com/easytodo/wang/` | Activity 与应用入口 | 任务业务规则 |
 | `app/src/main/res/` | 字符串、主题、图标与备份规则 | 业务数据 |
-| `app/src/test/` | 数据层单元测试 | Android 仪器测试 |
+| `app/src/test/` | 数据层与状态逻辑单元测试 | Android 仪器测试 |
+| `app/src/androidTest/` | Compose UI 交互测试 | 需要设备或模拟器 |
 
 ## 关键第三方库
 
 | 库 | 用途 | 引入原因（一句话） | 注意事项 |
 |---|---|---|---|
 | kotlinx.serialization | 任务、设置与通知 JSON 编解码 | 与现有 Kotlin 技术栈一致 | 字段变更需保持旧文件可读 |
+| OkHttp | 节假日与 AI 模型请求 | 复用项目现有网络依赖 | 节假日 10 秒、模型列表 15 秒、任务生成 30 秒超时；契约见 interfaces.md |
 | Jetpack Compose | 安卓界面 | 项目基线已启用 | 页面统一使用 Material 3 |
 | Material Icons Core | 界面图标 | 提供返回、搜索、添加和删除图标 | 当前只使用核心图标 |
 | Compose Canvas | 程序化木纹和纸张纹理 | 复刻桌面端规则且无需图片库 | 噪点使用固定种子位图平铺 |
@@ -48,8 +50,9 @@
 - 分层规则：界面不得直接读写任务文件，必须通过 Repository。
 - 错误处理：外部存储损坏时保留损坏文件备份并回到空列表。
 - 日志规范：当前没有业务日志；不得记录任务正文等用户数据。
-- 测试规范：数据层使用内存存储和临时目录测试；Compose UI 测试覆盖纸张级联、中文输入和设置页。
+- 测试规范：数据层使用内存存储和临时目录测试；Compose UI 测试覆盖纸张级联、中文输入、设置页、日历翻月和详情提醒/重复选择。
 - 技术红线：任务写入必须串行执行，持久化成功后再更新界面状态。
+- 网络边界：任务、设置和通知默认不上传；日历访问节假日 API，用户主动使用 AI 拆解时向配置的服务商发送标题和细节，失败不得绕过 Repository 写路径。
 
 ## 与 lore 的边界
 

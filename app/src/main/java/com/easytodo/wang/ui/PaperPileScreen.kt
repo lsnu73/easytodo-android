@@ -10,11 +10,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -35,7 +40,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,10 +58,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
@@ -66,9 +73,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -77,9 +87,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
+import com.easytodo.wang.data.CanvasLayoutStore
 import com.easytodo.wang.data.AnimationMode
+import com.easytodo.wang.data.RecurrenceRule
+import com.easytodo.wang.data.ReminderRule
 import com.easytodo.wang.data.TodoTask
+import com.easytodo.wang.data.holiday.HolidayCalendar
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import com.easytodo.wang.ui.theme.PaperHeader
 import com.easytodo.wang.ui.theme.PaperSheet
@@ -88,12 +104,14 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PaperPileScreen(
     state: TaskUiState,
     animationMode: AnimationMode,
+    backgroundObscured: Boolean = false,
     editorOpen: Boolean,
     editorTask: TodoTask?,
     onView: (PaperView) -> Unit,
@@ -104,16 +122,36 @@ fun PaperPileScreen(
     onEmptyTrash: () -> Unit,
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
-    onEditorSave: (String, String, Long?) -> Unit,
+    onEditorSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onEditorDelete: (TodoTask) -> Unit,
     onEditorDismiss: () -> Unit,
     onSettings: () -> Unit,
     onNotifications: () -> Unit,
     unreadCount: Int,
+    aiGenerating: Boolean = false,
+    aiPrivacyConfirmed: Boolean = false,
+    onConfirmAiPrivacy: () -> Unit = {},
+    onAiGenerate: (String, String) -> Unit = { _, _ -> },
+    onOpenAiSettings: () -> Unit = {},
+    aiMessage: String? = null,
+    onAiMessageConsumed: () -> Unit = {},
+    holidayCalendar: HolidayCalendar? = null,
+    canvasLayoutStore: CanvasLayoutStore? = null,
+    onCanvasAddTask: (String, (TodoTask) -> Unit) -> Unit = { _, _ -> },
+    onCanvasConnect: (String, List<String>) -> Unit = { _, _ -> },
+    onCanvasDisconnect: (String, String?, String?) -> Unit = { _, _, _ -> },
+    onCanvasRemove: (String, Set<String>) -> Unit = { _, _ -> },
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var showEmptyTrashDialog by remember { mutableStateOf(false) }
+    aiMessage?.let { message ->
+        LaunchedEffect(message) {
+            val result = snackbarHostState.showSnackbar(message, actionLabel = if (!message.contains("AI 已")) "AI 设置" else null)
+            if (result == SnackbarResult.ActionPerformed) onOpenAiSettings()
+            onAiMessageConsumed()
+        }
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -163,29 +201,54 @@ fun PaperPileScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        PaperPileStage(
-            state = state,
-            animationMode = animationMode,
-            editorOpen = editorOpen,
-            editorTask = editorTask,
-            modifier = Modifier.fillMaxSize().padding(innerPadding),
-            onView = onView,
-            onToggle = onToggle,
-            onDelete = onDelete,
-            onRestore = onRestore,
-            onEdit = onEdit,
-            onAdd = onAdd,
-            onEditorSave = onEditorSave,
-            onEditorDelete = onEditorDelete,
-            onEditorDismiss = onEditorDismiss,
-            onUndoDelete = { task ->
-                coroutineScope.launch {
-                    val result = snackbarHostState.showSnackbar("已移到回收站", actionLabel = "撤销")
-                    if (result == SnackbarResult.ActionPerformed) onRestore(task)
-                }
-            },
-            onMessage = { message -> coroutineScope.launch { snackbarHostState.showSnackbar(message) } },
-        )
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            Box(
+                modifier = Modifier.fillMaxSize()
+                    .then(if (backgroundObscured) Modifier.blur(5.dp) else Modifier)
+                    .testTag("settings-blurred-background"),
+            ) {
+                PaperPileStage(
+                    state = state,
+                    animationMode = animationMode,
+                    editorOpen = editorOpen,
+                    editorTask = editorTask,
+                    aiGenerating = aiGenerating,
+                    aiPrivacyConfirmed = aiPrivacyConfirmed,
+                    onConfirmAiPrivacy = onConfirmAiPrivacy,
+                    onAiGenerate = onAiGenerate,
+                    modifier = Modifier.fillMaxSize(),
+                    onView = onView,
+                    onToggle = onToggle,
+                    onDelete = onDelete,
+                    onRestore = onRestore,
+                    onEdit = onEdit,
+                    onAdd = onAdd,
+                    onEditorSave = onEditorSave,
+                    onEditorDelete = onEditorDelete,
+                    onEditorDismiss = onEditorDismiss,
+                    onUndoDelete = { task ->
+                        coroutineScope.launch {
+                            val result = snackbarHostState.showSnackbar("已移到回收站", actionLabel = "撤销")
+                            if (result == SnackbarResult.ActionPerformed) onRestore(task)
+                        }
+                    },
+                    onMessage = { message -> coroutineScope.launch { snackbarHostState.showSnackbar(message) } },
+                    holidayCalendar = holidayCalendar,
+                    canvasLayoutStore = canvasLayoutStore,
+                    onCanvasAddTask = onCanvasAddTask,
+                    onCanvasConnect = onCanvasConnect,
+                    onCanvasDisconnect = onCanvasDisconnect,
+                    onCanvasRemove = onCanvasRemove,
+                )
+            }
+            if (backgroundObscured) {
+                Box(
+                    modifier = Modifier.fillMaxSize()
+                        .background(Color(0x59301F0D))
+                        .testTag("settings-backdrop"),
+                )
+            }
+        }
     }
 
     if (showEmptyTrashDialog) {
@@ -205,6 +268,10 @@ private fun PaperPileStage(
     animationMode: AnimationMode,
     editorOpen: Boolean,
     editorTask: TodoTask?,
+    aiGenerating: Boolean,
+    aiPrivacyConfirmed: Boolean,
+    onConfirmAiPrivacy: () -> Unit,
+    onAiGenerate: (String, String) -> Unit,
     modifier: Modifier = Modifier,
     onView: (PaperView) -> Unit,
     onToggle: (TodoTask) -> Unit,
@@ -212,34 +279,60 @@ private fun PaperPileStage(
     onRestore: (TodoTask) -> Unit,
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
-    onEditorSave: (String, String, Long?) -> Unit,
+    onEditorSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onEditorDelete: (TodoTask) -> Unit,
     onEditorDismiss: () -> Unit,
     onUndoDelete: (TodoTask) -> Unit,
     onMessage: (String) -> Unit,
+    holidayCalendar: HolidayCalendar?,
+    canvasLayoutStore: CanvasLayoutStore?,
+    onCanvasAddTask: (String, (TodoTask) -> Unit) -> Unit,
+    onCanvasConnect: (String, List<String>) -> Unit,
+    onCanvasDisconnect: (String, String?, String?) -> Unit,
+    onCanvasRemove: (String, Set<String>) -> Unit,
 ) {
     var selectedDate by remember(state.view) { mutableStateOf<LocalDate?>(null) }
+    var canvasCardCount by remember { mutableStateOf(0) }
     var previousView by remember { mutableStateOf(state.view) }
-    val zoneId = java.time.ZoneId.systemDefault()
-    val dayTasks = selectedDate?.let { date ->
-        state.tasks.filter { task ->
-            task.dueAtMillis?.let { java.time.Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() } == date
+    LaunchedEffect(canvasLayoutStore, state.allTasks.map { it.id to it.isDeleted }) {
+        if (canvasLayoutStore != null) {
+            val activeIds = state.allTasks.filterNot { it.isDeleted }.map { it.id }.toSet()
+            canvasCardCount = canvasLayoutStore.load().cards.keys.count { it in activeIds }
         }
+    }
+    val queryHolidayCalendar = holidayCalendar?.let {
+        com.easytodo.wang.data.HolidayCalendar { date -> it.isWorkday(date) }
+    } ?: com.easytodo.wang.data.WeekendHolidayCalendar
+    val dayTasks = selectedDate?.let { date ->
+        com.easytodo.wang.data.TaskQueries.tasksOnDate(
+            tasks = state.allTasks,
+            date = date,
+            query = state.query,
+            holidayCalendar = queryHolidayCalendar,
+        )
     }.orEmpty()
     val daySelected = state.view == PaperView.CALENDAR && selectedDate != null && dayTasks.isNotEmpty()
     val dayVisible = daySelected && !editorOpen
     val paperCount = (if (daySelected) 1 else 0) + (if (editorOpen) 1 else 0)
     val duration = paperMotionDuration(animationMode)
+    val currentEditorOpen by rememberUpdatedState(editorOpen)
 
     fun closeRightPapers() {
         selectedDate = null
         if (editorOpen) onEditorDismiss()
     }
 
+    fun closeTopPaper() {
+        if (currentEditorOpen) onEditorDismiss() else selectedDate = null
+    }
+
     fun selectDate(date: LocalDate) {
-        val tasks = state.tasks.filter { task ->
-            task.dueAtMillis?.let { java.time.Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() } == date
-        }
+        val tasks = com.easytodo.wang.data.TaskQueries.tasksOnDate(
+            tasks = state.allTasks,
+            date = date,
+            query = state.query,
+            holidayCalendar = queryHolidayCalendar,
+        )
         when {
             tasks.isEmpty() -> {
                 closeRightPapers()
@@ -268,50 +361,53 @@ private fun PaperPileStage(
     BackHandler(enabled = !editorOpen && daySelected) { selectedDate = null }
 
     BoxWithConstraints(modifier = modifier) {
-        val narrow = maxWidth < 760.dp
-        val sheetWidth = if (narrow) maxWidth * 0.94f else minOf(maxWidth * 0.92f, 620.dp)
-        val sheetHeight = if (narrow) maxHeight * 0.78f else minOf(maxHeight * 0.84f, 640.dp)
-        val baseScale = if (narrow) 1f else minOf(
-            1f,
-            minOf((maxHeight - 190.dp) / 521.dp, (maxWidth - 320.dp) / 620.dp),
-        ).coerceAtLeast(0.1f)
-        val detailWidth = if (narrow) maxWidth * 0.93f else minOf(maxWidth * 0.93f, 560.dp)
-        val detailHeight = if (narrow) maxHeight * 0.78f else minOf(maxHeight * 0.84f, 660.dp)
-        val detailX = maxWidth * 0.03f
-        val detailY = maxHeight * 0.02f
-        val closedX = maxWidth * 0.78f
-        val closedY = maxHeight * 0.10f
+        val stageWidth = maxWidth
+        val stageHeight = maxHeight
+        val narrow = stageWidth < 760.dp
+        Box(
+            modifier = Modifier.fillMaxSize().then(
+                if (narrow && paperCount > 0) Modifier.onHorizontalSwipeBack(::closeTopPaper) else Modifier,
+            ),
+        ) {
+        val sheetWidth = paperWidth(narrow, stageWidth)
+        val sheetHeight = paperHeight(narrow, stageHeight)
+        val baseScale = paperBaseScale(narrow, stageWidth, stageHeight)
+        val detailWidth = if (narrow) stageWidth * 0.93f else minOf(stageWidth * 0.93f, 560.dp)
+        val detailHeight = if (narrow) stageHeight * 0.78f else minOf(stageHeight * 0.84f, 660.dp)
+        val detailX = stageWidth * 0.03f
+        val detailY = stageHeight * 0.02f
+        val closedX = stageWidth * 0.78f
+        val closedY = stageHeight * 0.10f
 
         PaperView.entries.forEachIndexed { index, view ->
             val isCenter = view == state.view
             val interactionSource = remember(view) { MutableInteractionSource() }
-            val pose = paperPose(index, isCenter, narrow, maxWidth, maxHeight, sheetWidth, sheetHeight, baseScale, paperCount)
+            val pose = paperPose(index, isCenter, narrow, stageWidth, stageHeight, sheetWidth, sheetHeight, baseScale, paperCount)
             val x by animateDpAsState(pose.x, tween(duration, easing = PaperMotionEasing), label = "paperX")
             val y by animateDpAsState(pose.y, tween(duration, easing = PaperMotionEasing), label = "paperY")
             val rotation by animateFloatAsState(pose.rotation, tween(duration, easing = PaperMotionEasing), label = "paperRotation")
             val scale by animateFloatAsState(pose.scale, tween(duration, easing = PaperMotionEasing), label = "paperScale")
-            PaperSheet(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset { IntOffset(x.roundToPx(), y.roundToPx()) }
-                    .rotate(rotation)
-                    .scale(scale)
-                    .zIndex(if (isCenter) 30f else 10f + index)
-                    .then(
-                        if (isCenter) {
-                            Modifier.onBlankPaperTap(paperCount > 0, ::closeRightPapers)
-                        } else {
-                            Modifier.clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                onClick = { onView(view) },
-                            )
-                        },
-                    )
-                    .testTag(if (isCenter) "central-paper" else "paper-preview-${view.name}")
-                    .width(sheetWidth)
-                    .height(sheetHeight),
-            ) {
+            val sheetModifier = Modifier
+                .align(Alignment.Center)
+                .offset { IntOffset(x.roundToPx(), y.roundToPx()) }
+                .rotate(rotation)
+                .scale(scale)
+                .zIndex(if (isCenter) 30f else 10f + index)
+                .then(
+                    if (isCenter) {
+                        Modifier.onBlankPaperTap(paperCount > 0, ::closeRightPapers)
+                    } else {
+                        Modifier.clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = { onView(view) },
+                        )
+                    },
+                )
+                .testTag(if (isCenter) "central-paper" else "paper-preview-${view.name}")
+                .width(sheetWidth)
+                .height(sheetHeight)
+            val sheetContent: @Composable ColumnScope.() -> Unit = {
                 if (isCenter) {
                     TaskPaperContent(
                         state = state,
@@ -323,10 +419,33 @@ private fun PaperPileStage(
                         onEdit = ::selectTask,
                         onAdd = onAdd,
                         onUndoDelete = onUndoDelete,
+                        onMessage = onMessage,
+                        holidayCalendar = holidayCalendar,
+                        canvasLayoutStore = canvasLayoutStore,
+                        onCanvasAddTask = onCanvasAddTask,
+                        onCanvasConnect = onCanvasConnect,
+                        onCanvasDisconnect = onCanvasDisconnect,
+                        onCanvasRemove = onCanvasRemove,
+                        editorTask = editorTask,
+                        onCanvasCardCountChange = { canvasCardCount = it },
                     )
+                } else if (view == PaperView.CANVAS) {
+                    CanvasPreview(canvasCardCount)
                 } else {
-                    PaperPreview(view)
+                    PaperPreview(
+                        view = view,
+                        titleAtThreeQuarters = (if (narrow) MobileSlots else DesktopSlots)[index].y >= 0.4f,
+                    )
                 }
+            }
+            if (view == PaperView.CANVAS) {
+                CanvasPaperSurface(modifier = sheetModifier, content = sheetContent)
+            } else {
+                PaperSheet(
+                    modifier = sheetModifier,
+                    pitch = if (isCenter && state.view !in listOf(PaperView.CALENDAR, PaperView.TRASH)) 0.dp else 42.dp,
+                    content = sheetContent,
+                )
             }
         }
 
@@ -349,10 +468,12 @@ private fun PaperPileStage(
                     .testTag("day-paper")
                     .width(detailWidth)
                     .height(detailHeight),
+                pitch = 0.dp,
             ) {
                 DayPaper(
                     date = requireNotNull(selectedDate),
                     tasks = dayTasks,
+                    allTasks = state.allTasks,
                     onToggle = onToggle,
                     onDelete = onDelete,
                     onRestore = onRestore,
@@ -380,41 +501,79 @@ private fun PaperPileStage(
             ) {
                 TaskEditorScreen(
                     task = editorTask,
+                    steps = state.allTasks.filter { it.parentId == editorTask?.id && !it.isDeleted },
+                    aiGenerating = aiGenerating,
+                    aiPrivacyConfirmed = aiPrivacyConfirmed,
+                    onConfirmAiPrivacy = onConfirmAiPrivacy,
+                    onAiGenerate = onAiGenerate,
                     onSave = onEditorSave,
+                    onToggle = onToggle,
                     onDelete = onEditorDelete,
                     onDismiss = onEditorDismiss,
                 )
             }
         }
+        }
     }
 }
 
 @Composable
-private fun PaperPreview(view: PaperView) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = view.title,
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.headlineMedium,
-            color = EasyTodoColors.Ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Column(
-            modifier = Modifier.padding(top = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val widths = listOf(0.78f, 0.82f, 0.64f, 0.73f)
-            widths.forEach { width ->
-                Box(
-                    Modifier.fillMaxWidth(width).height(8.dp)
-                        .background(EasyTodoColors.Ink3.copy(alpha = 0.22f), CircleShape),
+private fun PaperPreview(view: PaperView, titleAtThreeQuarters: Boolean) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        if (titleAtThreeQuarters) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = maxHeight * 0.34f)
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val widths = listOf(0.78f, 0.82f, 0.64f, 0.73f)
+                widths.forEach { width ->
+                    Box(
+                        Modifier.fillMaxWidth(width).height(8.dp)
+                            .background(EasyTodoColors.Ink3.copy(alpha = 0.22f), CircleShape),
+                    )
+                }
+            }
+            Text(
+                text = view.title,
+                modifier = Modifier.align(Alignment.Center).offset(y = maxHeight * 0.25f),
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineMedium,
+                color = EasyTodoColors.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = view.title,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = EasyTodoColors.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Column(
+                    modifier = Modifier.padding(top = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val widths = listOf(0.78f, 0.82f, 0.64f, 0.73f)
+                    widths.forEach { width ->
+                        Box(
+                            Modifier.fillMaxWidth(width).height(8.dp)
+                                .background(EasyTodoColors.Ink3.copy(alpha = 0.22f), CircleShape),
+                        )
+                    }
+                }
             }
         }
     }
@@ -431,12 +590,42 @@ private fun TaskPaperContent(
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
     onUndoDelete: (TodoTask) -> Unit,
+    onMessage: (String) -> Unit,
+    holidayCalendar: HolidayCalendar?,
+    canvasLayoutStore: CanvasLayoutStore?,
+    onCanvasAddTask: (String, (TodoTask) -> Unit) -> Unit,
+    onCanvasConnect: (String, List<String>) -> Unit,
+    onCanvasDisconnect: (String, String?, String?) -> Unit,
+    onCanvasRemove: (String, Set<String>) -> Unit,
+    editorTask: TodoTask?,
+    onCanvasCardCountChange: (Int) -> Unit,
 ) {
-    TaskPaperHeader(state.view, state.tasks.size, state.view !in listOf(PaperView.TRASH, PaperView.CALENDAR), onAdd)
+    if (state.view == PaperView.CALENDAR) {
+        CalendarPaper(
+            tasks = state.tasks,
+            selectedDate = selectedDate,
+            onDateSelected = onDateSelected,
+            holidayCalendar = holidayCalendar,
+            onMessage = onMessage,
+        )
+        return
+    }
+    if (state.view != PaperView.CANVAS) {
+        TaskPaperHeader(state.view, state.counts[state.view] ?: state.tasks.size, state.view != PaperView.TRASH, onAdd)
+    }
     when (state.view) {
-        PaperView.CALENDAR -> CalendarPaper(state.tasks, selectedDate, onDateSelected)
-        PaperView.CANVAS -> CanvasPaper(state.tasks, onEdit, onAdd)
-        else -> TaskListPaper(state, onToggle, onDelete, onRestore, onEdit, onAdd, onUndoDelete)
+        PaperView.CANVAS -> CanvasPaper(
+            allTasks = state.allTasks,
+            layoutStore = requireNotNull(canvasLayoutStore),
+            onEdit = onEdit,
+            onAddTask = onCanvasAddTask,
+            onConnect = onCanvasConnect,
+            onDisconnect = onCanvasDisconnect,
+            onRemove = onCanvasRemove,
+            onMessage = onMessage,
+            onCardCountChange = onCanvasCardCountChange,
+        )
+        else -> TaskListPaper(state, onToggle, onDelete, onRestore, onEdit, onAdd, onUndoDelete, editorTask?.id)
     }
 }
 
@@ -499,29 +688,53 @@ private fun TaskListPaper(
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
     onUndoDelete: (TodoTask) -> Unit,
+    selectedTaskId: String?,
 ) {
-    if (state.tasks.isEmpty()) {
-        EmptyPaperState(
-            message = when (state.view) {
-                PaperView.TRASH -> "回收站为空"
-                else -> if (state.query.isBlank()) "${state.view.title}暂无安排，写下第一件事" else "没有匹配的任务"
-            },
-            hint = if (state.view == PaperView.TRASH) "删除的任务会保留在这里" else "点击添加待办",
-            canAdd = state.view != PaperView.TRASH,
-            onAdd = onAdd,
-        )
+    val presentation = remember(state.tasks, state.allTasks, state.filter, state.query) {
+        com.easytodo.wang.data.TaskListPresentation.build(state.allTasks, state.filter, state.query)
+    }
+    if (presentation.items.isEmpty()) {
+        Box(Modifier.fillMaxSize().listRuling()) {
+            EmptyPaperState(
+                message = when (state.view) {
+                    PaperView.TRASH -> "回收站为空"
+                    else -> if (state.query.isBlank()) "${state.view.title}暂无安排，写下第一件事" else "没有匹配的任务"
+                },
+                hint = if (state.view == PaperView.TRASH) "回收站为空" else "点击添加待办",
+                canAdd = state.view != PaperView.TRASH,
+                onAdd = onAdd,
+            )
+        }
     } else {
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-            items(state.tasks.size, key = { state.tasks[it].id }) { index ->
-                val task = state.tasks[index]
-                TaskRow(
-                    task = task,
-                    showRestore = state.view == PaperView.TRASH,
-                    onToggle = { onToggle(task) },
-                    onDelete = { onDelete(task); onUndoDelete(task) },
-                    onRestore = { onRestore(task) },
-                    onEdit = { onEdit(task) },
-                )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().listRuling(),
+            contentPadding = PaddingValues(start = 52.dp, end = 8.dp, bottom = 16.dp),
+        ) {
+            items(presentation.items.size, key = { index ->
+                when (val item = presentation.items[index]) {
+                    is com.easytodo.wang.data.TaskListItem.Group -> "group-${item.title}"
+                    is com.easytodo.wang.data.TaskListItem.Task -> "${item.task.id}:${item.task.dueAtMillis}"
+                }
+            }) { index ->
+                when (val item = presentation.items[index]) {
+                    is com.easytodo.wang.data.TaskListItem.Group -> Text(
+                        text = "${item.title}:",
+                        modifier = Modifier.fillMaxWidth().height(42.dp).padding(top = 10.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (item.completed) EasyTodoColors.Ink3 else EasyTodoColors.Ink,
+                    )
+                    is com.easytodo.wang.data.TaskListItem.Task -> TaskRow(
+                        task = item.task,
+                        chips = presentation.chips["${item.task.id}:${item.task.dueAtMillis}"].orEmpty(),
+                        selected = item.task.id == selectedTaskId,
+                        showRestore = state.view == PaperView.TRASH,
+                        onToggle = { onToggle(item.task) },
+                        onDelete = { onDelete(item.task); onUndoDelete(item.task) },
+                        onRestore = { onRestore(item.task) },
+                        onEdit = { onEdit(item.task) },
+                    )
+                }
             }
         }
     }
@@ -531,6 +744,7 @@ private fun TaskListPaper(
 private fun DayPaper(
     date: LocalDate,
     tasks: List<TodoTask>,
+    allTasks: List<TodoTask>,
     onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
     onRestore: (TodoTask) -> Unit,
@@ -548,10 +762,22 @@ private fun DayPaper(
                 }
             },
         )
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-            items(tasks.size, key = { tasks[it].id }) { index ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().listRuling(),
+            contentPadding = PaddingValues(start = 52.dp, end = 8.dp, bottom = 16.dp),
+        ) {
+            items(tasks.size, key = { "${tasks[it].id}:${tasks[it].dueAtMillis}" }) { index ->
                 val task = tasks[index]
-                TaskRow(task, false, { onToggle(task) }, { onDelete(task) }, { onRestore(task) }, { onEdit(task) })
+                TaskRow(
+                    task = task,
+                    chips = com.easytodo.wang.data.TaskListPresentation.chips(task, allTasks, System.currentTimeMillis(), java.time.ZoneId.systemDefault()),
+                    selected = false,
+                    showRestore = false,
+                    onToggle = { onToggle(task) },
+                    onDelete = { onDelete(task) },
+                    onRestore = { onRestore(task) },
+                    onEdit = { onEdit(task) },
+                )
             }
         }
     }
@@ -560,6 +786,8 @@ private fun DayPaper(
 @Composable
 private fun TaskRow(
     task: TodoTask,
+    chips: List<com.easytodo.wang.data.TaskChip>,
+    selected: Boolean,
     showRestore: Boolean,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
@@ -567,38 +795,54 @@ private fun TaskRow(
     onEdit: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable(onClick = onEdit)
-            .padding(start = 52.dp, end = 4.dp),
+        modifier = Modifier.fillMaxWidth().height(42.dp)
+            .background(if (selected) Color(0x332F5D8A) else Color.Transparent)
+            .drawBehind {
+                if (selected) drawRect(EasyTodoColors.Blue, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+            }
+            .clickable(onClick = onEdit)
+            .testTag("task-row-${task.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showRestore) {
-            TextButton(onClick = onRestore, modifier = Modifier.height(30.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+            TextButton(onClick = onRestore, modifier = Modifier.height(30.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
                 Text("恢复", style = MaterialTheme.typography.labelMedium)
             }
         } else {
             TaskCompletionCircle(task.isCompleted, onToggle)
         }
-        Column(
-            modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
+        Text(
+            text = task.title,
+            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (task.isCompleted) EasyTodoColors.Red else EasyTodoColors.Ink,
+            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = task.title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (task.isCompleted) EasyTodoColors.Ink3 else EasyTodoColors.Ink,
-                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (task.note.isNotBlank()) {
-                Text(task.note, style = MaterialTheme.typography.labelSmall, color = EasyTodoColors.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            task.dueAtMillis?.let { dueAt ->
+            chips.forEach { chip ->
                 Text(
-                    text = java.time.Instant.ofEpochMilli(dueAt).atZone(java.time.ZoneId.systemDefault())
-                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
+                    text = chip.text,
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                        .background(
+                            when {
+                                chip.overdue -> Color(0x26B03A3A)
+                                chip.stepIndex -> Color(0x262F5D8A)
+                                else -> Color(0x14587898)
+                            },
+                            RoundedCornerShape(2.dp),
+                        ).padding(horizontal = 3.dp, vertical = 1.dp),
                     style = MaterialTheme.typography.labelSmall,
-                    color = EasyTodoColors.Red,
+                    color = when {
+                        chip.overdue -> EasyTodoColors.Red
+                        chip.stepIndex -> EasyTodoColors.Blue
+                        else -> EasyTodoColors.Ink2
+                    },
+                    maxLines = 1,
                 )
             }
         }
@@ -679,27 +923,56 @@ private fun CoffeeCup() {
     }
 }
 
-@Composable
-private fun CanvasPaper(tasks: List<TodoTask>, onEdit: (TodoTask) -> Unit, onAdd: () -> Unit) {
-    if (tasks.isEmpty()) {
-        EmptyPaperState("画布暂无任务", "点击添加待办", true, onAdd)
-        return
+private fun Modifier.listRuling(): Modifier = drawBehind {
+    val pitch = 42.dp.toPx()
+    var y = pitch - 1f
+    while (y < size.height) {
+        drawLine(Color(0x57587898), Offset(0f, y), Offset(size.width, y), 1f)
+        y += pitch
     }
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 52.dp, end = 10.dp, top = 10.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(tasks.size, key = { tasks[it].id }) { index ->
-                val task = tasks[index]
-                Card(
-                    onClick = { onEdit(task) },
-                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = EasyTodoColors.Paper),
-                ) {
-                    Text(task.title, modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), style = MaterialTheme.typography.bodyMedium, color = EasyTodoColors.Ink)
+}
+
+@Composable
+private fun Modifier.onHorizontalSwipeBack(onSwipeBack: () -> Unit): Modifier {
+    val currentOnSwipeBack by rememberUpdatedState(onSwipeBack)
+    return pointerInput(Unit) {
+        val threshold = 48.dp.toPx()
+        val touchSlop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            // Claim the swipe before child scrolling and month gestures receive it.
+            var pointerId: PointerId? = null
+            var downPosition = Offset.Zero
+            while (pointerId == null) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.firstOrNull { it.changedToDown() }?.let {
+                    pointerId = it.id
+                    downPosition = it.position
                 }
             }
+            var leftSwipe = false
+            var swipeDistance = 0f
+            var cancelled = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.singleOrNull { it.id == pointerId } ?: break
+                if (event.changes.size != 1) {
+                    cancelled = true
+                    break
+                }
+                if (!change.pressed) break
+                val distance = change.position - downPosition
+                if (!leftSwipe && (kotlin.math.abs(distance.x) > touchSlop || kotlin.math.abs(distance.y) > touchSlop)) {
+                    if (distance.x < 0f && kotlin.math.abs(distance.x) > kotlin.math.abs(distance.y)) {
+                        leftSwipe = true
+                    } else if (kotlin.math.abs(distance.y) >= kotlin.math.abs(distance.x)) {
+                        cancelled = true
+                        break
+                    }
+                }
+                swipeDistance = -distance.x
+                if (leftSwipe && swipeDistance >= threshold) change.consume()
+            }
+            if (!cancelled && swipeDistance >= threshold) currentOnSwipeBack()
         }
     }
 }

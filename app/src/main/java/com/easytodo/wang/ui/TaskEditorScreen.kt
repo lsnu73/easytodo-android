@@ -1,47 +1,76 @@
 package com.easytodo.wang.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.easytodo.wang.data.RecurrenceRule
+import com.easytodo.wang.data.ReminderMode
+import com.easytodo.wang.data.ReminderRule
+import com.easytodo.wang.data.ReminderUnit
 import com.easytodo.wang.data.TodoTask
 import com.easytodo.wang.data.time.NaturalTimeParser
 import com.easytodo.wang.data.time.NaturalTimeStatus
+import com.easytodo.wang.data.time.RecurrenceHint
+import com.easytodo.wang.data.time.ReminderHint
 import com.easytodo.wang.ui.theme.EasyTodoColors
-import com.easytodo.wang.ui.theme.PaperHeader
-import com.easytodo.wang.ui.theme.paperTextFieldColors
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -54,19 +83,43 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun TaskEditorScreen(
     task: TodoTask?,
-    onSave: (String, String, Long?) -> Unit,
+    steps: List<TodoTask> = emptyList(),
+    aiGenerating: Boolean = false,
+    aiPrivacyConfirmed: Boolean = false,
+    onConfirmAiPrivacy: () -> Unit = {},
+    onAiGenerate: (String, String) -> Unit = { _, _ -> },
+    onSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
+    onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val zoneId = ZoneId.systemDefault()
-    var title by remember(task?.id) { mutableStateOf(task?.title.orEmpty()) }
-    var note by remember(task?.id) { mutableStateOf(task?.note.orEmpty()) }
-    var dueAtMillis by remember(task?.id) { mutableStateOf(task?.dueAtMillis) }
-    var parsed by remember(task?.id) { mutableStateOf(if (task == null) NaturalTimeParser.parse("", ZonedDateTime.now(zoneId)) else null) }
-    var manualTime by remember(task?.id) { mutableStateOf(false) }
-    var pastConfirmed by remember(task?.id) { mutableStateOf(false) }
-    var showDatePicker by remember(task?.id) { mutableStateOf(false) }
-    var showTimePicker by remember(task?.id) { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val ruledLineHeight = with(density) { 32.dp.toSp() }
+    var title by remember(task?.id, task?.dueAtMillis) { mutableStateOf(task?.title.orEmpty()) }
+    var note by remember(task?.id, task?.dueAtMillis) { mutableStateOf(task?.note.orEmpty()) }
+    var dueAtMillis by remember(task?.id, task?.dueAtMillis) { mutableStateOf(task?.dueAtMillis) }
+    var reminder by remember(task?.id, task?.dueAtMillis) { mutableStateOf(task?.reminder ?: ReminderRule()) }
+    var recurrence by remember(task?.id, task?.dueAtMillis) {
+        mutableStateOf(task?.recurrence ?: RecurrenceRule.NONE)
+    }
+    var manualReminder by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var manualRecurrence by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var showReminderPicker by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var showRecurrencePicker by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var showCustomReminder by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var customAmount by remember(task?.id, task?.dueAtMillis) { mutableStateOf(30) }
+    var customUnit by remember(task?.id, task?.dueAtMillis) { mutableStateOf(ReminderUnit.MINUTE) }
+    var parsed by remember(task?.id, task?.dueAtMillis) {
+        mutableStateOf(if (task == null) NaturalTimeParser.parse("", ZonedDateTime.now(zoneId)) else null)
+    }
+    var manualTime by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var pastConfirmed by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var showDatePicker by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var showTimePicker by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var deleting by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
+    var completed by remember(task?.id, task?.dueAtMillis) { mutableStateOf(task?.isCompleted == true) }
+    var showAiPrivacy by remember { mutableStateOf(false) }
 
     val initialDate = dueAtMillis?.let {
         Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate()
@@ -84,117 +137,385 @@ fun TaskEditorScreen(
     )
 
     val parsedPast = parsed?.status == NaturalTimeStatus.PastTime
-    val saveTitle = parsed?.takeIf { it.status != NaturalTimeStatus.NotRecognized }?.cleanedText ?: title
-    val canSave = saveTitle.isNotBlank() && (!parsedPast || pastConfirmed)
+    val recognized = parsed?.takeIf { it.status != NaturalTimeStatus.NotRecognized }
+    val saveTitle = recognized?.cleanedText ?: title
+    val canSave = saveTitle.isNotBlank() && (!parsedPast || pastConfirmed) && !deleting
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        PaperHeader(
-            title = if (task == null) "添加代办" else "任务详情",
-            compact = true,
-            actions = {
-                IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回", modifier = Modifier.size(16.dp), tint = EasyTodoColors.Ink2)
-                }
-                if (task != null) {
-                    IconButton(onClick = { onDelete(task) }, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.Default.Delete, contentDescription = "删除任务", modifier = Modifier.size(16.dp), tint = EasyTodoColors.Red)
-                    }
-                }
-                TextButton(
-                    enabled = canSave,
-                    onClick = {
-                    val effectiveTime = when {
-                        manualTime -> dueAtMillis
-                        parsed?.status == NaturalTimeStatus.PastTime && pastConfirmed ->
-                            parsed?.time?.plusWeeks(1)?.toInstant()?.toEpochMilli()
-                        else -> parsed?.time?.toInstant()?.toEpochMilli() ?: dueAtMillis
-                    }
-                    onSave(saveTitle.trim(), note.trim(), effectiveTime)
-                }, modifier = Modifier.height(30.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                    Text("保存", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Red)
-                }
+    fun generateWithAi() {
+        if (saveTitle.isBlank() || aiGenerating) return
+        if (aiPrivacyConfirmed) onAiGenerate(saveTitle.trim(), note.trim()) else showAiPrivacy = true
+    }
+
+    val titleDecoration = if (deleting || completed) TextDecoration.LineThrough else null
+    val noteDecoration = if (deleting) TextDecoration.LineThrough else null
+
+    fun saveEditor() {
+        if (!canSave) return
+        val effectiveTime = when {
+            manualTime -> dueAtMillis
+            parsedPast && pastConfirmed -> parsed?.time?.plusWeeks(1)?.toInstant()?.toEpochMilli()
+            else -> parsed?.time?.toInstant()?.toEpochMilli() ?: dueAtMillis
+        }
+        val effectiveReminder = if (effectiveTime == null) ReminderRule() else reminder
+        onSave(saveTitle.trim(), note.trim(), effectiveTime, effectiveReminder, recurrence)
+    }
+
+    LaunchedEffect(deleting, task?.id, task?.dueAtMillis) {
+        if (deleting) {
+            delay(420)
+            task?.let(onDelete)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(EasyTodoColors.Paper)
+            .drawBehind {
+                drawRoundRect(
+                    color = Color(0x8CDEC48A),
+                    topLeft = Offset(size.width / 2f - 48.dp.toPx(), -6.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(96.dp.toPx(), 20.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+                )
+                val clipX = size.width - 34.dp.toPx()
+                drawLine(
+                    color = Color(0xFF9AA0A6),
+                    start = Offset(clipX, 2.dp.toPx()),
+                    end = Offset(clipX, 34.dp.toPx()),
+                    strokeWidth = 2.dp.toPx(),
+                )
+                drawLine(
+                    color = Color(0xFF9AA0A6),
+                    start = Offset(clipX + 5.dp.toPx(), 8.dp.toPx()),
+                    end = Offset(clipX + 5.dp.toPx(), 40.dp.toPx()),
+                    strokeWidth = 2.dp.toPx(),
+                )
+                drawArc(
+                    color = Color(0xFF9AA0A6),
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(clipX, -2.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(5.dp.toPx(), 10.dp.toPx()),
+                    style = Stroke(2.dp.toPx()),
+                )
+                drawArc(
+                    color = Color(0xFF9AA0A6),
+                    startAngle = 0f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(clipX, 32.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(5.dp.toPx(), 10.dp.toPx()),
+                    style = Stroke(2.dp.toPx()),
+                )
+            }
+            .testTag("detail-sheet"),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+        ) {
+        DetailSheetHeader(
+            isNewTask = task == null,
+            onDismiss = {
+                if (canSave) saveEditor()
+                onDismiss()
             },
         )
+        HorizontalDivider(color = EasyTodoColors.Red.copy(alpha = 0.5f), thickness = 1.dp)
+
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 52.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(start = 52.dp, end = 18.dp, top = 14.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(
-                value = title,
-                onValueChange = {
-                    title = it
-                    if (task == null) {
-                        manualTime = false
-                        pastConfirmed = false
-                        val result = NaturalTimeParser.parse(
-                            it,
-                            ZonedDateTime.now(zoneId),
-                            LocalTime.now().withSecond(0).withNano(0),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("detail-title-line")
+                    .drawBehind {
+                        drawLine(
+                            color = EasyTodoColors.Red.copy(alpha = if (deleting) 0.55f else 0.85f),
+                            start = Offset(0f, size.height - 1.dp.toPx()),
+                            end = Offset(size.width, size.height - 1.dp.toPx()),
+                            strokeWidth = 1.5.dp.toPx(),
                         )
-                        parsed = result
-                        dueAtMillis = result.time?.toInstant()?.toEpochMilli()
                     }
-                },
-                modifier = Modifier.fillMaxWidth().testTag("task-title-input"),
-                singleLine = true,
-                colors = paperTextFieldColors(),
-                label = { Text("标题") },
-                supportingText = if (task == null) {
-                    { Text("可输入：明天下午3点开会、周五、12月20日、提前5分钟", style = MaterialTheme.typography.labelSmall) }
-                } else null,
-            )
-            parsed?.takeIf { it.status != NaturalTimeStatus.NotRecognized }?.let { result ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
+            ) {
+                BasicTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        if (task == null) {
+                            manualTime = false
+                            pastConfirmed = false
+                            val previousParsed = parsed
+                            val result = NaturalTimeParser.parse(
+                                it,
+                                ZonedDateTime.now(zoneId),
+                                LocalTime.now().withSecond(0).withNano(0),
+                            )
+                            if (result.reminder != null) {
+                                reminder = result.reminder.toReminderRule()
+                                manualReminder = false
+                            } else if (!manualReminder && previousParsed?.reminder != null) {
+                                reminder = ReminderRule()
+                            }
+                            if (result.recurrence != RecurrenceHint.None) {
+                                recurrence = result.recurrence.toRecurrenceRule()
+                                manualRecurrence = false
+                            } else if (!manualRecurrence && previousParsed?.recurrence != RecurrenceHint.None) {
+                                recurrence = RecurrenceRule.NONE
+                            }
+                            parsed = result
+                            dueAtMillis = result.time?.toInstant()?.toEpochMilli()
+                        }
+                    },
+                    enabled = !deleting,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                        color = EasyTodoColors.Ink,
+                        textDecoration = titleDecoration,
+                    ),
+                    cursorBrush = SolidColor(EasyTodoColors.Red),
+                    modifier = Modifier.fillMaxWidth().testTag("task-title-input"),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (title.isEmpty()) {
+                                Text(
+                                    text = "写下要做的事…",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = EasyTodoColors.Ink3,
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(70.dp)
+                    .testTag("detail-meta-row"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DetailMetaCell(
+                    label = "时间",
+                    value = dueAtMillis?.formatForEditor(zoneId) ?: "未设置",
+                    onClick = {
+                        dueAtMillis?.let {
+                            val dateTime = Instant.ofEpochMilli(it).atZone(zoneId)
+                            datePickerState.selectedDateMillis = dateTime.toLocalDate()
+                                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                            timePickerState.hour = dateTime.hour
+                            timePickerState.minute = dateTime.minute
+                        }
+                        showDatePicker = true
+                    },
+                    modifier = Modifier.weight(1.45f),
+                )
+                VerticalDivider(modifier = Modifier.height(38.dp), color = EasyTodoColors.PaperBorder)
+                DetailMetaCell(
+                    label = "提醒",
+                    value = reminder.displayName,
+                    onClick = { showReminderPicker = true },
+                    modifier = Modifier.weight(1f).testTag("detail-reminder-cell"),
+                )
+                VerticalDivider(modifier = Modifier.height(38.dp), color = EasyTodoColors.PaperBorder)
+                DetailMetaCell(
+                    label = "重复",
+                    value = recurrence.label,
+                    onClick = { showRecurrencePicker = true },
+                    modifier = Modifier.weight(1f).testTag("detail-recurrence-cell"),
+                )
+            }
+
+            if (task == null && dueAtMillis != null) {
+                Text(
+                    text = "清除时间",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = EasyTodoColors.Ink3,
+                    modifier = Modifier
+                        .clickable(enabled = !deleting) {
+                            dueAtMillis = null
+                            manualTime = true
+                        }
+                        .padding(vertical = 2.dp),
+                )
+            }
+
+            if (task == null) {
+                Text(
+                    text = "可输入：明天下午3点开会、周五、12月20日、提前5分钟",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = EasyTodoColors.Ink3,
+                )
+            }
+            recognized?.let { result ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     result.matchedText?.let {
-                        Text("已识别：$it", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Blue)
+                        Text(
+                            text = "已识别：$it",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = EasyTodoColors.Blue,
+                        )
                     }
                     if (result.cleanedText != title) {
-                        Text("任务标题：${result.cleanedText}", style = MaterialTheme.typography.bodySmall, color = EasyTodoColors.Ink2)
-                    }
-                    result.recurrenceLabel()?.let {
-                        Text("重复：$it", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Ink2)
-                    }
-                    result.reminderLabel()?.let {
-                        Text("提醒：$it", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Ink2)
+                        Text(
+                            text = "任务标题：${result.cleanedText}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = EasyTodoColors.Ink2,
+                        )
                     }
                     if (parsedPast) {
                         Text(
-                            "时间在过去，是否设为下周同时刻？",
+                            text = "时间在过去，是否设为下周同时刻？",
                             style = MaterialTheme.typography.bodySmall,
                             color = EasyTodoColors.Red,
                         )
-                        TextButton(onClick = { pastConfirmed = true }) { Text("设为下周同时刻") }
+                        TextButton(
+                            enabled = !pastConfirmed && !deleting,
+                            onClick = { pastConfirmed = true },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                        ) {
+                            Text(if (pastConfirmed) "已设为下周同时刻" else "设为下周同时刻")
+                        }
                     }
                 }
             }
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                modifier = Modifier.fillMaxWidth().testTag("task-note-input"),
-                minLines = 4,
-                colors = paperTextFieldColors(),
-                label = { Text("备注") },
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("截止时间", style = MaterialTheme.typography.titleSmall, color = EasyTodoColors.Ink)
-                Text(
-                    text = dueAtMillis?.formatForEditor(zoneId) ?: "未设置",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = EasyTodoColors.Ink2,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { showDatePicker = true }, modifier = Modifier.height(32.dp)) { Text("选择日期", style = MaterialTheme.typography.labelMedium) }
-                    FilledTonalButton(onClick = { showTimePicker = true }, modifier = Modifier.height(32.dp)) { Text("选择时间", style = MaterialTheme.typography.labelMedium) }
-                    if (dueAtMillis != null) {
-                        TextButton(onClick = {
-                            dueAtMillis = null
-                            manualTime = true
-                        }) { Text("清除") }
+
+            if (steps.isNotEmpty()) {
+                Text("步骤", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Ink2)
+                steps.forEach { step ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onToggle(step) }.testTag("detail-step-${step.id}")) {
+                        Text(if (step.isCompleted) "✓" else "○", color = if (step.isCompleted) EasyTodoColors.Green else EasyTodoColors.Ink2)
+                        Text(step.title, modifier = Modifier.padding(start = 8.dp), textDecoration = if (step.isCompleted) TextDecoration.LineThrough else null, color = EasyTodoColors.Ink)
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "备注",
+                style = MaterialTheme.typography.labelMedium,
+                color = EasyTodoColors.Ink2,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(224.dp)
+                    .testTag("detail-note-lines")
+                    .drawBehind {
+                        var y = 32.dp.toPx()
+                        while (y < size.height) {
+                            drawLine(
+                                color = EasyTodoColors.Ink3.copy(alpha = 0.32f),
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = 0.7.dp.toPx(),
+                            )
+                            y += 32.dp.toPx()
+                        }
+                        drawLine(
+                            color = EasyTodoColors.Red.copy(alpha = 0.45f),
+                            start = Offset(36.dp.toPx(), 0f),
+                            end = Offset(36.dp.toPx(), size.height),
+                            strokeWidth = 0.8.dp.toPx(),
+                        )
+                    },
+            ) {
+                BasicTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    enabled = !deleting,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        lineHeight = ruledLineHeight,
+                        color = EasyTodoColors.Ink,
+                        textDecoration = noteDecoration,
+                    ),
+                    cursorBrush = SolidColor(EasyTodoColors.Red),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 48.dp, end = 10.dp, top = 4.dp, bottom = 28.dp)
+                        .testTag("task-note-input"),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (note.isEmpty()) {
+                                Text(
+                                    text = "补充一点细节…",
+                                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = ruledLineHeight),
+                                    color = EasyTodoColors.Ink3,
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                )
+                Text(
+                    text = "共 ${note.length} 字",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = EasyTodoColors.Ink3,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 10.dp, bottom = 6.dp)
+                        .background(EasyTodoColors.Paper)
+                        .padding(horizontal = 3.dp)
+                        .testTag("detail-note-count"),
+                )
+            }
+
+            if (completed && !deleting) {
+                CompletedGrade(modifier = Modifier.align(Alignment.End))
+            }
+        }
+
+        DetailSheetFooter(
+            task = task,
+            completed = completed,
+            deleting = deleting,
+            canSave = canSave,
+            onSave = ::saveEditor,
+            onComplete = {
+                if (task != null && canSave) {
+                    saveEditor()
+                    completed = !completed
+                    onToggle(task)
+                }
+            },
+            onDelete = {
+                if (task != null && !deleting) deleting = true
+            },
+            onAiGenerate = ::generateWithAi,
+            aiGenerating = aiGenerating,
+        )
+        }
+        if (deleting) {
+            Canvas(modifier = Modifier.fillMaxSize().testTag("detail-strike-lines")) {
+                listOf(0.24f, 0.42f, 0.61f, 0.79f).forEachIndexed { index, fraction ->
+                    val path = Path().apply {
+                        val y = size.height * fraction
+                        moveTo(18.dp.toPx(), y)
+                        var x = 18.dp.toPx()
+                        while (x < size.width - 18.dp.toPx()) {
+                            val nextX = minOf(x + 36.dp.toPx(), size.width - 18.dp.toPx())
+                            quadraticTo((x + nextX) / 2f, y + if (index % 2 == 0) -3.dp.toPx() else 3.dp.toPx(), nextX, y)
+                            x = nextX
+                        }
+                    }
+                    drawPath(
+                        path = path,
+                        color = EasyTodoColors.Red.copy(alpha = 0.62f),
+                        style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round),
+                    )
                 }
             }
         }
@@ -213,9 +534,10 @@ fun TaskEditorScreen(
                         } ?: LocalTime.now().withSecond(0).withNano(0)
                         dueAtMillis = date.atTime(time).atZone(zoneId).toInstant().toEpochMilli()
                         manualTime = true
+                        showTimePicker = true
                     }
                     showDatePicker = false
-                }) { Text("确定") }
+                }) { Text("下一步") }
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("取消") } },
         ) { DatePicker(state = datePickerState) }
@@ -240,32 +562,382 @@ fun TaskEditorScreen(
             dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("取消") } },
         )
     }
+
+    if (showReminderPicker) {
+        AlertDialog(
+            onDismissRequest = { showReminderPicker = false },
+            title = { Text("提醒") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    ReminderMode.entries.forEach { mode ->
+                        TextButton(
+                            onClick = {
+                                showReminderPicker = false
+                                if (mode == ReminderMode.CUSTOM) {
+                                    customAmount = reminder.customAmount.coerceAtLeast(1)
+                                    customUnit = reminder.customUnit
+                                    showCustomReminder = true
+                                } else {
+                                    reminder = ReminderRule(mode = mode)
+                                    manualReminder = true
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = if (mode == ReminderMode.CUSTOM) {
+                                    "自定义数量单位"
+                                } else {
+                                    ReminderRule(mode = mode).displayName
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showReminderPicker = false }) { Text("取消") }
+            },
+        )
+    }
+
+    if (showCustomReminder) {
+        AlertDialog(
+            onDismissRequest = { showCustomReminder = false },
+            title = { Text("自定义提醒") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = { customAmount = (customAmount - 1).coerceAtLeast(1) },
+                        ) { Text("−") }
+                        Text(
+                            text = customAmount.toString(),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        TextButton(
+                            onClick = { customAmount = (customAmount + 1).coerceAtMost(999) },
+                        ) { Text("+") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ReminderUnit.entries.forEach { unit ->
+                            TextButton(onClick = { customUnit = unit }) {
+                                Text(
+                                    text = when (unit) {
+                                        ReminderUnit.MINUTE -> "分钟"
+                                        ReminderUnit.HOUR -> "小时"
+                                        ReminderUnit.DAY -> "天"
+                                    },
+                                    color = if (unit == customUnit) EasyTodoColors.Red else EasyTodoColors.Ink2,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    reminder = ReminderRule(
+                        mode = ReminderMode.CUSTOM,
+                        customAmount = customAmount.coerceAtLeast(1),
+                        customUnit = customUnit,
+                    )
+                    manualReminder = true
+                    showCustomReminder = false
+                }) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomReminder = false }) { Text("取消") }
+            },
+        )
+    }
+
+    if (showRecurrencePicker) {
+        AlertDialog(
+            onDismissRequest = { showRecurrencePicker = false },
+            title = { Text("重复") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    RecurrenceRule.entries.forEach { rule ->
+                        TextButton(
+                            onClick = {
+                                recurrence = rule
+                                manualRecurrence = true
+                                showRecurrencePicker = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(rule.label) }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRecurrencePicker = false }) { Text("取消") }
+            },
+        )
+    }
+    if (showAiPrivacy) {
+        AlertDialog(
+            onDismissRequest = { showAiPrivacy = false },
+            title = { Text("AI 任务拆解") },
+            text = { Text("任务标题与细节将发送到您在设置中配置的 AI 服务商。是否继续？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showAiPrivacy = false
+                    onConfirmAiPrivacy()
+                    onAiGenerate(saveTitle.trim(), note.trim())
+                }) { Text("同意并继续") }
+            },
+            dismissButton = { TextButton(onClick = { showAiPrivacy = false }) { Text("取消") } },
+        )
+    }
+}
+
+@Composable
+private fun DetailSheetHeader(
+    isNewTask: Boolean,
+    onDismiss: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(74.dp)
+            .padding(start = 52.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "详",
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Black,
+            color = EasyTodoColors.Red,
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = if (isNewTask) "添加代办" else "任务详情",
+                style = MaterialTheme.typography.titleMedium,
+                color = EasyTodoColors.Ink,
+            )
+            Text(
+                text = "DETAIL SHEET",
+                style = MaterialTheme.typography.labelSmall,
+                color = EasyTodoColors.Ink3,
+                letterSpacing = 1.5.sp,
+            )
+        }
+        IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "返回",
+                modifier = Modifier.size(20.dp),
+                tint = EasyTodoColors.Ink2,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailMetaCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
+    val cellModifier = modifier
+        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .padding(horizontal = 8.dp, vertical = 8.dp)
+    Column(modifier = cellModifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = EasyTodoColors.Ink3,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (onClick != null) EasyTodoColors.Ink else EasyTodoColors.Ink2,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun CompletedGrade(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .padding(top = 12.dp, end = 12.dp)
+            .testTag("detail-grade"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "100",
+            style = MaterialTheme.typography.displaySmall,
+            fontFamily = FontFamily.Serif,
+            fontWeight = FontWeight.Bold,
+            fontStyle = FontStyle.Italic,
+            color = EasyTodoColors.Red,
+        )
+        Canvas(modifier = Modifier.width(82.dp).height(14.dp)) {
+            for (waveY in listOf(3f, 9f)) {
+                val path = Path().apply {
+                    moveTo(0f, waveY)
+                    var x = 0f
+                    while (x < size.width) {
+                        val nextX = minOf(x + 14f, size.width)
+                        quadraticTo((x + nextX) / 2f, waveY - 4f, nextX, waveY)
+                        x = nextX
+                    }
+                }
+                drawPath(
+                    path = path,
+                    color = EasyTodoColors.Red,
+                    style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailSheetFooter(
+    task: TodoTask?,
+    completed: Boolean,
+    deleting: Boolean,
+    canSave: Boolean,
+    onSave: () -> Unit,
+    onComplete: () -> Unit,
+    onDelete: () -> Unit,
+    onAiGenerate: () -> Unit,
+    aiGenerating: Boolean,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("detail-footer"),
+    ) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(12.dp)) {
+            val tornLine = Path().apply {
+                moveTo(0f, 7f)
+                var x = 0f
+                while (x < size.width) {
+                    val nextX = minOf(x + 18f, size.width)
+                    quadraticTo((x + nextX) / 2f, 1f, nextX, 7f)
+                    x = nextX
+                }
+            }
+            drawPath(
+                path = tornLine,
+                color = EasyTodoColors.Ink3.copy(alpha = 0.55f),
+                style = Stroke(
+                    width = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f)),
+                ),
+            )
+            var holeX = 12f
+            while (holeX < size.width) {
+                drawCircle(
+                    color = EasyTodoColors.Paper2,
+                    radius = 2.5.dp.toPx(),
+                    center = Offset(holeX, 7f),
+                )
+                holeX += 28f
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 52.dp, end = 20.dp, top = 2.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (task == null) {
+                AnnotationButton(
+                    text = if (aiGenerating) "AI 处理中…" else "AI 拆解",
+                    enabled = canSave && !aiGenerating,
+                    deleting = false,
+                    onClick = onAiGenerate,
+                    modifier = Modifier.testTag("ai-generate-button"),
+                )
+                Spacer(modifier = Modifier.width(20.dp))
+                AnnotationButton(
+                    text = if (deleting) "删除中…" else "保存",
+                    enabled = canSave,
+                    deleting = deleting,
+                    onClick = onSave,
+                )
+            } else {
+                AnnotationButton(
+                    text = if (completed) "标为未完成" else "完成",
+                    enabled = canSave,
+                    deleting = false,
+                    onClick = onComplete,
+                )
+                Spacer(modifier = Modifier.width(28.dp))
+                AnnotationButton(
+                    text = if (deleting) "划掉…" else "删除",
+                    enabled = !deleting,
+                    deleting = deleting,
+                    onClick = onDelete,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnnotationButton(
+    text: String,
+    enabled: Boolean,
+    deleting: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+        modifier = modifier.rotate(-2f),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontFamily = FontFamily.Serif,
+                fontStyle = FontStyle.Italic,
+                textDecoration = if (deleting) TextDecoration.LineThrough else null,
+            ),
+            color = if (enabled) EasyTodoColors.Red else EasyTodoColors.Red.copy(alpha = 0.45f),
+        )
+    }
 }
 
 private fun Long.formatForEditor(zoneId: ZoneId): String =
     Instant.ofEpochMilli(this).atZone(zoneId).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
 
-private fun com.easytodo.wang.data.time.NaturalTimeResult.recurrenceLabel(): String? = when (recurrence) {
-    com.easytodo.wang.data.time.RecurrenceHint.Daily -> "每天"
-    com.easytodo.wang.data.time.RecurrenceHint.Weekly -> "每周"
-    com.easytodo.wang.data.time.RecurrenceHint.Monthly -> "每月"
-    com.easytodo.wang.data.time.RecurrenceHint.Yearly -> "每年"
-    com.easytodo.wang.data.time.RecurrenceHint.WorkdaysOnly -> "只工作日"
-    com.easytodo.wang.data.time.RecurrenceHint.HolidaysOnly -> "只节假日"
-    com.easytodo.wang.data.time.RecurrenceHint.None -> null
+private fun ReminderHint.toReminderRule(): ReminderRule = when {
+    amount == 0 -> ReminderRule(mode = ReminderMode.ON_TIME)
+    amount == 5 && unit == com.easytodo.wang.data.time.ReminderUnit.Minute ->
+        ReminderRule(mode = ReminderMode.BEFORE_5_MINUTES)
+    amount == 1 && unit == com.easytodo.wang.data.time.ReminderUnit.Hour ->
+        ReminderRule(mode = ReminderMode.BEFORE_1_HOUR)
+    amount == 1 && unit == com.easytodo.wang.data.time.ReminderUnit.Day ->
+        ReminderRule(mode = ReminderMode.BEFORE_1_DAY)
+    else -> ReminderRule(
+        mode = ReminderMode.CUSTOM,
+        customAmount = amount.coerceAtLeast(1),
+        customUnit = when (unit) {
+            com.easytodo.wang.data.time.ReminderUnit.Minute -> ReminderUnit.MINUTE
+            com.easytodo.wang.data.time.ReminderUnit.Hour -> ReminderUnit.HOUR
+            com.easytodo.wang.data.time.ReminderUnit.Day -> ReminderUnit.DAY
+        },
+    )
 }
 
-private fun com.easytodo.wang.data.time.NaturalTimeResult.reminderLabel(): String? = reminder?.let {
-    when {
-        it.custom -> "提前 ${it.amount} ${it.unit.label()}"
-        it.amount == 5 && it.unit == com.easytodo.wang.data.time.ReminderUnit.Minute -> "提前 5 分钟"
-        it.amount == 1 && it.unit == com.easytodo.wang.data.time.ReminderUnit.Hour -> "提前 1 小时"
-        else -> "准时"
-    }
-}
-
-private fun com.easytodo.wang.data.time.ReminderUnit.label(): String = when (this) {
-    com.easytodo.wang.data.time.ReminderUnit.Minute -> "分钟"
-    com.easytodo.wang.data.time.ReminderUnit.Hour -> "小时"
-    com.easytodo.wang.data.time.ReminderUnit.Day -> "天"
+private fun RecurrenceHint.toRecurrenceRule(): RecurrenceRule = when (this) {
+    RecurrenceHint.None -> RecurrenceRule.NONE
+    RecurrenceHint.Daily -> RecurrenceRule.DAILY
+    RecurrenceHint.Weekly -> RecurrenceRule.WEEKLY
+    RecurrenceHint.Monthly -> RecurrenceRule.MONTHLY
+    RecurrenceHint.Yearly -> RecurrenceRule.YEARLY
+    RecurrenceHint.WorkdaysOnly -> RecurrenceRule.WORKDAYS
+    RecurrenceHint.HolidaysOnly -> RecurrenceRule.HOLIDAYS
 }

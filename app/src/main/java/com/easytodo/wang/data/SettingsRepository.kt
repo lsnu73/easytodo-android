@@ -25,6 +25,8 @@ class SettingsRepository(
 
     suspend fun setAnimationMode(mode: AnimationMode) = update { it.copy(animationMode = mode) }
 
+    suspend fun confirmAiPrivacy() = update { it.copy(aiPrivacyConfirmed = true) }
+
     private suspend fun update(transform: (AppSettings) -> AppSettings) = withContext(dispatcher) {
         mutex.withLock {
             val updated = transform(mutableSettings.value)

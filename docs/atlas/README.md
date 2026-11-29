@@ -19,14 +19,16 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 ## 业务边界（明确不做什么）
 
 - 当前不开发电脑与手机同步，也不开发账号、云端存储或局域网连接。
-- 当前不开发 AI 生成、桌面组件、托盘和全局快捷键。
-- 重复任务、系统提醒和分步依赖尚未实现。
+- AI 任务生成已实现；仅在用户主动配置并发起拆解时，将任务标题和细节发送到指定服务商。
+- 不开发桌面组件、托盘和全局快捷键。
+- 重复任务、应用内任务提醒和一层步骤/前置依赖已实现；Android 系统通知渠道和精确闹钟尚未实现。
+- 日历刷新会访问第三方节假日 API；任务、设置、通知和画布布局仍只保存在本机。
 
 ## 核心术语
 
 术语（标准词、用户说法、代码锚点）统一登记在 [glossary.md](glossary.md)，此处不复制。
 
-任务是一条可完成、可定时、可软删除的本地记录；回收站保存被删除的任务，恢复后回到原视图。
+任务是一条可完成、可定时、可设置提醒和重复规则、可软删除的本地记录；回收站保存被删除的任务，恢复后回到原视图。
 
 ## 怎么读
 
@@ -36,19 +38,23 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 4. [features/_index.md](features/_index.md) —— 功能清单
 5. [file-map.md](file-map.md) —— 按目录树浏览、按文件反查功能
 6. [system-resources.md](system-resources.md) —— 应用私有数据与系统资源
-7. 仓库既有文档：[Git 工作流](../git-workflow.md) —— 提交信息、钩子与提交粒度要求
+7. [interfaces.md](interfaces.md) —— 第三方节假日与 OpenAI 兼容模型接口
+8. 仓库既有文档：[Git 工作流](../git-workflow.md) —— 提交信息、钩子与提交粒度要求
 
 ## 我要改 X，该看哪里（task-router）
 
 | 我的意图 | 先看 |
 |---|---|
-| 改任务字段或持久化 | [features/本地任务管理.md](features/本地任务管理.md) |
+| 改任务字段、提醒、重复或持久化 | [features/本地任务管理.md](features/本地任务管理.md) |
 | 改列表、搜索、筛选或编辑页面 | [features/手机端任务列表与编辑.md](features/手机端任务列表与编辑.md) |
-| 改纸堆切换、槽位或级联关闭 | [features/纸堆舞台与窄屏排列.md](features/纸堆舞台与窄屏排列.md) |
-| 改日历、日期点击或当日纸 | [features/日历视图.md](features/日历视图.md) |
+| 改纸堆切换、槽位、级联关闭或画布 | [features/纸堆舞台与窄屏排列.md](features/纸堆舞台与窄屏排列.md) |
+| 改日历、节假日、WiFi 刷新或当日纸 | [features/日历视图.md](features/日历视图.md) |
 | 改中文日期、提醒或重复词解析 | [features/中文时间解析.md](features/中文时间解析.md) |
 | 改设置项或设置持久化 | [features/设置资料卷.md](features/设置资料卷.md) |
-| 改通知列表、未读或任务动作 | [features/通知中心.md](features/通知中心.md) |
+| 改 AI 厂商、模型、密钥或任务拆解 | [features/AI任务生成.md](features/AI任务生成.md) |
+| 改步骤、父子关系或前置依赖 | [features/分步任务与依赖.md](features/分步任务与依赖.md) |
+| 改画布放置、拖动、连线或布局持久化 | [features/画布视图.md](features/画布视图.md) |
+| 改通知列表、未读、任务提醒或任务动作 | [features/通知中心.md](features/通知中心.md) |
 | 改木纹、纸张、阴影或控件外观 | [features/木纹桌面与活页纸外观.md](features/木纹桌面与活页纸外观.md) |
 | 改完成、删除或恢复规则 | [../lore/invariants.md](../lore/invariants.md) |
 | 项目跑不起来 | [getting-started.md](getting-started.md) |

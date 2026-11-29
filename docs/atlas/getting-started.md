@@ -58,4 +58,4 @@ Windows CMD 使用 `gradlew.bat`。
 ## 已知环境坑
 
 - Release 尚未配置签名，不能直接作为发布包。
-- 仓库预置了网络、WorkManager 和 Hilt 依赖，但当前功能没有使用网络能力。
+- 仓库预置了网络、WorkManager 和 Hilt 依赖；当前网络用于节假日和用户配置的 AI 模型端点，WorkManager 与 Hilt 尚未接入业务。

@@ -8,9 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -18,7 +23,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val ArchiveBrown = Color(0xFF5B4C31)
 private val KraftLight = Color(0xFFE6D7B4)
@@ -28,6 +39,7 @@ private val KraftDark = Color(0xFFD3C199)
 fun ArchivePaper(
     modifier: Modifier = Modifier,
     preview: Boolean = false,
+    showStamp: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(3.dp)
@@ -99,5 +111,25 @@ fun ArchivePaper(
                 ),
             content = content,
         )
+        if (showStamp && !preview) {
+            Box(
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp)
+                    .rotate(-12f).size(76.dp)
+                    .border(1.5.dp, EasyTodoColors.Red.copy(alpha = 0.32f), CircleShape)
+                    .testTag("settings-archive-stamp"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "easyTodo\n资料\n专用章",
+                    color = EasyTodoColors.Red.copy(alpha = 0.32f),
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
 }

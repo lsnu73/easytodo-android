@@ -12,4 +12,5 @@ enum class AnimationMode {
 data class AppSettings(
     val instantNotifications: Boolean = true,
     val animationMode: AnimationMode = AnimationMode.FULL,
+    val aiPrivacyConfirmed: Boolean = false,
 )

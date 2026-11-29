@@ -108,14 +108,16 @@ fun Modifier.paperBackground(pitch: Dp = 42.dp): Modifier {
             ),
         )
 
-        val pitchPx = pitch.roundToPx().coerceAtLeast(1)
-        for (y in pitchPx - 1 until size.height.roundToInt() step pitchPx) {
-            drawLine(
-                color = Color(0x57587898),
-                start = Offset(0f, y.toFloat()),
-                end = Offset(size.width, y.toFloat()),
-                strokeWidth = 1f,
-            )
+        val pitchPx = pitch.roundToPx()
+        if (pitchPx > 0) {
+            for (y in pitchPx - 1 until size.height.roundToInt() step pitchPx) {
+                drawLine(
+                    color = Color(0x57587898),
+                    start = Offset(0f, y.toFloat()),
+                    end = Offset(size.width, y.toFloat()),
+                    strokeWidth = 1f,
+                )
+            }
         }
         drawLine(
             color = Color(0x85B84E46),
