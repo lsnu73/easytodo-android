@@ -59,6 +59,21 @@ fun ArchivePaper(
                     cornerRadius = CornerRadius(2.dp.toPx()),
                     style = Stroke(1.dp.toPx()),
                 )
+                drawRoundRect(
+                    color = Color(0x365B4C31),
+                    topLeft = Offset(size.width * 0.56f, 0f),
+                    size = Size(size.width * 0.28f, 16.dp.toPx()),
+                    cornerRadius = CornerRadius(2.dp.toPx()),
+                    style = Stroke(1.dp.toPx()),
+                )
+                val barcodeX = size.width - 104.dp.toPx()
+                val barcodeY = size.height - 28.dp.toPx()
+                var stripe = 0
+                while (stripe < 18) {
+                    val width = if (stripe % 3 == 0) 2.dp.toPx() else 1.dp.toPx()
+                    drawLine(ArchiveBrown.copy(alpha = 0.55f), Offset(barcodeX + stripe * 4.dp.toPx(), barcodeY), Offset(barcodeX + stripe * 4.dp.toPx(), barcodeY + 13.dp.toPx()), width)
+                    stripe++
+                }
                 val holeX = 21.dp.toPx()
                 val holeRadius = 7.dp.toPx()
                 listOf(0.12f, 0.37f, 0.62f, 0.87f).forEach { fraction ->

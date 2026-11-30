@@ -1,5 +1,6 @@
 package com.easytodo.wang.ui
 
+import android.R.attr.maxHeight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,9 +13,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -83,6 +86,8 @@ fun CalendarPaper(
     }
     val zoneId = ZoneId.systemDefault()
     val firstOffset = (month.atDay(1).dayOfWeek.value + 6) % 7
+    val dayCount = month.lengthOfMonth()
+    val rowCount = (firstOffset + dayCount + 6) / 7
     val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
     val tasksByDay = tasks.groupBy { task ->
         task.dueAtMillis?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
@@ -100,26 +105,34 @@ fun CalendarPaper(
                 .height(66.dp)
                 .drawBehind {
                     drawRect(EasyTodoColors.Red)
-                    drawCalendarBindings()
+//                    drawCalendarBindings()
                 }
-                .padding(start = 18.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(start = 18.dp)
+            ,verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "历",
                 color = EasyTodoColors.PaperText,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Black,
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.displayMedium,
             )
-            Text(
-                text = "日历",
-                modifier = Modifier.padding(start = 10.dp),
-                color = EasyTodoColors.PaperText,
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineSmall,
-            )
+            Column(modifier = Modifier.padding(start = 10.dp)) {
+                Text(
+                    text = "日历",
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = EasyTodoColors.PaperText,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "${month.year}年${month.monthValue}月",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = EasyTodoColors.PaperText.copy(alpha = 0.8f),
+                    maxLines = 1,
+                )
+            }
             Box(modifier = Modifier.weight(1f))
             HolidayRefreshButton(
                 calendar = effectiveHolidayCalendar,
@@ -215,8 +228,12 @@ fun CalendarPaper(
                     )
                 },
         ) {
-            repeat(6) { row ->
-                Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            repeat(rowCount) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
                     repeat(7) { column ->
                         val day = row * 7 + column - firstOffset + 1
                         val date = if (day in 1..month.lengthOfMonth()) month.atDay(day) else null

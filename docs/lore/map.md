@@ -18,6 +18,8 @@
 - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
 - 决策依据：见 [decisions/2026-11-29-手机端复刻桌面纸张布局.md](decisions/2026-11-29-手机端复刻桌面纸张布局.md)
 - 易错点：新增纸张时必须同步修改 `PaperView`、ViewModel 数量统计和舞台槽位；编辑纸必须通过 ViewModel 保存，不能直接访问存储。
+- 级联依赖：`TaskScreens` 的时间线任务与编辑任务决定 `PaperPileStage` 的纸张数量、左侧让位和返回顺序；新增层级或关闭入口时必须同时更新 `closeTopPaper`、右滑和系统返回。
+- 日历依赖：`CalendarPaper` 在 `TaskPaperContent` 中提前返回，不使用普通任务纸的 `TaskPaperHeader`；修改公共标题栏不会改变日历标题。
 - 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。
 - 解析依赖：`TaskEditorScreen` 使用 `NaturalTimeParser` 清理标题并显示提醒/重复提示；保存路径必须同时写入 `TodoTask` 的时间、提醒和重复字段，不能只更新界面状态。
 - 草稿依赖：`TaskEditorScreen` 必须持续上推 `TaskEditorDraft`，舞台的所有关闭入口统一保存；新增关闭方式时不能绕过 `saveAndDismissEditor`。
@@ -46,3 +48,5 @@
 - 关键依赖：`NotificationViewModel` 同时读取 `TaskRepository.tasks` 和 `NotificationRepository.notifications`；任务完成、修改或删除后必须重排闹钟并取消失效系统通知。
 - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
 - 易错点：修改来源键规则时必须同步检查 INV-004；系统通知动作必须遵守 INV-011，清空和补投必须遵守 INV-012；只改通知列表而不更新铃铛未读统计会造成入口状态不一致。
+- 投递依赖：`SystemNotificationDispatcher` 必须先按 ID 读取仓库最新通知，再检查前台抑制和任务有效性；发布函数返回的对象是旧快照，不能直接用于后续状态判断。
+- 状态依赖：`MainActivity.onStart/onStop` 维护 `AppForeground`，前后台分流、前台未读角标和后台补投都依赖该状态；新增 Activity 或进程入口时要检查可见性是否完整。

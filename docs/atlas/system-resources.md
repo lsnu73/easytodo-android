@@ -60,6 +60,7 @@
 - BroadcastReceiver：`ReminderReceiver` 接收闹钟，`NotificationActionReceiver` 接收完成/推迟动作，`ReminderRescheduleReceiver` 在开机、时间修改、时区修改和应用更新后重排。
 - NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道。
 - 系统权限：`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`；精确闹钟未授权时降级为近似闹钟。
+- 权限设置卷：提供通知权限、精确提醒、电池优化列表和厂商自启动管理页；电池优化与自启动不额外声明 Manifest 权限，自启动没有统一可查询状态。
 
 ## 网络监听与端口
 

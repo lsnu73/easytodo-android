@@ -185,14 +185,17 @@ fun CanvasPreview(cardCount: Int) {
             color = EasyTodoColors.Ink3,
             letterSpacing = 1.sp,
         )
-        Text(
-            text = "画布",
-            modifier = Modifier.padding(top = 8.dp),
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.headlineMedium,
-            color = EasyTodoColors.Ink,
-        )
+        Row(modifier = Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("画", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Black, style = MaterialTheme.typography.displaySmall, color = EasyTodoColors.Red)
+            Text(
+                text = "画布",
+                modifier = Modifier.padding(start = 8.dp),
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge,
+                color = EasyTodoColors.Ink,
+            )
+        }
         Text(
             text = "$cardCount 张卡片",
             modifier = Modifier.padding(top = 6.dp),
@@ -504,10 +507,10 @@ private fun CanvasPickerDialog(
 @Composable
 private fun CanvasHeader(taskCount: Int) {
     Row(Modifier.fillMaxWidth().height(64.dp).background(Color(0xFF637F97)).padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("布", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Black, style = MaterialTheme.typography.displaySmall, color = EasyTodoColors.PaperText)
+        Text("画", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Black, style = MaterialTheme.typography.displaySmall, color = EasyTodoColors.PaperText)
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text("画布", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = EasyTodoColors.PaperText)
-            Text("连线定父子", style = MaterialTheme.typography.labelSmall, color = Color(0xE6F5F0EA))
+            Text("连线表达先后", style = MaterialTheme.typography.labelSmall, color = Color(0xE6F5F0EA))
         }
         Text("$taskCount 张", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.PaperText)
     }

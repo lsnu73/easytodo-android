@@ -59,5 +59,10 @@
 
 - **INV-012** 清空通知必须保留七日 dismissal 记录；系统投递状态必须区分未记录、明确失败和已发送，旧记录的 `null` 不得补投。
   - 违反代价：清空后的通知会被下一次扫描重新发布，或旧通知在恢复投递时重复出现在系统通知栏。
-  - 强制点：`app/src/main/java/com/easytodo/wang/data/AppNotification.kt:42` 的字段定义；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:33` 的发布去重、`:71` 的发送标记、`:82` 的清空和 `:126` 的七日清理。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/AppNotification.kt:43` 的字段定义；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:33` 的发布去重、`:71` 的发送标记、`:86` 的清空和 `:130` 的七日清理。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
+
+- **INV-013** 应用在前台产生通知时必须持久标记为不再投递系统通知；投递前必须按通知 ID 读取仓库最新记录，不能使用调用方传入的旧对象判断抑制状态。
+  - 违反代价：用户离开应用后收到已经错过的提醒，或前台抑制状态被旧对象绕过。
+  - 强制点：`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationDispatcher.kt:49` 的最新记录读取与前台分流；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:75` 的抑制标记和 `:79` 的待投递过滤。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)

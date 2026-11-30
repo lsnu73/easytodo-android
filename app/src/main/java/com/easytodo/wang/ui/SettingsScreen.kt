@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,6 +19,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -78,6 +83,7 @@ import kotlin.math.roundToInt
 
 enum class SettingsSection(val title: String, val hint: String) {
     AI("AI 任务生成", ""),
+    PERMISSIONS("权限", "通知与后台持续运行授权"),
     ABOUT("关于", ""),
 }
 
@@ -89,13 +95,15 @@ internal data class SettingsPaperSlot(
 )
 
 internal val SettingsMobileSlots = listOf(
-    SettingsPaperSlot(-0.18f, 0.53f, -6f, 0.34f),
-    SettingsPaperSlot(0.18f, 0.53f, 6f, 0.34f),
+    SettingsPaperSlot(-0.27f, 0.53f, -6f, 0.30f),
+    SettingsPaperSlot(0f, 0.53f, 0f, 0.30f),
+    SettingsPaperSlot(0.27f, 0.53f, 6f, 0.30f),
 )
 
 internal val SettingsDesktopSlots = listOf(
-    SettingsPaperSlot(-0.34f, 0.68f, 7f, 0.58f),
-    SettingsPaperSlot(0.34f, 0.68f, -11f, 0.59f),
+    SettingsPaperSlot(-0.40f, 0.68f, 7f, 0.52f),
+    SettingsPaperSlot(0f, 0.68f, 0f, 0.52f),
+    SettingsPaperSlot(0.40f, 0.68f, -11f, 0.52f),
 )
 
 private val ArchiveBrown = SettingsBrown
@@ -140,11 +148,17 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .testTag("settings-overlay")
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            ),
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        if (event.changes.none { it.pressed }) {
+                            event.changes.forEach { if (!it.isConsumed) it.consume() }
+                            break
+                        }
+                    }
+                }
+            },
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val narrow = maxWidth < 760.dp
@@ -191,6 +205,7 @@ fun SettingsScreen(
                 )
                 ArchivePaper(
                     preview = !isCenter,
+                    showStamp = isCenter && current == SettingsSection.ABOUT,
                     modifier = Modifier
                         .align(Alignment.Center)
                         .offset { IntOffset(x.roundToPx(), y.roundToPx()) }
@@ -289,8 +304,8 @@ private fun SettingsDocument(
                     text = section.title,
                     modifier = Modifier.padding(start = 12.dp),
                     fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = ArchiveBody,
                 )
             }
@@ -305,20 +320,20 @@ private fun SettingsDocument(
             )
         }
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxWidth().weight(1f).testTag("settings-scroll"),
             contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
         ) {
             when (section) {
                 SettingsSection.AI -> {
                     item { SettingsAiDocument(aiViewModel, armed) }
                 }
-                SettingsSection.ABOUT -> {
+                SettingsSection.PERMISSIONS -> {
                     item { SettingsSectionHeading("通知") }
                     item {
                         SettingsFormRow("即时弹出") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "开启后显示系统通知横幅；关闭后仅保留在通知栏和通知中心",
+                                    text = "应用在前台时只显示未读角标；后台才发送系统通知",
                                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = ArchiveMuted,
@@ -331,11 +346,14 @@ private fun SettingsDocument(
                     }
                     item { SettingsFormRow("通知权限") { NotificationPermissionControl() } }
                     item { SettingsFormRow("精确提醒") { ExactAlarmControl() } }
-                    item {
-                        SettingsFormRow("测试通知") {
-                            SettingsPaperButton("发送测试", false, onClick = onTestNotification)
-                        }
-                    }
+                    item { SettingsFormRow("测试通知") { SettingsPaperButton("发送测试", false, onClick = onTestNotification) } }
+                    item { SettingsSectionHeading("后台运行") }
+                    item { SettingsFormRow("电池优化") { BatteryOptimizationControl() } }
+                    item { SettingsFormRow("自启动") { AutoStartControl() } }
+                    item { SettingsSectionHeading("使用说明") }
+                    item { SettingsFormRow("保持提醒可用") { Text("不同手机的省电策略可能限制后台任务。若提醒延迟，请允许通知、关闭本应用电池优化，并在厂商设置中允许自启动。", style = MaterialTheme.typography.labelSmall, color = ArchiveMuted) } }
+                }
+                SettingsSection.ABOUT -> {
                     item { SettingsSectionHeading("动画") }
                     item {
                         SettingsFormRow("纸张过渡") {
@@ -436,6 +454,67 @@ private fun ExactAlarmControl() {
     }
 }
 
+@Composable
+private fun BatteryOptimizationControl() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var ignored by remember(context) { mutableStateOf(isBatteryOptimizationIgnored(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) ignored = isBatteryOptimizationIgnored(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = if (ignored) "已允许后台持续运行" else "关闭省电限制，提高后台提醒可靠性",
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = ArchiveMuted,
+        )
+        SettingsPaperButton(if (ignored) "已允许" else "去设置", ignored, enabled = !ignored) {
+            startSettings(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+}
+
+private fun isBatteryOptimizationIgnored(context: Context): Boolean =
+    context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+
+@Composable
+private fun AutoStartControl() {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = "系统没有统一的自启动状态。可打开厂商管理页，允许 easyTodo 自启动。",
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = ArchiveMuted,
+        )
+        SettingsPaperButton("厂商设置", false) { openAutoStartSettings(context) }
+    }
+}
+
+private fun openAutoStartSettings(context: Context) {
+    val manufacturer = Build.MANUFACTURER.lowercase()
+    val component = when (manufacturer) {
+        "xiaomi", "redmi", "poco" -> "com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity"
+        "huawei", "honor" -> "com.huawei.systemmanager/com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
+        "oppo" -> "com.coloros.safecenter/com.coloros.safecenter.permission.startup.StartupAppListActivity"
+        "vivo", "iqoo" -> "com.vivo.permissionmanager/com.vivo.permissionmanager.activity.BgStartUpManagerActivity"
+        "samsung" -> "com.samsung.android.lool/com.samsung.android.sm.ui.battery.BatteryActivity"
+        else -> null
+    }
+    if (component == null) {
+        startSettings(context, appDetailsIntent(context))
+        return
+    }
+    val intent = Intent().setComponent(android.content.ComponentName.unflattenFromString(component)!!)
+    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        .onFailure { startSettings(context, appDetailsIntent(context)) }
+}
+
 private fun hasNotificationPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -477,12 +556,12 @@ private fun SettingsPreviewPaper(section: SettingsSection) {
             text = section.title,
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = maxHeight * (1f / 6f))
+                .offset(y = maxHeight * 0.22f)
                 .testTag("settings-preview-title-${section.name}"),
             textAlign = TextAlign.Center,
             fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Black,
+            fontSize = 24.sp,
             color = ArchiveBody,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

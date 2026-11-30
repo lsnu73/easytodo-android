@@ -48,7 +48,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 |---|---|
 | 改任务字段、提醒、重复或持久化 | [features/本地任务管理.md](features/本地任务管理.md) |
 | 改列表、搜索、筛选或编辑页面 | [features/手机端任务列表与编辑.md](features/手机端任务列表与编辑.md) |
-| 改纸堆切换、槽位、级联关闭或画布 | [features/纸堆舞台与窄屏排列.md](features/纸堆舞台与窄屏排列.md) |
+| 改纸堆切换、槽位、时间线、级联关闭或画布 | [features/纸堆舞台与窄屏排列.md](features/纸堆舞台与窄屏排列.md) |
 | 改日历、节假日、WiFi 刷新或当日纸 | [features/日历视图.md](features/日历视图.md) |
 | 改中文日期、提醒或重复词解析 | [features/中文时间解析.md](features/中文时间解析.md) |
 | 改设置项或设置持久化 | [features/设置资料卷.md](features/设置资料卷.md) |
