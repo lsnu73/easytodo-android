@@ -17,6 +17,7 @@ internal class SystemNotificationDispatcher(
     private val notificationRepository: NotificationRepository,
     private val taskRepository: TaskRepository,
     private val presenter: SystemNotificationPresenter = SystemNotificationPresenter(context),
+    private val isAppInForeground: () -> Boolean = { com.easytodo.wang.AppForeground.isForeground },
 ) {
     private val settingsMutex = Mutex()
     private var settingsLoaded = false
@@ -46,21 +47,27 @@ internal class SystemNotificationDispatcher(
     }
 
     suspend fun display(notification: AppNotification): Boolean {
-        val instant = loadInstantSetting()
-        val task = notification.taskId?.let { id ->
-            taskRepository.tasks.value.firstOrNull { it.id == id }
-        }
-        if (notification.taskId != null &&
-            !isTaskNotificationCurrent(notification, task, System.currentTimeMillis(), ZoneId.systemDefault())
-        ) {
-            presenter.cancel(notification)
-            notificationRepository.markSystemNotificationPosted(notification.id)
+        val current = notificationRepository.notifications.value.firstOrNull { it.id == notification.id } ?: notification
+        if (current.systemNotificationSuppressed) return false
+        if (isAppInForeground()) {
+            notificationRepository.markSystemNotificationSuppressed(current.id)
             return false
         }
-        val displayed = presenter.post(notification, instant, task)
+        val instant = loadInstantSetting()
+        val task = current.taskId?.let { id ->
+            taskRepository.tasks.value.firstOrNull { it.id == id }
+        }
+        if (current.taskId != null &&
+            !isTaskNotificationCurrent(current, task, System.currentTimeMillis(), ZoneId.systemDefault())
+        ) {
+            presenter.cancel(current)
+            notificationRepository.markSystemNotificationPosted(current.id)
+            return false
+        }
+        val displayed = presenter.post(current, instant, task)
         if (displayed) {
-            notificationRepository.markSystemNotificationPosted(notification.id)
-            if (instant) notificationRepository.markRead(notification.id)
+            notificationRepository.markSystemNotificationPosted(current.id)
+            if (instant) notificationRepository.markRead(current.id)
         }
         return displayed
     }

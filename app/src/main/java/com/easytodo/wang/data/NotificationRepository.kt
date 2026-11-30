@@ -72,10 +72,14 @@ class NotificationRepository(
         items.map { if (it.id == id) it.copy(systemNotificationPosted = true) else it }
     }
 
+    suspend fun markSystemNotificationSuppressed(id: String) = update { items ->
+        items.map { if (it.id == id) it.copy(systemNotificationSuppressed = true) else it }
+    }
+
     suspend fun pendingSystemNotifications(): List<AppNotification> = withLoadedLock {
         val oldestPendingMillis = nowMillis() - SYSTEM_DELIVERY_STALE_MILLIS
         mutableNotifications.value.filter {
-            it.systemNotificationPosted == false && it.occurredAtMillis >= oldestPendingMillis
+            !it.systemNotificationSuppressed && it.systemNotificationPosted == false && it.occurredAtMillis >= oldestPendingMillis
         }
     }
 

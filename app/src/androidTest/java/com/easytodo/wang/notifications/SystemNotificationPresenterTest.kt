@@ -6,8 +6,16 @@ import android.content.Context
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.easytodo.wang.AppForeground
 import com.easytodo.wang.data.AppNotification
+import com.easytodo.wang.data.InMemoryNotificationStorage
+import com.easytodo.wang.data.InMemorySettingsStorage
+import com.easytodo.wang.data.InMemoryTaskStorage
 import com.easytodo.wang.data.NotificationKind
+import com.easytodo.wang.data.NotificationRepository
+import com.easytodo.wang.data.SettingsRepository
+import com.easytodo.wang.data.TaskRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +23,53 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SystemNotificationPresenterTest {
+    @Test
+    fun dispatcherPostsOnlyWhenAppIsInBackground() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        SystemNotificationPresenter.ensureChannels(context)
+        val notifications = NotificationRepository(InMemoryNotificationStorage())
+        val dispatcher = SystemNotificationDispatcher(
+            context,
+            SettingsRepository(InMemorySettingsStorage()),
+            notifications,
+            TaskRepository(InMemoryTaskStorage()),
+        )
+        val notification = notifications.publish(
+            NotificationKind.MILESTONE,
+            "前后台分流测试",
+            "后台才显示系统通知",
+            sourceKey = "foreground-gate-test",
+        )!!
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val id = notification.sourceKey!!.hashCode()
+        AppForeground.isForeground = true
+        try {
+            assertTrue(!dispatcher.display(notification))
+            assertTrue(manager.activeNotifications.none { it.id == id })
+            assertTrue(notifications.pendingSystemNotifications().isEmpty())
+            AppForeground.isForeground = false
+            assertTrue(!dispatcher.display(notification))
+            val background = notifications.publish(
+                NotificationKind.MILESTONE,
+                "后台通知测试",
+                "后台产生系统通知",
+                sourceKey = "background-post-test",
+            )!!
+            assertTrue(dispatcher.display(background))
+            val backgroundId = background.sourceKey!!.hashCode()
+            val deadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < deadline && manager.activeNotifications.none { it.id == backgroundId }) Thread.sleep(25)
+            assertTrue(manager.activeNotifications.any { it.id == backgroundId })
+            manager.cancel(backgroundId)
+        } finally {
+            AppForeground.isForeground = false
+            manager.cancel(id)
+        }
+    }
+
     @Test
     fun postsAndCancelsSystemNotification() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

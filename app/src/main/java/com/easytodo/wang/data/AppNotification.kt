@@ -41,4 +41,5 @@ data class AppNotification(
     val action: NotificationAction? = null,
     val isDismissed: Boolean = false,
     val systemNotificationPosted: Boolean? = null,
+    val systemNotificationSuppressed: Boolean = false,
 )

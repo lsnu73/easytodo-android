@@ -71,6 +71,19 @@ class NotificationRepositoryTest {
     }
 
     @Test
+    fun foregroundSuppressionPreventsLaterSystemDelivery() = runBlocking {
+        val storage = InMemoryNotificationStorage()
+        val repository = NotificationRepository(storage, { 10_000L })
+        val notification = repository.publish(NotificationKind.MILESTONE, "前台", "只显示角标", sourceKey = "foreground")
+
+        repository.markSystemNotificationSuppressed(requireNotNull(notification).id)
+
+        assertTrue(repository.pendingSystemNotifications().isEmpty())
+        assertTrue(storage.read().single().systemNotificationSuppressed)
+        assertFalse(storage.read().single().systemNotificationPosted!!)
+    }
+
+    @Test
     fun deleteAllClearsVisibleNotificationsAndSuppressesTheirSources() = runBlocking {
         val storage = InMemoryNotificationStorage()
         val repository = NotificationRepository(storage, { 10_000L })

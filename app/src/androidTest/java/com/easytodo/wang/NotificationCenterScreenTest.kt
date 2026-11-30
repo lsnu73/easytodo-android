@@ -5,8 +5,12 @@ import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.easytodo.wang.data.InMemoryNotificationStorage
 import com.easytodo.wang.data.InMemoryTaskStorage
@@ -83,7 +87,11 @@ class NotificationCenterScreenTest {
                 }
             }
 
-            composeRule.onAllNodesWithText("未读 1").filterToOne(hasClickAction()).performClick()
+            composeRule.onAllNodesWithText("未读 1").assertCountEquals(1)
+            val readBounds = composeRule.onNodeWithText("全部已读").fetchSemanticsNode().boundsInRoot
+            val clearBounds = composeRule.onNodeWithText("清空通知").fetchSemanticsNode().boundsInRoot
+            assertTrue(clearBounds.top > readBounds.bottom)
+            composeRule.onNodeWithText("未读 1").performClick()
             composeRule.onNodeWithText("未读通知").assertIsDisplayed()
             assertTrue(composeRule.onAllNodesWithText("已读通知").fetchSemanticsNodes().isEmpty())
             composeRule.onNodeWithText("清空通知").performClick()
@@ -94,6 +102,27 @@ class NotificationCenterScreenTest {
                 composeRule.onAllNodesWithText("没有未读通知").fetchSemanticsNodes().isNotEmpty()
             }
             composeRule.onNodeWithText("没有未读通知").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun notificationSearchKeepsTitleBarControlsAndFiltersMessages() {
+        runBlocking {
+            val taskRepository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
+            val notificationRepository = NotificationRepository(InMemoryNotificationStorage(), { 1_000L })
+            notificationRepository.publish(NotificationKind.MILESTONE, "模型配置完成", "服务商连接成功", sourceKey = "match")
+            notificationRepository.publish(NotificationKind.MILESTONE, "每日记录", "今天没有安排", sourceKey = "other")
+            val viewModel = NotificationViewModel(taskRepository, notificationRepository, { 1_000L }, ZoneId.of("UTC"))
+            composeRule.setContent {
+                EasyTodoTheme {
+                    NotificationCenterScreen(viewModel, onDismiss = {}, onOpenTask = {})
+                }
+            }
+            composeRule.onNodeWithTag("notification-settings-button").assertExists()
+            composeRule.onAllNodesWithContentDescription("消息").assertCountEquals(2)
+            composeRule.onNodeWithTag("notification-search").performTextInput("服务商")
+            composeRule.onNodeWithText("模型配置完成").assertIsDisplayed()
+            assertTrue(composeRule.onAllNodesWithText("每日记录").fetchSemanticsNodes().isEmpty())
         }
     }
 }
