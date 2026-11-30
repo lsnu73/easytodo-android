@@ -99,6 +99,20 @@ object TaskRelations {
         return emptyList()
     }
 
+    fun timeUpdateConflicts(id: String, dueAtMillis: Long?, tasks: List<TodoTask>): List<String> {
+        val current = tasks.firstOrNull { it.id == id } ?: return emptyList()
+        if (current.dueAtMillis == dueAtMillis) return emptyList()
+        val candidate = current.copy(dueAtMillis = dueAtMillis)
+        val updated = tasks.map { if (it.id == id) candidate else it }
+        val conflicts = timeOrderConflicts(id, candidate.prerequisiteIds, updated).toMutableList()
+        updated.filterNot { it.isDeleted }.forEach { dependent ->
+            if (id in dependent.prerequisiteIds) {
+                conflicts += timeOrderConflicts(dependent.id, listOf(id), updated)
+            }
+        }
+        return conflicts.distinct()
+    }
+
     fun timeOrderConflicts(id: String, prerequisiteIds: List<String>, tasks: List<TodoTask>): List<String> {
         val byId = tasks.associateBy { it.id }
         val due = byId[id]?.dueAtMillis ?: return emptyList()

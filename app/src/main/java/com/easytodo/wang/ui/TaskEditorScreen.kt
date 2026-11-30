@@ -787,7 +787,7 @@ private fun DetailMetaCell(
                 .padding(bottom = 3.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = if (onClick != null) EasyTodoColors.Ink else EasyTodoColors.Ink2,
-            maxLines = 1,
+            maxLines = 2,
         )
     }
 }

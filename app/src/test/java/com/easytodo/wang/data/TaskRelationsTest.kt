@@ -45,6 +45,19 @@ class TaskRelationsTest {
         assertTrue(TaskRelations.timeOrderConflicts("to", listOf("from"), equal).isEmpty())
     }
 
+    @Test
+    fun timeUpdateChecksBothPrerequisitesAndDependentsOnlyWhenTimeChanges() {
+        val timed = listOf(
+            task("from", dueAtMillis = 3_000L),
+            task("to", dueAtMillis = 4_000L, prerequisiteIds = listOf("from")),
+        )
+        assertEquals(1, TaskRelations.timeUpdateConflicts("from", 5_000L, timed).size)
+        assertEquals(1, TaskRelations.timeUpdateConflicts("to", 2_000L, timed).size)
+        assertTrue(TaskRelations.timeUpdateConflicts("from", 3_000L, timed).isEmpty())
+        assertTrue(TaskRelations.timeUpdateConflicts("from", null, timed).isEmpty())
+        assertTrue(TaskRelations.timeUpdateConflicts("to", null, timed).isEmpty())
+    }
+
     private fun task(id: String, parentId: String? = null, prerequisiteIds: List<String> = emptyList(), kind: TaskKind = TaskKind.TASK, dueAtMillis: Long? = null) =
         TodoTask(id, id, dueAtMillis = dueAtMillis, createdAtMillis = 1L, updatedAtMillis = 1L, parentId = parentId, prerequisiteIds = prerequisiteIds, kind = kind)
 }

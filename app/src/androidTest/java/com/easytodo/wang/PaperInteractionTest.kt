@@ -9,8 +9,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -22,6 +24,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
@@ -29,6 +33,9 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,7 +90,6 @@ class PaperInteractionTest {
         }
         composeRule.onNodeWithTag("settings-document", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("关于").assertExists()
-        composeRule.onNodeWithText("即时弹出").assertExists()
         composeRule.onNodeWithText("同步与桌面组件").assertDoesNotExist()
         composeRule.onNodeWithText("桌面组件").assertDoesNotExist()
         composeRule.onNodeWithTag("settings-paper-AI").assertExists()
@@ -92,28 +98,30 @@ class PaperInteractionTest {
         composeRule.onNodeWithTag("settings-blurred-background").assertExists()
         composeRule.onNodeWithText("数据目录").assertDoesNotExist()
         composeRule.onNodeWithText("应用", useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onAllNodesWithTag("settings-section-label").assertCountEquals(3)
-        composeRule.onAllNodesWithTag("settings-section-marker").assertCountEquals(3)
-        composeRule.onAllNodesWithTag("settings-section-line").assertCountEquals(3)
-        composeRule.onAllNodesWithTag("settings-form-row").assertCountEquals(3)
+        composeRule.onAllNodesWithTag("settings-section-label").assertCountEquals(2)
+        composeRule.onAllNodesWithTag("settings-section-marker").assertCountEquals(2)
+        composeRule.onAllNodesWithTag("settings-section-line").assertCountEquals(2)
+        composeRule.onAllNodesWithTag("settings-form-row").assertCountEquals(2)
         composeRule.onNodeWithTag("settings-archive-stamp").assertExists()
 
-        val previewTitle = composeRule.onNodeWithTag("settings-preview-title-AI").fetchSemanticsNode().boundsInRoot
-        val aiPaper = composeRule.onNodeWithTag("settings-paper-AI").fetchSemanticsNode().boundsInRoot
+        val previewTitle = composeRule.onNodeWithTag("settings-preview-title-AI", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val aiPaper = composeRule.onNodeWithTag("settings-paper-AI", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val titleFraction = (previewTitle.center.y - aiPaper.top) / aiPaper.height
-        assert(titleFraction in 0.65f..0.85f)
+        assertTrue("预览标题相对位置：$titleFraction", titleFraction in 0.65f..0.85f)
 
-        val centralBounds = composeRule.onNodeWithTag("settings-paper-ABOUT").fetchSemanticsNode().boundsInRoot
-        val previewBounds = composeRule.onNodeWithTag("settings-paper-AI").fetchSemanticsNode().boundsInRoot
+        val centralBounds = composeRule.onNodeWithTag("settings-paper-ABOUT", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val previewBounds = composeRule.onNodeWithTag("settings-paper-AI", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val centralPaperBounds = composeRule.onNodeWithTag("central-paper").fetchSemanticsNode().boundsInRoot
-        composeRule.onNodeWithTag("settings-paper-ABOUT")
-            .assertWidthIsEqualTo(centralPaperBounds.width.dp)
-            .assertHeightIsEqualTo(centralPaperBounds.height.dp)
+        assertEquals(centralPaperBounds.width, centralBounds.width, 0.5f)
+        assertEquals(centralPaperBounds.height, centralBounds.height, 0.5f)
         assert(previewBounds.center.y > centralBounds.center.y)
 
+        clickTag("settings-paper-PERMISSIONS")
+        composeRule.onNodeWithText("即时弹出", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("通知权限", useUnmergedTree = true).assertExists()
         clickTag("settings-paper-AI")
         composeRule.onNodeWithText("AI 任务生成").assertExists()
-        composeRule.onNodeWithTag("ai-settings-document").assertExists()
+        composeRule.onNodeWithTag("ai-settings-document", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("settings-archive-stamp").assertDoesNotExist()
         composeRule.onNodeWithTag("settings-paper-ABOUT").assertExists()
         back()
@@ -128,7 +136,7 @@ class PaperInteractionTest {
             composeRule.onAllNodesWithTag("settings-document", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         clickTag("settings-paper-AI")
-        composeRule.onNodeWithTag("ai-settings-document").assertExists()
+        composeRule.onNodeWithTag("ai-settings-document", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("当前版本仅保留本地任务能力").assertDoesNotExist()
         composeRule.onNodeWithText("配置 OpenAI 兼容厂商。API Key 使用 Android 系统密钥库加密，只向您配置的端点发送任务内容。").assertDoesNotExist()
         composeRule.onNodeWithTag("ai-add-provider").performClick()
@@ -202,6 +210,7 @@ class PaperInteractionTest {
         composeRule.waitForIdle()
         val aboutAtCenter = boundsOf("settings-paper-ABOUT")
         val aiAtBottom = boundsOf("settings-paper-AI")
+        val permissionsAtBottom = boundsOf("settings-paper-PERMISSIONS")
 
         composeRule.mainClock.autoAdvance = false
         clickTag("settings-paper-AI")
@@ -218,10 +227,12 @@ class PaperInteractionTest {
         composeRule.mainClock.autoAdvance = true
         val aiAtCenter = boundsOf("settings-paper-AI")
         val aboutAtBottom = boundsOf("settings-paper-ABOUT")
+        val permissionsAfter = boundsOf("settings-paper-PERMISSIONS")
         assert(aiAtCenter.center.x == aboutAtCenter.center.x)
         assert(aiAtCenter.center.y == aboutAtCenter.center.y)
-        assert(aboutAtBottom.center.x == aiAtBottom.center.x)
-        assert(aboutAtBottom.center.y == aiAtBottom.center.y)
+        assert(aboutAtBottom.center.x > aboutAtCenter.center.x)
+        assert(aboutAtBottom.center.y > aboutAtCenter.center.y)
+        assert(permissionsAfter == permissionsAtBottom)
     }
 
     @Test
@@ -355,6 +366,9 @@ class PaperInteractionTest {
         clickText(title)
         composeRule.onNodeWithTag("detail-reminder-value", useUnmergedTree = true).assertTextEquals("提前 1 小时")
         composeRule.onNodeWithTag("detail-recurrence-value", useUnmergedTree = true).assertTextEquals("每周")
+        val timeText = composeRule.onNodeWithTag("detail-time-value", useUnmergedTree = true)
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].single().text
+        assertTrue(timeText.matches(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}")))
     }
 
     @Test
@@ -581,11 +595,83 @@ class PaperInteractionTest {
         }
     }
 
+    @Test
+    fun taskSearchCanBeUsedRepeatedly() {
+        clickDescription("添加任务")
+        val title = "重复搜索${System.currentTimeMillis()}"
+        composeRule.onNodeWithTag("task-title-input").performTextInput("今天下午3点$title")
+        clickText("保存")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+        val search = composeRule.onNodeWithTag("paper-search")
+        search.performTextReplacement("重复搜索")
+        composeRule.onNodeWithTag("search-result-0").assertIsDisplayed()
+        clickTag("search-result-0")
+        composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
+        back()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
+        }
+        search.performTextReplacement("重复搜索")
+        composeRule.onNodeWithTag("search-result-0").assertIsDisplayed()
+        search.performTextReplacement(title.takeLast(6))
+        composeRule.onNodeWithTag("search-result-0").assertIsDisplayed()
+    }
+
+    @Test
+    fun relatedTaskOpensTimelineThenCanvasThenDetailAndReturnsInOrder() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.easytodo.wang.EasyTodoApplication
+        val suffix = System.currentTimeMillis().toString()
+        val firstTitle = "级联前置$suffix"
+        val secondTitle = "级联后置$suffix"
+        runBlocking {
+            val first = application.taskRepository.addTask(firstTitle, dueAtMillis = System.currentTimeMillis())
+            val second = application.taskRepository.addTask(secondTitle)
+            application.taskRepository.setPrerequisites(second.id, listOf(first.id))
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(firstTitle).fetchSemanticsNodes().isNotEmpty()
+        }
+        clickText(firstTitle)
+        composeRule.onNodeWithTag("timeline-paper").assertIsDisplayed()
+        composeRule.onNodeWithText("1. $firstTitle").assertExists()
+        composeRule.onNodeWithText("2. $secondTitle").assertExists()
+        clickTag("timeline-canvas-switch")
+        composeRule.onNodeWithText("RELATION CANVAS").assertExists()
+        composeRule.onNodeWithText(secondTitle).assertIsDisplayed()
+        clickText(secondTitle)
+        composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
+        composeRule.onNodeWithTag("timeline-paper").assertExists()
+        back()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("timeline-paper").assertIsDisplayed()
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("timeline-paper").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("central-paper").assertIsDisplayed()
+    }
+
+    @Test
+    fun permissionDocumentOffersNotificationBatteryAndAutoStartControls() {
+        composeRule.onNodeWithTag("settings-button").performClick()
+        composeRule.onNodeWithTag("settings-paper-PERMISSIONS", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText("通知权限", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("精确提醒", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("settings-scroll").performScrollToNode(hasText("电池优化"))
+        composeRule.onNodeWithText("电池优化", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("自启动", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("settings-paper-ABOUT", useUnmergedTree = true).assertExists()
+    }
+
     private fun boundsOf(tag: String): Rect =
-        composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     private fun clickTag(tag: String) {
-        composeRule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun clickText(text: String) {

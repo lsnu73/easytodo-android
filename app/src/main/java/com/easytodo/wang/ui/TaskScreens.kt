@@ -11,9 +11,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import com.easytodo.wang.data.CanvasLayoutStore
 import com.easytodo.wang.data.TodoTask
+import com.easytodo.wang.data.TaskRelations
+import com.easytodo.wang.data.ReminderRule
+import com.easytodo.wang.data.RecurrenceRule
 import com.easytodo.wang.data.holiday.HolidayCalendar
+
+private data class PendingTimeEdit(
+    val taskId: String,
+    val title: String,
+    val note: String,
+    val dueAtMillis: Long?,
+    val reminder: ReminderRule,
+    val recurrence: RecurrenceRule,
+    val conflicts: List<String>,
+)
 
 @Composable
 fun EasyTodoApp(
@@ -39,10 +55,55 @@ fun EasyTodoApp(
     var aiMessage by remember { mutableStateOf<String?>(null) }
     var notificationsOpen by remember { mutableStateOf(notificationCenterRequested) }
     var editingTask by remember { mutableStateOf<TodoTask?>(null) }
+    var timelineTask by remember { mutableStateOf<TodoTask?>(null) }
+    var pendingTimeEdit by remember { mutableStateOf<PendingTimeEdit?>(null) }
+
+    fun saveTaskEdit(title: String, note: String, dueAtMillis: Long?, reminder: ReminderRule, recurrence: RecurrenceRule) {
+        val task = editingTask
+        if (task == null) {
+            viewModel.addTask(title, note, dueAtMillis, reminder, recurrence)
+        } else {
+            val conflicts = TaskRelations.timeUpdateConflicts(task.id, dueAtMillis, state.allTasks)
+            if (conflicts.isNotEmpty()) {
+                pendingTimeEdit = PendingTimeEdit(task.id, title, note, dueAtMillis, reminder, recurrence, conflicts)
+                return
+            }
+            viewModel.updateTask(task.id, title, note, dueAtMillis, reminder, recurrence)
+        }
+    }
 
     fun openEditor(task: TodoTask?) {
         editingTask = task
         editorOpen = true
+    }
+
+    fun openTask(task: TodoTask) {
+        val related = state.allTasks.any { !it.isDeleted && it.id != task.id &&
+            (it.parentId == task.id || task.parentId == it.id || it.id in task.prerequisiteIds || task.id in it.prerequisiteIds) }
+        when {
+            !related -> openEditor(task)
+            timelineTask?.id == task.id -> timelineTask = null
+            else -> timelineTask = task
+        }
+    }
+
+    fun dismissEditor() {
+        editorOpen = false
+        editingTask = null
+    }
+
+    fun dismissTimeline() {
+        timelineTask = null
+    }
+
+    LaunchedEffect(state.allTasks) {
+        val currentById = state.allTasks.associateBy { it.id }
+        if (timelineTask?.let { currentById[it.id]?.isDeleted } == true ||
+            editingTask?.let { currentById[it.id]?.isDeleted } == true
+        ) {
+            timelineTask = null
+            dismissEditor()
+        }
     }
 
     LaunchedEffect(notificationTaskId, state.allTasks) {
@@ -67,6 +128,11 @@ fun EasyTodoApp(
             onDismiss = {
                 notificationsOpen = false
                 onNotificationCenterHandled()
+            },
+            onOpenSettings = {
+                notificationsOpen = false
+                onNotificationCenterHandled()
+                settingsOpen = true
             },
             onOpenTask = { id ->
                 viewModel.findTask(id)?.let { task ->
@@ -98,22 +164,22 @@ fun EasyTodoApp(
                 onDelete = { task -> viewModel.deleteTask(task.id) },
                 onRestore = { task -> viewModel.restoreTask(task.id) },
                 onEmptyTrash = viewModel::emptyTrash,
-                onEdit = ::openEditor,
+                onEdit = ::openTask,
+                onEditDetails = ::openEditor,
+                timelineTask = timelineTask,
+                onTimelineEdit = ::openEditor,
+                onTimelineDismiss = ::dismissTimeline,
                 onAdd = { openEditor(null) },
                 onEditorSave = { title, note, dueAtMillis, reminder, recurrence ->
-                    val task = editingTask
-                    if (task == null) {
-                        viewModel.addTask(title, note, dueAtMillis, reminder, recurrence)
-                    } else {
-                        viewModel.updateTask(task.id, title, note, dueAtMillis, reminder, recurrence)
-                    }
-                    if (task == null) editorOpen = false
+                    val wasNew = editingTask == null
+                    saveTaskEdit(title, note, dueAtMillis, reminder, recurrence)
+                    if (wasNew) editorOpen = false
                 },
                 onEditorDelete = { task ->
                     viewModel.deleteTask(task.id)
-                    editorOpen = false
+                    dismissEditor()
                 },
-                onEditorDismiss = { editorOpen = false },
+                onEditorDismiss = ::dismissEditor,
                 onSettings = { settingsOpen = !settingsOpen },
                 onSettingsSection = { settingsSection = it },
                 settingsContent = {
@@ -149,5 +215,19 @@ fun EasyTodoApp(
                 onCanvasRemove = viewModel::removeCanvasRelations,
             )
         }
+    }
+    pendingTimeEdit?.let { edit ->
+        AlertDialog(
+            onDismissRequest = { pendingTimeEdit = null },
+            title = { Text("时间顺序冲突") },
+            text = { Text(edit.conflicts.joinToString("\n") + "\n\n前置任务应早于后置任务。取消不会保存这次时间修改。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.updateTask(edit.taskId, edit.title, edit.note, edit.dueAtMillis, edit.reminder, edit.recurrence)
+                    pendingTimeEdit = null
+                }) { Text("仍要保存") }
+            },
+            dismissButton = { TextButton(onClick = { pendingTimeEdit = null }) { Text("取消修改") } },
+        )
     }
 }

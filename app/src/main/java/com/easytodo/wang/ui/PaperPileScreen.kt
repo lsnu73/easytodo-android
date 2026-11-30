@@ -111,6 +111,11 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private val TopBarActionSize = 36.dp
+private const val MobileCascadeLeft = 0.20f
+private const val MobileCascadeWidth = 0.80f
+private const val MobileCascadePreviousLeft = 0.05f
+private const val MobileCascadeRootOffset = 0.10f
+private const val MobileCascadeRootDeepOffset = 0.30f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,6 +132,10 @@ fun PaperPileScreen(
     onRestore: (TodoTask) -> Unit,
     onEmptyTrash: () -> Unit,
     onEdit: (TodoTask) -> Unit,
+    onEditDetails: (TodoTask) -> Unit = onEdit,
+    timelineTask: TodoTask? = null,
+    onTimelineEdit: (TodoTask) -> Unit = onEdit,
+    onTimelineDismiss: () -> Unit = {},
     onAdd: () -> Unit,
     onEditorSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onEditorDelete: (TodoTask) -> Unit,
@@ -194,9 +203,13 @@ fun PaperPileScreen(
                             ) {
                                 BasicTextField(
                                     value = state.query,
-                                    onValueChange = onQuery,
+                                    onValueChange = {
+                                        onQuery(it)
+                                        if (it.isNotBlank()) searchExpanded = true
+                                    },
                                     modifier = Modifier.fillMaxWidth()
-                                        .onFocusChanged { if (it.isFocused) searchExpanded = true },
+                                        .onFocusChanged { if (it.isFocused) searchExpanded = true }
+                                        .testTag("paper-search"),
                                     singleLine = true,
                                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                                         color = EasyTodoColors.PaperText,
@@ -259,6 +272,10 @@ fun PaperPileScreen(
                     animationMode = animationMode,
                     editorOpen = editorOpen,
                     editorTask = editorTask,
+                    timelineTask = timelineTask,
+                    onEditDetails = onEditDetails,
+                    onTimelineEdit = onTimelineEdit,
+                    onTimelineDismiss = onTimelineDismiss,
                     aiGenerating = aiGenerating,
                     aiPrivacyConfirmed = aiPrivacyConfirmed,
                     onConfirmAiPrivacy = onConfirmAiPrivacy,
@@ -356,7 +373,8 @@ private val SettingsSearchEntries = mapOf(
         "高级设置",
         "重新加载配置文件",
     ),
-    SettingsSection.ABOUT to listOf("通知", "即时弹出", "通知权限", "纸张过渡", "版本"),
+    SettingsSection.PERMISSIONS to listOf("通知", "即时弹出", "通知权限", "精确提醒", "电池优化", "省电", "自启动", "后台运行"),
+    SettingsSection.ABOUT to listOf("纸张过渡", "版本"),
 )
 
 private fun buildSearchResults(
@@ -423,6 +441,7 @@ private fun SearchResultsDropdown(
                         modifier = Modifier.fillMaxWidth()
                             .background(if (index == selectedIndex) EasyTodoColors.Brass.copy(alpha = 0.22f) else Color.Transparent)
                             .clickable { onSelect(index) }
+                            .testTag("search-result-$index")
                             .padding(horizontal = 10.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -454,6 +473,10 @@ private fun PaperPileStage(
     animationMode: AnimationMode,
     editorOpen: Boolean,
     editorTask: TodoTask?,
+    timelineTask: TodoTask?,
+    onEditDetails: (TodoTask) -> Unit,
+    onTimelineEdit: (TodoTask) -> Unit,
+    onTimelineDismiss: () -> Unit,
     aiGenerating: Boolean,
     aiPrivacyConfirmed: Boolean,
     onConfirmAiPrivacy: () -> Unit,
@@ -499,8 +522,8 @@ private fun PaperPileStage(
         )
     }.orEmpty()
     val daySelected = state.view == PaperView.CALENDAR && selectedDate != null && dayTasks.isNotEmpty()
-    val dayVisible = daySelected && !editorOpen
-    val paperCount = (if (daySelected) 1 else 0) + (if (editorOpen) 1 else 0)
+    val dayVisible = daySelected && !editorOpen && timelineTask == null
+    val paperCount = (if (daySelected) 1 else 0) + (if (timelineTask != null) 1 else 0) + (if (editorOpen) 1 else 0)
     val duration = paperMotionDuration(animationMode)
     val currentEditorOpen by rememberUpdatedState(editorOpen)
     var editorDraft by remember(editorOpen, editorTask?.id) { mutableStateOf<TaskEditorDraft?>(null) }
@@ -515,11 +538,12 @@ private fun PaperPileStage(
 
     fun closeRightPapers() {
         selectedDate = null
+        onTimelineDismiss()
         if (editorOpen) saveAndDismissEditor()
     }
 
     fun closeTopPaper() {
-        if (currentEditorOpen) saveAndDismissEditor() else selectedDate = null
+        if (currentEditorOpen) saveAndDismissEditor() else if (timelineTask != null) onTimelineDismiss() else selectedDate = null
     }
 
     fun selectDate(date: LocalDate) {
@@ -537,6 +561,7 @@ private fun PaperPileStage(
             selectedDate == date -> closeRightPapers()
             else -> {
                 selectedDate = date
+                onTimelineDismiss()
                 if (editorOpen) saveAndDismissEditor()
             }
         }
@@ -549,13 +574,15 @@ private fun PaperPileStage(
     LaunchedEffect(state.view, editorTask?.id) {
         if (previousView != state.view) {
             selectedDate = null
+            onTimelineDismiss()
             if (editorOpen && editorTask?.id == previousEditorTaskId) saveAndDismissEditor()
             previousView = state.view
         }
         previousEditorTaskId = editorTask?.id
     }
     BackHandler(enabled = editorOpen) { saveAndDismissEditor() }
-    BackHandler(enabled = !editorOpen && daySelected) { selectedDate = null }
+    BackHandler(enabled = !editorOpen && timelineTask != null) { onTimelineDismiss() }
+    BackHandler(enabled = !editorOpen && timelineTask == null && daySelected) { selectedDate = null }
 
     BoxWithConstraints(modifier = modifier) {
         val stageWidth = maxWidth
@@ -569,9 +596,9 @@ private fun PaperPileStage(
         val sheetWidth = paperWidth(narrow, stageWidth)
         val sheetHeight = paperHeight(narrow, stageHeight)
         val baseScale = paperBaseScale(narrow, stageWidth, stageHeight)
-        val detailWidth = if (narrow) stageWidth * 0.93f else minOf(stageWidth * 0.93f, 560.dp)
+        val detailWidth = if (narrow) stageWidth * MobileCascadeWidth else minOf(stageWidth * 0.93f, 560.dp)
         val detailHeight = if (narrow) stageHeight * 0.78f else minOf(stageHeight * 0.84f, 660.dp)
-        val detailX = stageWidth * 0.03f
+        val detailX = if (narrow) stageWidth * MobileCascadeLeft else stageWidth * 0.03f
         val detailY = stageHeight * 0.02f
         val closedX = stageWidth * 0.78f
         val closedY = stageHeight * 0.10f
@@ -624,6 +651,7 @@ private fun PaperPileStage(
                         onCanvasDisconnect = onCanvasDisconnect,
                         onCanvasRemove = onCanvasRemove,
                         editorTask = editorTask,
+                        onEditDetails = onEditDetails,
                         onCanvasCardCountChange = { canvasCardCount = it },
                     )
                 } else if (view == PaperView.CANVAS) {
@@ -676,6 +704,30 @@ private fun PaperPileStage(
                     onRestore = onRestore,
                     onEdit = ::selectTask,
                     onDismiss = ::closeRightPapers,
+                )
+            }
+        }
+        timelineTask?.let { timeline ->
+            val progress = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                if (duration > 0) progress.animateTo(1f, tween(duration, easing = PaperMotionEasing)) else progress.snapTo(1f)
+            }
+            val targetX = if (editorOpen && narrow) stageWidth * MobileCascadePreviousLeft else detailX
+            val timelineX = closedX + (targetX - closedX) * progress.value
+            PaperSheet(
+                modifier = Modifier.offset { IntOffset(timelineX.roundToPx(), detailY.roundToPx()) }
+                    .rotate(10f + (1.1f - 10f) * progress.value)
+                    .alpha(progress.value).zIndex(if (editorOpen) 38f else 40f)
+                    .onBlankPaperTap(!editorOpen, ::closeTopPaper)
+                    .testTag("timeline-cascade-paper").width(detailWidth).height(detailHeight),
+                pitch = 0.dp,
+            ) {
+                TaskTimelineScreen(
+                    task = timeline,
+                    allTasks = state.allTasks,
+                    onEdit = onTimelineEdit,
+                    onToggle = onToggle,
+                    onDismiss = ::closeTopPaper,
                 )
             }
         }
@@ -735,15 +787,9 @@ private fun PaperPreview(view: PaperView, titleAtThreeQuarters: Boolean) {
                     )
                 }
             }
-            Text(
-                text = view.title,
+            PaperPreviewHeading(
+                view = view,
                 modifier = Modifier.align(Alignment.Center).offset(y = maxHeight * (1f / 6f)),
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineMedium,
-                color = EasyTodoColors.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         } else {
             Column(
@@ -751,15 +797,7 @@ private fun PaperPreview(view: PaperView, titleAtThreeQuarters: Boolean) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
-                    text = view.title,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = EasyTodoColors.Ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                PaperPreviewHeading(view = view)
                 Column(
                     modifier = Modifier.padding(top = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -772,6 +810,19 @@ private fun PaperPreview(view: PaperView, titleAtThreeQuarters: Boolean) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaperPreviewHeading(view: PaperView, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(view.glyph, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Black, style = MaterialTheme.typography.displaySmall, color = EasyTodoColors.Red)
+        Column(modifier = Modifier.padding(start = 8.dp)) {
+            Text(view.title, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, color = EasyTodoColors.Ink, maxLines = 1)
+            if (view == PaperView.TRASH) {
+                Text("30天内可恢复", style = MaterialTheme.typography.labelSmall, color = EasyTodoColors.Ink3, maxLines = 1)
             }
         }
     }
@@ -796,6 +847,7 @@ private fun TaskPaperContent(
     onCanvasDisconnect: (String, String?, String?) -> Unit,
     onCanvasRemove: (String, Set<String>) -> Unit,
     editorTask: TodoTask?,
+    onEditDetails: (TodoTask) -> Unit,
     onCanvasCardCountChange: (Int) -> Unit,
 ) {
     if (state.view == PaperView.CALENDAR) {
@@ -815,7 +867,7 @@ private fun TaskPaperContent(
         PaperView.CANVAS -> CanvasPaper(
             allTasks = state.allTasks,
             layoutStore = requireNotNull(canvasLayoutStore),
-            onEdit = onEdit,
+            onEdit = onEditDetails,
             onAddTask = onCanvasAddTask,
             onConnect = onCanvasConnect,
             onDisconnect = onCanvasDisconnect,
@@ -831,24 +883,30 @@ private fun TaskPaperContent(
 private fun TaskPaperHeader(view: PaperView, count: Int, canAdd: Boolean, onAdd: () -> Unit) {
     val today = LocalDate.now()
     val calendar = view == PaperView.CALENDAR
-    val number = if (view == PaperView.TODAY) today.dayOfMonth else PaperView.entries.indexOf(view) + 1
+    val subtitle = when (view) {
+        PaperView.TODAY -> today.format(DateTimeFormatter.ofPattern("yyyy年M月d日 EEEE", Locale.CHINA))
+        PaperView.TOMORROW -> today.plusDays(1).format(DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA))
+        PaperView.WEEK -> "${today.format(DateTimeFormatter.ofPattern("M月d日", Locale.CHINA))} — ${today.plusDays(6).format(DateTimeFormatter.ofPattern("M月d日", Locale.CHINA))}"
+        PaperView.TRASH -> "删除后 30 天内可恢复"
+        PaperView.CALENDAR -> today.format(DateTimeFormatter.ofPattern("yyyy年M月", Locale.CHINA))
+        PaperView.CANVAS -> "拖动卡片 · 连线表达先后"
+        PaperView.UNDATED -> "没有指定时间的代办"
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
                 .background(if (calendar) EasyTodoColors.Red else Color.Transparent)
-                .padding(start = 52.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = 52.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!calendar) {
-                Text(
-                    text = number.toString().padStart(2, '0'),
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = EasyTodoColors.Red,
-                )
-            }
-            Column(modifier = Modifier.weight(1f).padding(start = if (calendar) 0.dp else 8.dp)) {
+            Text(
+                text = view.glyph,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.displayMedium,
+                color = if (calendar) EasyTodoColors.PaperText else EasyTodoColors.Red,
+            )
+            Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(
                     text = view.title,
                     fontFamily = FontFamily.Serif,
@@ -856,18 +914,18 @@ private fun TaskPaperHeader(view: PaperView, count: Int, canAdd: Boolean, onAdd:
                     style = MaterialTheme.typography.titleMedium,
                     color = if (calendar) EasyTodoColors.PaperText else EasyTodoColors.Ink,
                 )
-                if (view == PaperView.TODAY) {
-                    Text(
-                        text = today.format(DateTimeFormatter.ofPattern("MM月·EEEE·yyyy", Locale.CHINA)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = EasyTodoColors.Ink2,
-                    )
-                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (calendar) EasyTodoColors.PaperText.copy(alpha = 0.8f) else EasyTodoColors.Ink2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (!calendar) {
                 Text("$count 项", style = MaterialTheme.typography.labelSmall, color = EasyTodoColors.Ink3)
                 if (canAdd) {
-                    IconButton(onClick = onAdd, modifier = Modifier.size(30.dp)) {
+                    IconButton(onClick = onAdd, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Default.Add, contentDescription = "添加任务", modifier = Modifier.size(17.dp), tint = EasyTodoColors.Red)
                     }
                 }
@@ -1231,7 +1289,12 @@ private fun paperPose(
 ): PaperPose {
     if (isCenter) {
         if (paperCount == 0) return PaperPose(0.dp, 0.dp, 0f, baseScale)
-        if (narrow) return PaperPose(-width * 0.36f, height * 0.01f, -1.6f, 0.86f)
+        if (narrow) return PaperPose(
+            -width * (if (paperCount >= 2) MobileCascadeRootDeepOffset else MobileCascadeRootOffset),
+            height * 0.01f,
+            -1.6f,
+            0.86f,
+        )
         val scale = if (paperCount >= 2) 0.90f else 0.95f
         val x = when {
             paperCount >= 3 -> maxOf(-width * 0.40f, -(width / 2 - sheetWidth * 0.90f / 2 - 4.dp))
