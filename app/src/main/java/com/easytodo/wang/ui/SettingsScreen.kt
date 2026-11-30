@@ -70,6 +70,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.easytodo.wang.data.AnimationMode
 import com.easytodo.wang.notifications.ReminderWorker
+import com.easytodo.wang.notifications.SystemNotificationPresenter
 import androidx.core.content.ContextCompat
 import com.easytodo.wang.ui.theme.ArchivePaper
 import com.easytodo.wang.ui.theme.EasyTodoColors
@@ -414,8 +415,8 @@ private fun NotificationPermissionControl() {
                 launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        SettingsPaperButton("系统设置", false) {
-            openNotificationSettings(context)
+        SettingsPaperButton("通知渠道设置", false) {
+            openNotificationChannelSettings(context)
         }
     }
 }
@@ -523,9 +524,15 @@ private fun canScheduleExactAlarms(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
         context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-private fun openNotificationSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+private fun openNotificationChannelSettings(context: Context) {
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, SystemNotificationPresenter.CHANNEL_IMMEDIATE)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    } else {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
     startSettings(context, intent)
 }
 

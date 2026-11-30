@@ -17,7 +17,7 @@
 | 节假日日历 | 「WiFi 图标」「节假日刷新」「假/班角标」 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCalendar.kt:75` 的 `HolidayCalendar` | 官方放假/调休数据、缓存、刷新额度与日格角标 | 普通月历；WiFi 按钮不是装饰 |
 | 提醒规则 | 「提醒」「提前 5 分钟」「自定义提醒」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:23` 的 `ReminderRule` | 任务截止时间前的提醒偏移配置 | 延期提醒使用独立时间字段 |
 | 重复规则 | 「重复」「每天/每周」「只工作日/只节假日」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:67` 的 `RecurrenceRule` | 任务完成滚动到下一实例的规则 | 日历未来虚拟实例不落库 |
-| 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:114` 的 `SettingsScreen` | AI、权限、关于三卷完整档案纸组成的应用内设置层 | 已删除快捷键、同步与桌面组件卷 |
+| 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:115` 的 `SettingsScreen` | AI、权限、关于三卷完整档案纸组成的应用内设置层 | 已删除快捷键、同步与桌面组件卷 |
 | 关系画布 | 「画布」「白板」「连线」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:220` 的 `CanvasPaper` | 可放置、拖动、缩放和连接任务关系的持久化画布 | 普通任务列表、步骤族画布 |
 | 任务卡片 | 「画布里的待办项」「画布卡片」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:734` 的卡片绘制 | 画布上代表一条待办的可拖动卡片 | 列表中的任务行 |
 | 框选 | 「长按空白多选」「拖框选择」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:520` 的 `CanvasBoard` | 在画布空白区域拖动矩形，选择相交的卡片 | 单击选择单张卡片 |
@@ -27,7 +27,7 @@
 | 前置任务 | 「前置」「先后关系」「依赖」 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:3` 的 `TaskRelations` | 必须先完成才能执行当前任务的关系 | 父子步骤 |
 | AI 厂商配置 | 「AI 厂商」「模型厂商」「API 配置」 | `app/src/main/java/com/easytodo/wang/data/ai/AiConfigRepository.kt:80` 的 `AiConfigRepository` | 厂商端点、鉴权、模型、参数和密钥密文的集合 | 单个模型配置 |
 | 思考档位 | 「思考强度」「思考阶梯」 | `app/src/main/java/com/easytodo/wang/data/ai/AiModels.kt:62` 的 `AiThinkingLadder` | 一组可切换的模型思考参数 | 普通自定义参数 |
-| 级联模型编辑纸 | 「修改模型页」「模型设置页」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:129` 的 `cascadeModel` | 从 AI 主纸右侧展开、可反向动画关闭的模型编辑纸 | 独立弹窗 |
+| 级联模型编辑纸 | 「修改模型页」「模型设置页」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:138` 的 `cascadeModel` | 从 AI 主纸右侧展开、可反向动画关闭的模型编辑纸 | 独立弹窗 |
 | 标题搜索 | 「搜索框」「顶部搜索」「搜设置」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:380` 的 `buildSearchResults` | 顶栏常驻的双模式搜索，普通模式搜任务，设置模式搜设置项 | 当前纸的关键词筛选 |
 | 应用前台 | 「软件页面内」「应用打开时」 | `app/src/main/java/com/easytodo/wang/AppForeground.kt:3` 的 `AppForeground` | 当前进程是否有可见 Activity 的状态，用于通知前后台分流 | 通知中心页面是否打开 |
 | 编辑草稿 | 「还没保存的内容」「自动保存」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:85` 的 `TaskEditorDraft` | 编辑纸当前字段的快照，关闭入口统一保存 | 已持久化任务 |

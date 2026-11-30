@@ -29,6 +29,7 @@ internal class SystemNotificationDispatcher(
         taskId: String? = null,
         sourceKey: String? = null,
         action: NotificationAction? = null,
+        forceSystemNotification: Boolean = false,
     ): AppNotification? {
         val notification = notificationRepository.publish(
             kind = kind,
@@ -38,7 +39,7 @@ internal class SystemNotificationDispatcher(
             sourceKey = sourceKey,
             action = action,
         )
-        if (notification != null) display(notification)
+        if (notification != null) display(notification, forceSystemNotification)
         return notification
     }
 
@@ -46,14 +47,14 @@ internal class SystemNotificationDispatcher(
         notificationRepository.pendingSystemNotifications().forEach { display(it) }
     }
 
-    suspend fun display(notification: AppNotification): Boolean {
+    suspend fun display(notification: AppNotification, forceSystemNotification: Boolean = false): Boolean {
         val current = notificationRepository.notifications.value.firstOrNull { it.id == notification.id } ?: notification
-        if (current.systemNotificationSuppressed) return false
-        if (isAppInForeground()) {
+        if (current.systemNotificationSuppressed && !forceSystemNotification) return false
+        if (isAppInForeground() && !forceSystemNotification) {
             notificationRepository.markSystemNotificationSuppressed(current.id)
             return false
         }
-        val instant = loadInstantSetting()
+        val instant = forceSystemNotification || loadInstantSetting()
         val task = current.taskId?.let { id ->
             taskRepository.tasks.value.firstOrNull { it.id == id }
         }

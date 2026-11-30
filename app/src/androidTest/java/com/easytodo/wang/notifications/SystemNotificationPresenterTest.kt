@@ -3,7 +3,9 @@ package com.easytodo.wang.notifications
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.easytodo.wang.AppForeground
@@ -17,6 +19,7 @@ import com.easytodo.wang.data.SettingsRepository
 import com.easytodo.wang.data.TaskRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +29,9 @@ class SystemNotificationPresenterTest {
     @Test
     fun dispatcherPostsOnlyWhenAppIsInBackground() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
             InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
         }
         SystemNotificationPresenter.ensureChannels(context)
@@ -71,10 +76,55 @@ class SystemNotificationPresenterTest {
     }
 
     @Test
+    fun forcedTestNotificationPostsInForegroundAndKeepsInAppRecord() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        SystemNotificationPresenter.ensureChannels(context)
+        val notifications = NotificationRepository(InMemoryNotificationStorage())
+        val settings = SettingsRepository(InMemorySettingsStorage())
+        settings.setInstantNotifications(false)
+        val dispatcher = SystemNotificationDispatcher(
+            context,
+            settings,
+            notifications,
+            TaskRepository(InMemoryTaskStorage()),
+        )
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val id = "forced-foreground-test".hashCode()
+        AppForeground.isForeground = true
+        try {
+            val notification = dispatcher.publish(
+                NotificationKind.MILESTONE,
+                "测试通知",
+                "同时显示系统通知和应用内通知",
+                sourceKey = "forced-foreground-test",
+                forceSystemNotification = true,
+            )!!
+            val deadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < deadline && manager.activeNotifications.none { it.id == id }) Thread.sleep(25)
+            val active = manager.activeNotifications.firstOrNull { it.id == id }
+            assertTrue(active != null)
+            assertEquals("notifications_immediate", active!!.notification.channelId)
+            val stored = notifications.notifications.value.single()
+            assertTrue(stored.systemNotificationPosted!!)
+            assertFalse(stored.systemNotificationSuppressed)
+        } finally {
+            AppForeground.isForeground = false
+            manager.cancel(id)
+        }
+    }
+
+    @Test
     fun postsAndCancelsSystemNotification() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
             instrumentation.uiAutomation.grantRuntimePermission(
                 context.packageName,
                 Manifest.permission.POST_NOTIFICATIONS,

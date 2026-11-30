@@ -54,7 +54,7 @@
 
 - **INV-011** 系统通知的完成和延期动作必须携带预期截止时间或预期提醒时间，并只在任务当前值仍一致时执行条件更新。
   - 违反代价：旧 PendingIntent 可能重复完成任务，或把已经变化的重复任务延期到错误时间。
-  - 强制点：`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:124` 写入预期值；`app/src/main/java/com/easytodo/wang/notifications/NotificationActionReceiver.kt:12` 分发动作；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:103` 的 `completeTaskIfDueAt` 和 `:138` 的 `snoozeReminderIfCurrent`。
+  - 强制点：`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:131` 写入预期值；`app/src/main/java/com/easytodo/wang/notifications/NotificationActionReceiver.kt:12` 分发动作；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:103` 的 `completeTaskIfDueAt` 和 `:138` 的 `snoozeReminderIfCurrent`。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
 
 - **INV-012** 清空通知必须保留七日 dismissal 记录；系统投递状态必须区分未记录、明确失败和已发送，旧记录的 `null` 不得补投。
@@ -62,7 +62,7 @@
   - 强制点：`app/src/main/java/com/easytodo/wang/data/AppNotification.kt:43` 的字段定义；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:33` 的发布去重、`:71` 的发送标记、`:86` 的清空和 `:130` 的七日清理。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
 
-- **INV-013** 应用在前台产生通知时必须持久标记为不再投递系统通知；投递前必须按通知 ID 读取仓库最新记录，不能使用调用方传入的旧对象判断抑制状态。
+- **INV-013** 除用户主动发送测试通知外，应用在前台产生通知时必须持久标记为不再投递系统通知；投递前必须按通知 ID 读取仓库最新记录，不能使用调用方传入的旧对象判断抑制状态。测试通知允许显式跳过前台抑制并强制使用高优先级渠道。
   - 违反代价：用户离开应用后收到已经错过的提醒，或前台抑制状态被旧对象绕过。
-  - 强制点：`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationDispatcher.kt:49` 的最新记录读取与前台分流；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:75` 的抑制标记和 `:79` 的待投递过滤。
+  - 强制点：`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationDispatcher.kt:50` 的最新记录读取与前台分流；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:75` 的抑制标记和 `:79` 的待投递过滤；`app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt:104` 的测试入口。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)

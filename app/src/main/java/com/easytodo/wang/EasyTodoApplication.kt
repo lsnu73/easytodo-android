@@ -106,8 +106,9 @@ class EasyTodoApplication : Application() {
         notificationDispatcher.publish(
             kind = NotificationKind.MILESTONE,
             title = "测试通知",
-            message = "系统通知已接入。点击可打开通知中心。",
+            message = "系统通知与应用内通知均已发送。点击可打开通知中心。",
             sourceKey = "test:${System.currentTimeMillis()}",
+            forceSystemNotification = true,
         )
     }
 

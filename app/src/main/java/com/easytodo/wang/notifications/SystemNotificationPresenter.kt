@@ -48,7 +48,14 @@ internal class SystemNotificationPresenter(private val context: Context) {
             .setColor(colorFor(notification.kind))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(false)
             .setContentIntent(contentIntent(notification))
+
+        if (instant) {
+            builder.setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        }
 
         if (notification.taskId != null && task != null) {
             builder.addAction(
@@ -157,7 +164,7 @@ internal class SystemNotificationPresenter(private val context: Context) {
     }
 
     companion object {
-        private const val CHANNEL_IMMEDIATE = "notifications_immediate"
+        internal const val CHANNEL_IMMEDIATE = "notifications_immediate"
         private const val CHANNEL_SILENT = "notifications_silent"
 
         fun ensureChannels(context: Context) {
