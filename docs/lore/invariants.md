@@ -24,17 +24,17 @@
 
 - **INV-005** 七张纸必须保持相同尺寸并遵循桌面槽位；中央纸宽度为舞台宽度的 94%，切纸必须动画交换位置、旋转和缩放，不得用内容淡入淡出代替。中央纸页眉与正文必须保持竖向布局。
   - 违反代价：非中央纸变回短矩形，切纸动画与电脑端不一致，页眉和正文可能重叠。
-  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:750` 的 `paperPose`；`app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt:6` 的动画曲线与时长；`PaperPileStage` 的七纸布局。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1327` 的 `paperPose`；`app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt:6` 的动画曲线与时长；`PaperPileStage` 的七纸布局。
   - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
 
 - **INV-006** 纸面级联关闭必须区分交互子控件：中央纸空白关闭全部右侧纸，当日纸空白关闭详情纸；任务行、日期格和按钮必须由自身处理点击，不能触发父纸关闭。
   - 违反代价：滚动容器吞掉空白点击导致无法收纸，或点击任务、日期时刚打开的纸被立即关闭。
-  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:707` 的 `onBlankPaperTap` 在 `PointerEventPass.Final` 检查抬手事件是否已被消费；`selectTask` 和 `selectDate` 处理任务与日期点击。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1284` 的 `onBlankPaperTap` 在 `PointerEventPass.Final` 检查抬手事件是否已被消费；`selectTask` 和 `selectDate` 处理任务与日期点击。
   - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
 
-- **INV-007** 写入前置或父子关系前必须拒绝自引用、重复前置、不存在或已删除任务，以及循环依赖。
-  - 违反代价：任务永久无法执行，或删除任务后留下指向不存在任务的依赖。
-  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:85` 的 `validatePrerequisites`；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:119` 的 `setPrerequisites` 和 `:132` 的 `setParent`。
+- **INV-007** 写入前置或父子关系前必须拒绝自引用、不存在或已删除任务以及循环依赖；批量设置前置时重复项必须拒绝，单条追加已有前置时必须幂等去重，不得覆盖其他前置。
+  - 违反代价：任务永久无法执行，或删除任务后留下指向不存在任务的依赖；整表覆盖还可能丢失并发追加的前置边。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:85` 的 `validatePrerequisites`；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:164` 的 `addPrerequisite`、`:190` 的 `setPrerequisites` 和 `:203` 的 `setParent`。
   - 代码索引：见 [atlas/features/分步任务与依赖.md](../../atlas/features/分步任务与依赖.md)
 
 - **INV-008** API Key 不得以明文持久化；用户参数不得覆盖 AI 请求的传输专属字段。
@@ -49,7 +49,7 @@
 
 - **INV-010** 画布交互必须保持以下分工：单击卡片只选择，双击卡片打开详情；空白短按清空选择，空白长按选择全部；删除入口放在工具栏，展开与收起使用右下角箭头图标。
   - 违反代价：用户无法准确区分选择、打开和删除，误触会删除卡片或打开不需要的详情。
-  - 强制点：`app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:741` 的卡片点击、`:615` 的空白长按判断、`:376` 的工具栏删除按钮、`:390` 与 `:408` 的展开/收起按钮。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:759` 的卡片点击、`:629` 的空白长按判断、`:388` 的工具栏删除按钮、`:402` 与 `:420` 的展开/收起按钮。
   - 代码索引：见 [atlas/features/画布视图.md](../../atlas/features/画布视图.md)
 
 - **INV-011** 系统通知的完成和延期动作必须携带预期截止时间或预期提醒时间，并只在任务当前值仍一致时执行条件更新。

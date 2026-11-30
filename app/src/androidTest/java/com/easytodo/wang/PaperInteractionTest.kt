@@ -408,6 +408,23 @@ class PaperInteractionTest {
     }
 
     @Test
+    fun deleteSnackbarDisappearsAutomatically() {
+        clickDescription("添加任务")
+        val title = "自动消失待办${System.currentTimeMillis()}"
+        composeRule.onNodeWithTag("task-title-input").performTextInput(title)
+        clickText("保存")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+        clickText(title)
+        clickText("删除")
+        composeRule.onNodeWithText("已移到回收站").assertExists()
+        composeRule.waitUntil(timeoutMillis = 12_000) {
+            composeRule.onAllNodesWithText("已移到回收站").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
     fun canvasPlaceListsExistingTasksBeforeOfferingCreate() {
         clickDescription("添加任务")
         val title = "已有待办${System.currentTimeMillis()}"
@@ -475,6 +492,81 @@ class PaperInteractionTest {
         clickTag("canvas-remove-selected")
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun newlyCreatedCanvasTaskCanConnectToExistingTask() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.easytodo.wang.EasyTodoApplication
+        val suffix = System.currentTimeMillis().toString()
+        val existingTitle = "已有目标$suffix"
+        val newTitle = "新建起点$suffix"
+        val existing = runBlocking { application.taskRepository.addTask(existingTitle) }
+        clickTag("paper-preview-CANVAS")
+        clickTag("canvas-place-button")
+        clickDescription("放置 $existingTitle")
+        clickTag("canvas-place-button")
+        clickTag("canvas-show-create")
+        composeRule.onNodeWithTag("canvas-new-title").performTextInput(newTitle)
+        clickText("新建")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription("画布卡片 $newTitle").fetchSemanticsNodes().isNotEmpty()
+        }
+        val newId = runBlocking { application.taskRepository.tasks.value.first { it.title == newTitle }.id }
+        val portBounds = composeRule.onNodeWithTag("canvas-port-$newId", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val targetBounds = composeRule.onNodeWithTag("canvas-card-${existing.id}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithTag("canvas-port-$newId", useUnmergedTree = true).performTouchInput {
+            swipe(
+                start = Offset(width / 2f, height / 2f),
+                end = Offset(targetBounds.center.x - portBounds.left, targetBounds.center.y - portBounds.top),
+                durationMillis = 350,
+            )
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { application.taskRepository.tasks.value.first { it.id == existing.id }.prerequisiteIds } == listOf(newId)
+        }
+    }
+
+    @Test
+    fun canvasSupportsMultiplePrerequisitesForOneTask() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.easytodo.wang.EasyTodoApplication
+        val suffix = System.currentTimeMillis().toString()
+        val titles = List(3) { "多前置$it-$suffix" }
+        val tasks = runBlocking { titles.map { application.taskRepository.addTask(it) } }
+        clickTag("paper-preview-CANVAS")
+        titles.forEach { title ->
+            clickTag("canvas-place-button")
+            clickDescription("放置 $title")
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithContentDescription("画布卡片 $title").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        repeat(2) { index ->
+            val from = tasks[index].id
+            val target = tasks[2].id
+            val port = composeRule.onNodeWithTag("canvas-port-$from", useUnmergedTree = true)
+            val portBounds = port.fetchSemanticsNode().boundsInRoot
+            val targetBounds = composeRule.onNodeWithTag("canvas-card-$target", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            port.performTouchInput {
+                swipe(
+                    start = Offset(width / 2f, height / 2f),
+                    end = Offset(targetBounds.center.x - portBounds.left, targetBounds.center.y - portBounds.top),
+                    durationMillis = 350,
+                )
+            }
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                runBlocking { application.taskRepository.tasks.value.first { it.id == target }.prerequisiteIds } == tasks.take(index + 1).map { it.id }
+            }
+        }
+        val fromBounds = composeRule.onNodeWithTag("canvas-card-${tasks[1].id}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val targetBounds = composeRule.onNodeWithTag("canvas-card-${tasks[2].id}", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val boardBounds = composeRule.onNodeWithTag("canvas-board", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val midpoint = Offset((fromBounds.right + targetBounds.left) / 2f, (fromBounds.center.y + targetBounds.center.y) / 2f)
+        composeRule.onNodeWithTag("canvas-board", useUnmergedTree = true).performTouchInput {
+            click(Offset(midpoint.x - boardBounds.left, midpoint.y - boardBounds.top))
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { application.taskRepository.tasks.value.first { it.id == tasks[2].id }.prerequisiteIds } == listOf(tasks[0].id)
         }
     }
 
@@ -638,9 +730,13 @@ class PaperInteractionTest {
         composeRule.onNodeWithText("1. $firstTitle").assertExists()
         composeRule.onNodeWithText("2. $secondTitle").assertExists()
         clickTag("timeline-canvas-switch")
-        composeRule.onNodeWithText("RELATION CANVAS").assertExists()
-        composeRule.onNodeWithText(secondTitle).assertIsDisplayed()
-        clickText(secondTitle)
+        composeRule.onNodeWithTag("timeline-canvas-surface").assertExists()
+        clickTag("canvas-place-button")
+        clickTag("canvas-reset-button")
+        clickTag("canvas-expand-button")
+        clickTag("canvas-collapse-button")
+        composeRule.onNodeWithText(secondTitle, useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(secondTitle, useUnmergedTree = true).performTouchInput { doubleClick() }
         composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
         composeRule.onNodeWithTag("timeline-paper").assertExists()
         back()

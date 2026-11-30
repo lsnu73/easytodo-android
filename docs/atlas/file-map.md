@@ -24,16 +24,18 @@ app/
                         │   ├── AiTaskDraft.kt — [AI任务生成] AI 主任务与一层步骤的写入草稿（次：本地任务管理）
                         │   ├── AppNotification.kt — [通知中心] 通知类型、动作、dismissal、系统投递状态和前台抑制字段
                         │   ├── AppSettings.kt — [设置资料卷] 即时通知与动画档位
+                        │   ├── CanvasLayoutMath.kt — [画布视图] 响应式重置、自动缩放、视口空位查找和不重叠放置（次：分步任务与依赖）
                         │   ├── CanvasLayoutStore.kt — [画布视图] 画布布局模型与 JSON 原子持久化
                         │   ├── NotificationRepository.kt — [通知中心] 去重、已读、7 天清理、dismissal、投递状态和前台抑制
                         │   ├── NotificationStorage.kt — [通知中心] 通知 JSON 持久化
+                        │   ├── RailLayout.kt — [分步任务与依赖] 时间线正向边车道分配、交叉计数、3 轨道上限和超限降级
                         │   ├── RecurrenceCalculator.kt — [本地任务管理] 下一次发生、指定日匹配和区间展开（次：日历视图）
                         │   ├── SettingsRepository.kt — [设置资料卷] 设置状态与串行更新
                         │   ├── SettingsStorage.kt — [设置资料卷] 设置 JSON 持久化
                         │   ├── TaskListPresentation.kt — [本地任务管理] 列表分组、阻塞过滤和状态标签（次：手机端任务列表与编辑）
                         │   ├── TaskQueries.kt — [本地任务管理] 筛选、搜索、排序和重复实例展开（次：日历视图）
                         │   ├── TaskRelations.kt — [分步任务与依赖] 阻塞判断、步骤族、循环、连线与修改时间冲突校验（次：本地任务管理、画布视图）
-                        │   ├── TaskRepository.kt — [本地任务管理] 串行写入、重复推进、条件完成/延期、关系校验、级联删除/恢复和 AI 批量写入（次：分步任务与依赖、AI任务生成、通知中心）
+                        │   ├── TaskRepository.kt — [本地任务管理] 串行写入、重复推进、条件完成/延期、前置增量更新、关系校验、级联删除/恢复和 AI 批量写入（次：分步任务与依赖、AI任务生成、通知中心）
                         │   ├── TaskStorage.kt — [本地任务管理] JSON 文件持久化与损坏备份
                         │   ├── TodoTask.kt — [本地任务管理] 任务字段、提醒、延期、重复、父子与前置关系（次：分步任务与依赖、通知中心）
                         │   ├── ai/
@@ -62,21 +64,21 @@ app/
                         └── ui/
                             ├── AiSettingsViewModel.kt — [AI任务生成] 配置编辑、连接测试和模型列表状态（次：设置资料卷）
                             ├── CalendarPaper.kt — [日历视图] 单字标题、台历月视图、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标（次：纸堆舞台与窄屏排列、木纹桌面与活页纸外观）
-                            ├── CanvasPaper.kt — [画布视图] 卡片放置、选择、拖动、框选、关系连线、白板外观、展开图标与布局保存（次：纸堆舞台与窄屏排列、分步任务与依赖）
+                            ├── CanvasPaper.kt — [画布视图] 卡片放置、选择、拖动、框选、关系连线、步骤族范围、新建任务即时连线和布局保存（次：纸堆舞台与窄屏排列、分步任务与依赖）
                             ├── NotificationCenterScreen.kt — [通知中心] 可搜索航空信封列表、筛选、信纸、全部已读和清空
                             ├── NotificationViewModel.kt — [通知中心] 任务变化扫描、每分钟提醒扫描、未读统计和动作（次：本地任务管理）
                             ├── PaperMotion.kt — [纸堆舞台与窄屏排列] 纸张动画时长、缓动曲线和任务/资料共享尺寸（次：设置资料卷）
-                            ├── PaperPileScreen.kt — [纸堆舞台与窄屏排列] 七纸槽位、移动动画、连续搜索、单字标题、任务行、当日纸、草稿保存、三级级联、右滑返回和画布入口（次：手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观）
+                            ├── PaperPileScreen.kt — [纸堆舞台与窄屏排列] 七纸槽位、移动动画、连续搜索、单字标题、任务行、当日纸、草稿保存、三级级联、右滑返回、Snackbar 和画布入口（次：手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观）
                             ├── PaperView.kt — [纸堆舞台与窄屏排列] 七纸顺序、单字标题和筛选映射（次：木纹桌面与活页纸外观）
                             ├── SettingsAiDocument.kt — [AI任务生成] 厂商卡片、模型列表、高级设置和模型纸内容（次：设置资料卷）
-                            ├── SettingsScreen.kt — [设置资料卷] 三卷档案纸、槽位、表单、搜索、通知与后台权限、测试通知和模型级联纸（次：AI任务生成、通知中心）
+                            ├── SettingsScreen.kt — [设置资料卷] 三卷档案纸、槽位、表单、搜索、通知与后台权限、测试通知、预览标签/四孔和模型级联纸（次：AI任务生成、通知中心）
                             ├── SettingsViewModel.kt — [设置资料卷] 设置加载、更新和发布
                             ├── TaskEditorScreen.kt — [手机端任务列表与编辑] 作文纸详情、时间/提醒/重复、草稿上提、步骤、AI 拆解、完成和删除（次：中文时间解析、AI任务生成、分步任务与依赖）
-                            ├── TaskScreens.kt — [纸堆舞台与窄屏排列] 管理纸堆、设置、通知、时间线、编辑纸、时间冲突和画布关系回调（次：手机端任务列表与编辑、日历视图、AI任务生成、画布视图）
-                            ├── TaskTimelineScreen.kt — [分步任务与依赖] 整族时间线、步骤族画布、完成状态和节点详情入口（次：纸堆舞台与窄屏排列、手机端任务列表与编辑）
-                            ├── TaskViewModel.kt — [纸堆舞台与窄屏排列] 合并纸张、任务、数量、搜索、AI 生成和关系修改状态（次：本地任务管理、AI任务生成、分步任务与依赖）
+                            ├── TaskScreens.kt — [纸堆舞台与窄屏排列] 管理纸堆、设置、通知、时间线、编辑纸、时间冲突和前置增量关系回调（次：手机端任务列表与编辑、日历视图、AI任务生成、画布视图）
+                            ├── TaskTimelineScreen.kt — [分步任务与依赖] RailLayout 时间线、步骤族画布、完成状态和节点详情入口（次：纸堆舞台与窄屏排列、手机端任务列表与编辑）
+                            ├── TaskViewModel.kt — [纸堆舞台与窄屏排列] 合并纸张、任务、数量、搜索、AI 生成和前置增量关系修改状态（次：本地任务管理、AI任务生成、分步任务与依赖）
                             └── theme/
-                                ├── ArchivePaper.kt — [设置资料卷] 牛皮纸、四孔、档号、回形针、资料标签、条码和关于页印章（次：木纹桌面与活页纸外观）
+                                ├── ArchivePaper.kt — [设置资料卷] 牛皮纸、四孔、档号、回形针、资料标签、条码、预览四孔和关于页印章（次：木纹桌面与活页纸外观）
                                 ├── PaperVisuals.kt — [木纹桌面与活页纸外观] 程序化木桌、活页纸、紧凑页眉和控件配色（次：手机端任务列表与编辑）
                                 ├── SettingsVisuals.kt — [设置资料卷] 红色分块标记、延伸横线、方格表单和纸片按钮（次：木纹桌面与活页纸外观）
                                 └── Theme.kt — [手机端任务列表与编辑] 色板、字体和形状（次：木纹桌面与活页纸外观）
@@ -88,11 +90,13 @@ app/
 | 文件 | 主归属功能 | 次要归属 | 说明 |
 |---|---|---|---|
 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt` | [本地任务管理](features/本地任务管理.md) | 分步任务与依赖、通知中心 | 任务字段、提醒、延期、重复、父子与前置关系 |
-| `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt` | [本地任务管理](features/本地任务管理.md) | 分步任务与依赖、AI任务生成、通知中心 | 串行写入、重复推进、条件完成/延期、关系校验、级联删除/恢复和 AI 批量写入 |
+| `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt` | [本地任务管理](features/本地任务管理.md) | 分步任务与依赖、AI任务生成、通知中心 | 串行写入、重复推进、条件完成/延期、前置增量更新、关系校验、级联删除/恢复和 AI 批量写入 |
 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt` | [分步任务与依赖](features/分步任务与依赖.md) | 本地任务管理、画布视图 | 阻塞判断、步骤族、循环、连线与修改时间冲突校验 |
+| `app/src/main/java/com/easytodo/wang/data/RailLayout.kt` | [分步任务与依赖](features/分步任务与依赖.md) | — | 时间线正向边车道分配、交叉计数、3 轨道上限和超限降级 |
 | `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt` | [本地任务管理](features/本地任务管理.md) | 手机端任务列表与编辑 | 列表分组、阻塞过滤和状态标签 |
 | `app/src/main/java/com/easytodo/wang/data/AiTaskDraft.kt` | [AI任务生成](features/AI任务生成.md) | 本地任务管理 | AI 主任务与一层步骤的写入草稿 |
 | `app/src/main/java/com/easytodo/wang/data/CanvasLayoutStore.kt` | [画布视图](features/画布视图.md) | — | 画布布局模型与 JSON 原子持久化 |
+| `app/src/main/java/com/easytodo/wang/data/CanvasLayoutMath.kt` | [画布视图](features/画布视图.md) | 分步任务与依赖 | 响应式重置、自动缩放、视口空位查找和不重叠放置 |
 | `app/src/main/java/com/easytodo/wang/data/TaskStorage.kt` | [本地任务管理](features/本地任务管理.md) | — | JSON 文件持久化与损坏备份 |
 | `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | [本地任务管理](features/本地任务管理.md) | 日历视图 | 筛选、搜索、排序和重复实例展开 |
 | `app/src/main/java/com/easytodo/wang/data/RecurrenceCalculator.kt` | [本地任务管理](features/本地任务管理.md) | 日历视图 | 下一次发生、指定日匹配和区间展开 |
@@ -123,23 +127,23 @@ app/
 | `app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt` | [通知中心](features/通知中心.md) | 本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷 | 装配通知渠道、Worker、调度器、投递器和各 Repository |
 | `app/src/main/java/com/easytodo/wang/MainActivity.kt` | [通知中心](features/通知中心.md) | 手机端任务列表与编辑、日历视图、AI任务生成 | 创建 ViewModel、处理系统通知意图、根页面和前后台状态 |
 | `app/src/main/java/com/easytodo/wang/AppForeground.kt` | [通知中心](features/通知中心.md) | — | 保存当前进程是否有可见 Activity |
-| `app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 本地任务管理、AI任务生成、分步任务与依赖 | 合并纸张、任务、数量、搜索、AI 生成和关系修改状态 |
-| `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、AI任务生成、画布视图 | 管理纸堆、设置、通知、时间线、编辑纸、时间冲突和画布关系回调 |
-| `app/src/main/java/com/easytodo/wang/ui/TaskTimelineScreen.kt` | [分步任务与依赖](features/分步任务与依赖.md) | 纸堆舞台与窄屏排列、手机端任务列表与编辑 | 整族时间线、步骤族画布、完成状态和节点详情入口 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 本地任务管理、AI任务生成、分步任务与依赖 | 合并纸张、任务、数量、搜索、AI 生成和前置增量关系修改状态 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、AI任务生成、画布视图 | 管理纸堆、设置、通知、时间线、编辑纸、时间冲突和前置增量关系回调 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskTimelineScreen.kt` | [分步任务与依赖](features/分步任务与依赖.md) | 纸堆舞台与窄屏排列、手机端任务列表与编辑 | RailLayout 时间线、步骤族画布、完成状态和节点详情入口 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperView.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 木纹桌面与活页纸外观 | 七纸顺序、单字标题和筛选映射 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsViewModel.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置加载、更新和发布 |
-| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷.md) | AI任务生成、通知中心 | 三卷档案纸、槽位、表单、搜索、通知与后台权限、测试通知和模型级联纸 |
+| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷.md) | AI任务生成、通知中心 | 三卷档案纸、槽位、表单、搜索、通知与后台权限、测试通知、预览标签/四孔和模型级联纸 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsAiDocument.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 厂商卡片、模型列表、高级设置和模型纸内容 |
 | `app/src/main/java/com/easytodo/wang/ui/AiSettingsViewModel.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 配置编辑、连接测试和模型列表状态 |
-| `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt` | [画布视图](features/画布视图.md) | 纸堆舞台与窄屏排列、分步任务与依赖 | 卡片放置、选择、拖动、框选、关系连线、白板外观、展开图标与布局保存 |
+| `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt` | [画布视图](features/画布视图.md) | 纸堆舞台与窄屏排列、分步任务与依赖 | 卡片放置、选择、拖动、框选、关系连线、步骤族范围、新建任务即时连线和布局保存 |
 | `app/src/main/java/com/easytodo/wang/ui/NotificationViewModel.kt` | [通知中心](features/通知中心.md) | 本地任务管理 | 任务变化扫描、每分钟提醒扫描、未读统计和动作 |
 | `app/src/main/java/com/easytodo/wang/ui/NotificationCenterScreen.kt` | [通知中心](features/通知中心.md) | — | 可搜索航空信封列表、筛选、信纸、全部已读和清空 |
-| `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观 | 七纸槽位、移动动画、连续搜索、单字标题、任务行、当日纸、草稿保存、三级级联、右滑返回和画布入口 |
+| `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观 | 七纸槽位、移动动画、连续搜索、单字标题、任务行、当日纸、草稿保存、三级级联、右滑返回、Snackbar 和画布入口 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 设置资料卷 | 纸张动画时长、缓动曲线和任务/资料共享尺寸 |
 | `app/src/main/java/com/easytodo/wang/ui/CalendarPaper.kt` | [日历视图](features/日历视图.md) | 纸堆舞台与窄屏排列、木纹桌面与活页纸外观 | 单字标题、台历月视图、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 中文时间解析、AI任务生成、分步任务与依赖 | 作文纸详情、时间/提醒/重复、草稿上提、步骤、AI 拆解、完成和删除 |
 | `app/src/main/java/com/easytodo/wang/data/time/NaturalTimeParser.kt` | [中文时间解析](features/中文时间解析.md) | 手机端任务列表与编辑 | 中文日期、时刻、提醒和重复词规则 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/Theme.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 木纹桌面与活页纸外观 | 色板、字体和形状 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/PaperVisuals.kt` | [木纹桌面与活页纸外观](features/木纹桌面与活页纸外观.md) | 手机端任务列表与编辑 | 程序化木桌、活页纸、紧凑页眉和控件配色 |
-| `app/src/main/java/com/easytodo/wang/ui/theme/ArchivePaper.kt` | [设置资料卷](features/设置资料卷.md) | 木纹桌面与活页纸外观 | 牛皮纸、四孔、档号、回形针、资料标签、条码和关于页印章 |
+| `app/src/main/java/com/easytodo/wang/ui/theme/ArchivePaper.kt` | [设置资料卷](features/设置资料卷.md) | 木纹桌面与活页纸外观 | 牛皮纸、四孔、档号、回形针、资料标签、条码、预览四孔和关于页印章 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/SettingsVisuals.kt` | [设置资料卷](features/设置资料卷.md) | 木纹桌面与活页纸外观 | 红色分块标记、延伸横线、方格表单和纸片按钮 |

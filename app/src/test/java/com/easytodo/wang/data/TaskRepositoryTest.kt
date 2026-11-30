@@ -259,6 +259,35 @@ class TaskRepositoryTest {
     }
 
     @Test
+    fun incrementalPrerequisitesKeepEveryEdgeAndRemoveOnlyOne() = runBlocking {
+        val storage = InMemoryTaskStorage()
+        val repository = TaskRepository(storage, { 1_000L })
+        val first = repository.addTask("前置一")
+        val second = repository.addTask("前置二")
+        val target = repository.addTask("后置")
+
+        repository.addPrerequisite(target.id, first.id)
+        repository.addPrerequisite(target.id, second.id)
+        repository.addPrerequisite(target.id, second.id)
+        assertEquals(listOf(first.id, second.id), storage.read().first { it.id == target.id }.prerequisiteIds)
+
+        repository.removePrerequisite(target.id, first.id)
+        assertEquals(listOf(second.id), storage.read().first { it.id == target.id }.prerequisiteIds)
+    }
+
+    @Test
+    fun newlyAddedTaskCanBecomeAPrerequisiteImmediately() = runBlocking {
+        val repository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
+        val target = repository.addTask("后置")
+        val added = repository.addTask("画布新建")
+
+        repository.addPrerequisite(target.id, added.id)
+
+        assertEquals(listOf(added.id), repository.tasks.value.first { it.id == target.id }.prerequisiteIds)
+        assertEquals(setOf(added.id, target.id), TaskRelations.connectedComponent(target.id, repository.tasks.value))
+    }
+
+    @Test
     fun deletingParentCascadesThroughNestedSteps() = runBlocking {
         val repository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
         val root = repository.addTask("父任务")

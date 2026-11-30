@@ -203,14 +203,10 @@ fun EasyTodoApp(
                 holidayCalendar = holidayCalendar,
                 canvasLayoutStore = canvasLayoutStore,
                 onCanvasAddTask = { title, onAdded -> viewModel.addTask(title, "", null, onAdded = onAdded) },
-                onCanvasConnect = { targetId, prerequisiteIds -> viewModel.setPrerequisites(targetId, prerequisiteIds) },
+                onCanvasConnect = { targetId: String, prerequisiteId: String -> viewModel.addPrerequisite(targetId, prerequisiteId) },
                 onCanvasDisconnect = { taskId, parentId, prerequisiteId ->
                     if (parentId != null) viewModel.setParent(taskId, null)
-                    if (prerequisiteId != null) {
-                        viewModel.findTask(taskId)?.let { target ->
-                            viewModel.setPrerequisites(target.id, target.prerequisiteIds - prerequisiteId)
-                        }
-                    }
+                    if (prerequisiteId != null) viewModel.removePrerequisite(taskId, prerequisiteId)
                 },
                 onCanvasRemove = viewModel::removeCanvasRelations,
             )

@@ -23,6 +23,7 @@
 - 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。
 - 解析依赖：`TaskEditorScreen` 使用 `NaturalTimeParser` 清理标题并显示提醒/重复提示；保存路径必须同时写入 `TodoTask` 的时间、提醒和重复字段，不能只更新界面状态。
 - 草稿依赖：`TaskEditorScreen` 必须持续上推 `TaskEditorDraft`，舞台的所有关闭入口统一保存；新增关闭方式时不能绕过 `saveAndDismissEditor`。
+- 时间线依赖：`TaskTimelineScreen` 的行序、父子边和前置边共同决定 `RailLayout` 的车道与交叉计数；修改任一侧时必须同步检查图道和点击命中区域。
 
 ## AI 配置与生成模块  `app/src/main/java/com/easytodo/wang/data/ai/`
 
@@ -39,6 +40,9 @@
 - 关键依赖：画布关系通过 `TaskRelations` 校验后写入 `TaskRepository`；移除卡片只清理关系，不删除任务。
 - 代码索引：见 [atlas/features/画布视图.md](../../atlas/features/画布视图.md)
 - 易错点：新增关系边时必须同时更新校验、断开逻辑和移除卡片时的清理；布局字段变化需要保持 canvas-layout.json 兼容。
+- 增量依赖：前置关系追加和删除必须走 Repository 的单条写路径，不能用旧快照整表覆盖，否则会丢失其他前置边。
+- 新建任务依赖：`pendingTasks` 与仓库快照合并后才能立即校验、渲染和计算步骤族；Repository 发布后必须按 ID 清理 pending 状态。
+- 步骤族范围：`scopeTaskIds` 决定步骤族画布的任务集合；`layoutStore=null` 表示只保留会话布局，不能误写全局 canvas-layout.json。
 - 手势依赖：卡片与空白区域的手势必须分层。父容器消费卡片按下或抬手事件会导致拖拽、双击和空白长按失效；修改手势时必须同步检查 INV-010 和画布交互测试。
 
 ## 通知模块  `app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt` 与 `app/src/main/java/com/easytodo/wang/notifications/`

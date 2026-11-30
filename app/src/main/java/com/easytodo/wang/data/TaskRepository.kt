@@ -161,6 +161,32 @@ class TaskRepository(
         return applied
     }
 
+    suspend fun addPrerequisite(id: String, prerequisiteId: String) = mutate { tasks ->
+        val current = tasks.firstOrNull { it.id == id } ?: error("任务不存在")
+        val prerequisiteIds = (current.prerequisiteIds + prerequisiteId).distinct()
+        val errors = TaskRelations.validatePrerequisites(id, prerequisiteIds, tasks)
+        require(errors.isEmpty()) { errors.first() }
+        val now = nowMillis()
+        tasks.map { task ->
+            if (task.id == id && !task.isDeleted) {
+                task.copy(prerequisiteIds = prerequisiteIds, updatedAtMillis = now)
+            } else {
+                task
+            }
+        }
+    }
+
+    suspend fun removePrerequisite(id: String, prerequisiteId: String) = mutate { tasks ->
+        val now = nowMillis()
+        tasks.map { task ->
+            if (task.id == id && !task.isDeleted) {
+                task.copy(prerequisiteIds = task.prerequisiteIds - prerequisiteId, updatedAtMillis = now)
+            } else {
+                task
+            }
+        }
+    }
+
     suspend fun setPrerequisites(id: String, prerequisiteIds: List<String>) = mutate { tasks ->
         val errors = TaskRelations.validatePrerequisites(id, prerequisiteIds, tasks)
         require(errors.isEmpty()) { errors.first() }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.easytodo.wang.data.CanvasLayout
+import com.easytodo.wang.data.CanvasLayoutMath
 import com.easytodo.wang.data.CanvasLayoutStore
 import com.easytodo.wang.data.CanvasPoint
 import com.easytodo.wang.data.TaskRelations
@@ -87,7 +90,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.random.Random
 
 private val CanvasCardWidth = 118.5.dp
 private val CanvasCardHeight = 58.5.dp
@@ -219,15 +221,17 @@ fun CanvasPreview(cardCount: Int) {
 @Composable
 fun CanvasPaper(
     allTasks: List<TodoTask>,
-    layoutStore: CanvasLayoutStore,
+    layoutStore: CanvasLayoutStore?,
+    scopeTaskIds: Set<String>? = null,
     onEdit: (TodoTask) -> Unit,
     onAddTask: (String, (TodoTask) -> Unit) -> Unit,
-    onConnect: (String, List<String>) -> Unit,
+    onConnect: (String, String) -> Unit,
     onDisconnect: (String, String?, String?) -> Unit,
     onRemove: (String, Set<String>) -> Unit,
     onMessage: (String) -> Unit,
     onSwipeBack: () -> Unit = {},
     onCardCountChange: (Int) -> Unit = {},
+    headerActions: @Composable RowScope.() -> Unit = {},
 ) {
     var layout by remember { mutableStateOf(CanvasLayout()) }
     var loaded by remember { mutableStateOf(false) }
@@ -237,53 +241,63 @@ fun CanvasPaper(
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var boardSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
-    val tasksById = allTasks.filterNot { it.isDeleted }.associateBy { it.id }
+    val canvasTasks = scopeTaskIds?.let { scope ->
+        allTasks.filterNot { it.isDeleted || (it.id !in scope && it.id !in layout.cards) }
+    } ?: allTasks
+    val tasksById = canvasTasks.filterNot { it.isDeleted }.associateBy { it.id }
     val latestTasks by rememberUpdatedState(allTasks)
-    val placedTasks = layout.cards.keys.mapNotNull(tasksById::get)
+    val latestCanvasTasks by rememberUpdatedState(canvasTasks)
+    val pendingTasks = remember { mutableStateMapOf<String, TodoTask>() }
+    val knownTasks = (tasksById + pendingTasks).values.toList()
+    val placedTasks = layout.cards.keys.mapNotNull { id -> knownTasks.firstOrNull { it.id == id } }
     LaunchedEffect(placedTasks.size) { onCardCountChange(placedTasks.size) }
 
-    LaunchedEffect(layoutStore) {
-        layout = layoutStore.load()
+    LaunchedEffect(layoutStore, scopeTaskIds) {
+        val stored = layoutStore?.load() ?: CanvasLayout()
+        val scoped = scopeTaskIds?.takeIf { it.isNotEmpty() }?.let { scope ->
+            val initial = if (stored.cards.isEmpty()) {
+                CanvasLayout(cards = CanvasLayoutMath.reset(TaskRelations.stepFamily(scope.first(), allTasks), 0f, 0f).cards)
+            } else stored
+            initial.copy(cards = initial.cards.filterKeys { it in scope })
+        } ?: stored
+        layout = scoped.copy(cards = scoped.cards + layout.cards.filterKeys { it in pendingTasks })
         loaded = true
     }
     LaunchedEffect(layout, loaded) {
         if (!loaded) return@LaunchedEffect
         delay(300)
-        layoutStore.save(layout)
+        layoutStore?.save(layout)
     }
     LaunchedEffect(allTasks.map { it.id to it.isDeleted }, loaded) {
-        if (loaded) layout = layout.copy(cards = layout.cards.filterKeys { id -> tasksById[id] != null })
+        if (!loaded) return@LaunchedEffect
+        pendingTasks.keys.removeAll { id -> latestTasks.any { it.id == id && !it.isDeleted } }
+        layout = layout.copy(cards = layout.cards.filterKeys { id -> latestCanvasTasks.any { it.id == id } || id in pendingTasks })
     }
 
     fun placeFamily(task: TodoTask, anchor: Offset) {
-        val familyTasks = (latestTasks + task).distinctBy { it.id }
+        val familyTasks = (latestCanvasTasks + pendingTasks.values + task).distinctBy { it.id }
         val family = TaskRelations.stepFamily(task.id, familyTasks)
         val activeTasks = familyTasks.filterNot { it.isDeleted }.associateBy { it.id }
         val next = layout.cards.toMutableMap()
-        val zoom = layout.zoom
-        val minX = -layout.pan.x / zoom
-        val minY = -layout.pan.y / zoom
-        val maxX = minX + boardSize.width / density.density / zoom - CanvasCardWidth.value
-        val maxY = minY + boardSize.height / density.density / zoom - CanvasCardHeight.value
-        var slot = 0
-        family.forEach { id ->
-            if (id !in next && activeTasks.containsKey(id)) {
-                next[id] = CanvasPoint(
-                    (anchor.x + (slot % 3) * 190f).coerceIn(minX + 2f, maxOf(minX + 2f, maxX - 2f)),
-                    (anchor.y + 104f + (slot / 3) * 104f).coerceIn(minY + 2f, maxOf(minY + 2f, maxY - 2f)),
-                )
-                slot++
-            }
-        }
+        pendingTasks[task.id] = task
+        val idsToPlace = family.filter { it !in next && activeTasks.containsKey(it) }
+        next.putAll(CanvasLayoutMath.placeNewCards(
+            ids = idsToPlace,
+            existing = next,
+            anchor = CanvasPoint(anchor.x, anchor.y),
+            viewportWidth = boardSize.width / density.density,
+            viewportHeight = boardSize.height / density.density,
+            pan = layout.pan,
+            zoom = layout.zoom,
+        ))
         layout = layout.copy(cards = next)
     }
 
     fun visibleCenter(): Offset {
         val zoom = layout.zoom
-        val jitter = Offset(Random.nextInt(-25, 26).toFloat(), Random.nextInt(-20, 21).toFloat())
         return Offset(
-            (boardSize.width / 2f - layout.pan.x * density.density) / zoom / density.density - 79f + jitter.x,
-            (boardSize.height / 2f - layout.pan.y * density.density) / zoom / density.density - 28f + jitter.y,
+            (boardSize.width / 2f - layout.pan.x * density.density) / zoom / density.density - CanvasCardWidth.value / 2f,
+            (boardSize.height / 2f - layout.pan.y * density.density) / zoom / density.density - CanvasCardHeight.value / 2f,
         )
     }
 
@@ -302,9 +316,11 @@ fun CanvasPaper(
 
     fun requestConnection(fromId: String, toId: String) {
         if (fromId == toId) return
-        val target = tasksById[toId]
+        val latestById = (latestTasks + pendingTasks.values).associateBy { it.id }
+        val target = latestById[toId] ?: tasksById[toId]
         val prerequisiteIds = (target?.prerequisiteIds.orEmpty() + fromId).distinct()
-        val validationError = TaskRelations.validatePrerequisites(toId, prerequisiteIds, allTasks).firstOrNull()
+        val validationTasks = latestTasks + pendingTasks.values
+        val validationError = TaskRelations.validatePrerequisites(toId, prerequisiteIds, validationTasks).firstOrNull()
         if (validationError != null) {
             onMessage(validationError)
             return
@@ -312,14 +328,14 @@ fun CanvasPaper(
         if (TaskRelations.timeOrderConflicts(toId, listOf(fromId), allTasks).isNotEmpty()) {
             pendingConnection = fromId to toId
         } else {
-            onConnect(toId, prerequisiteIds)
+            onConnect(toId, fromId)
         }
     }
 
     @Composable
     fun Board(modifier: Modifier) {
         CanvasBoard(
-            allTasks = allTasks,
+            allTasks = canvasTasks,
             layout = layout,
             selectedIds = selectedIds,
             onLayout = { layout = it },
@@ -334,7 +350,7 @@ fun CanvasPaper(
     }
 
     Column(modifier = Modifier.fillMaxSize().testTag("canvas-paper")) {
-        CanvasHeader(placedTasks.size)
+        CanvasHeader(placedTasks.size, headerActions)
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -352,16 +368,9 @@ fun CanvasPaper(
             }
             TextButton(
                 onClick = {
-                    val next = layout.cards.toMutableMap()
                     val width = boardSize.width / density.density
                     val height = boardSize.height / density.density
-                    placedTasks.forEachIndexed { index, task ->
-                        next[task.id] = CanvasPoint(
-                            (24f + (index % 3) * 190f).coerceIn(4f, maxOf(4f, width - CanvasCardWidth.value - 6f)),
-                            (30f + (index / 3) * 100f).coerceIn(4f, maxOf(4f, height - CanvasCardHeight.value - 6f)),
-                        )
-                    }
-                    layout = CanvasLayout(cards = next)
+                    layout = CanvasLayoutMath.reset(placedTasks.map { it.id }, width, height)
                     selectedIds = emptySet()
                 },
                 modifier = Modifier.height(34.dp)
@@ -431,15 +440,14 @@ fun CanvasPaper(
     }
 
     pendingConnection?.let { (fromId, toId) ->
-        val to = tasksById[toId]
-        val conflicts = TaskRelations.timeOrderConflicts(toId, listOf(fromId), allTasks)
+        val conflicts = TaskRelations.timeOrderConflicts(toId, listOf(fromId), latestTasks)
         AlertDialog(
             onDismissRequest = { pendingConnection = null },
             title = { Text("时间顺序冲突") },
             text = { Text(conflicts.joinToString("\n")) },
             confirmButton = {
                 TextButton(onClick = {
-                    onConnect(toId, (to?.prerequisiteIds.orEmpty() + fromId).distinct())
+                    onConnect(toId, fromId)
                     pendingConnection = null
                 }) { Text("强制连线") }
             },
@@ -505,13 +513,14 @@ private fun CanvasPickerDialog(
 }
 
 @Composable
-private fun CanvasHeader(taskCount: Int) {
+private fun CanvasHeader(taskCount: Int, headerActions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().height(64.dp).background(Color(0xFF637F97)).padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("画", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Black, style = MaterialTheme.typography.displaySmall, color = EasyTodoColors.PaperText)
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text("画布", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = EasyTodoColors.PaperText)
             Text("连线表达先后", style = MaterialTheme.typography.labelSmall, color = Color(0xE6F5F0EA))
         }
+        headerActions()
         Text("$taskCount 张", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.PaperText)
     }
 }
@@ -604,14 +613,16 @@ private fun CanvasBoard(
                 }
 
                 val worldDown = toWorld(down.position)
-                val edge = edgeAt(worldDown)
-                if (edge != null) {
-                    mode = "edge"
-                    hitEdge = edge
-                } else if (hitCard(worldDown) != null) {
+                if (hitCard(worldDown) != null) {
                     mode = "idle"
                 } else {
-                    mode = "pending"
+                    val edge = edgeAt(worldDown)
+                    if (edge != null) {
+                        mode = "edge"
+                        hitEdge = edge
+                    } else {
+                        mode = "pending"
+                    }
                 }
 
                 while (mode != "idle") {
@@ -676,8 +687,12 @@ private fun CanvasBoard(
                     }
                     "swipeBack" -> currentSwipeBack()
                     "edge" -> {
-                        val edge = hitEdge ?: currentEdges.lastOrNull { edgeAt(worldUp) == it }
-                        edge?.let { onDisconnect(it.to, if (it.parent) it.from else null, if (!it.parent) it.from else null) }
+                        val isTap = totalDrag.getDistance() <= viewConfiguration.touchSlop &&
+                            SystemClock.uptimeMillis() - downTime < viewConfiguration.longPressTimeoutMillis
+                        if (isTap) {
+                            val edge = hitEdge ?: currentEdges.lastOrNull { edgeAt(worldUp) == it }
+                            edge?.let { onDisconnect(it.to, if (it.parent) it.from else null, if (!it.parent) it.from else null) }
+                        }
                     }
                     "marquee" -> {
                         val rect = marquee
@@ -806,9 +821,7 @@ private fun CanvasBoard(
                     }
                     Box(
                         modifier = Modifier.align(Alignment.CenterEnd)
-                            .size((16 * layout.zoom).dp)
-                            .background(EasyTodoColors.Brass, CircleShape)
-                            .border(1.5.dp, EasyTodoColors.Paper, CircleShape)
+                            .size((30 * layout.zoom).dp)
                             .pointerInput(task.id) {
                                 var world = Offset.Zero
                                 detectDragGestures(
@@ -839,7 +852,14 @@ private fun CanvasBoard(
                                 )
                             }
                             .testTag("canvas-port-${task.id}"),
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier.size((16 * layout.zoom).dp)
+                                .background(EasyTodoColors.Brass, CircleShape)
+                                .border(1.5.dp, EasyTodoColors.Paper, CircleShape),
+                        )
+                    }
                 }
             }
         }

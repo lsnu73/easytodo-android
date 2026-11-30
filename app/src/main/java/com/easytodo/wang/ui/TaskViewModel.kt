@@ -109,6 +109,20 @@ class TaskViewModel(
         viewModelScope.launch { onAdded(repository.addTask(title, note, dueAtMillis, reminder, recurrence)) }
     }
 
+    fun addPrerequisite(id: String, prerequisiteId: String, onError: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                repository.addPrerequisite(id, prerequisiteId)
+            } catch (error: IllegalArgumentException) {
+                onError(error.message ?: "连线无效")
+            }
+        }
+    }
+
+    fun removePrerequisite(id: String, prerequisiteId: String) {
+        viewModelScope.launch { repository.removePrerequisite(id, prerequisiteId) }
+    }
+
     fun setPrerequisites(id: String, prerequisiteIds: List<String>, onError: (String) -> Unit = {}) {
         viewModelScope.launch {
             try {

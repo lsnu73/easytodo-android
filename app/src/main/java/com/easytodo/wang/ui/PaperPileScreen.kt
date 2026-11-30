@@ -50,6 +50,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -85,6 +87,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -111,9 +116,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private val TopBarActionSize = 36.dp
-private const val MobileCascadeLeft = 0.20f
+private const val MobileCascadeLeft = 0.12f
 private const val MobileCascadeWidth = 0.80f
-private const val MobileCascadePreviousLeft = 0.05f
+private const val MobileCascadePreviousLeft = 0.02f
 private const val MobileCascadeRootOffset = 0.10f
 private const val MobileCascadeRootDeepOffset = 0.30f
 
@@ -153,7 +158,7 @@ fun PaperPileScreen(
     holidayCalendar: HolidayCalendar? = null,
     canvasLayoutStore: CanvasLayoutStore? = null,
     onCanvasAddTask: (String, (TodoTask) -> Unit) -> Unit = { _, _ -> },
-    onCanvasConnect: (String, List<String>) -> Unit = { _, _ -> },
+    onCanvasConnect: (String, String) -> Unit = { _, _ -> },
     onCanvasDisconnect: (String, String?, String?) -> Unit = { _, _, _ -> },
     onCanvasRemove: (String, Set<String>) -> Unit = { _, _ -> },
     onSettingsSection: (SettingsSection) -> Unit = {},
@@ -170,7 +175,7 @@ fun PaperPileScreen(
     LaunchedEffect(state.query, backgroundObscured) { selectedSearchIndex = 0 }
     aiMessage?.let { message ->
         LaunchedEffect(message) {
-            val result = snackbarHostState.showSnackbar(message, actionLabel = if (!message.contains("AI 已")) "AI 设置" else null)
+            val result = snackbarHostState.showSnackbar(message, actionLabel = if (!message.contains("AI 已")) "AI 设置" else null, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) onOpenAiSettings()
             onAiMessageConsumed()
         }
@@ -259,7 +264,13 @@ fun PaperPileScreen(
                 ),
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.testTag("snackbar-host"),
+                snackbar = { data -> GhostSnackbar(data) }
+            )
+        },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             Box(
@@ -292,11 +303,11 @@ fun PaperPileScreen(
                     onEditorDismiss = onEditorDismiss,
                     onUndoDelete = { task ->
                         coroutineScope.launch {
-                            val result = snackbarHostState.showSnackbar("已移到回收站", actionLabel = "撤销")
+                            val result = snackbarHostState.showSnackbar("已移到回收站", actionLabel = "撤销", duration = SnackbarDuration.Long)
                             if (result == SnackbarResult.ActionPerformed) onRestore(task)
                         }
                     },
-                    onMessage = { message -> coroutineScope.launch { snackbarHostState.showSnackbar(message) } },
+                    onMessage = { message -> coroutineScope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) } },
                     holidayCalendar = holidayCalendar,
                     canvasLayoutStore = canvasLayoutStore,
                     onCanvasAddTask = onCanvasAddTask,
@@ -496,7 +507,7 @@ private fun PaperPileStage(
     holidayCalendar: HolidayCalendar?,
     canvasLayoutStore: CanvasLayoutStore?,
     onCanvasAddTask: (String, (TodoTask) -> Unit) -> Unit,
-    onCanvasConnect: (String, List<String>) -> Unit,
+    onCanvasConnect: (String, String) -> Unit,
     onCanvasDisconnect: (String, String?, String?) -> Unit,
     onCanvasRemove: (String, Set<String>) -> Unit,
 ) {
@@ -708,27 +719,39 @@ private fun PaperPileStage(
             }
         }
         timelineTask?.let { timeline ->
+            var timelineCanvasMode by remember(timeline.id) { mutableStateOf(false) }
             val progress = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
                 if (duration > 0) progress.animateTo(1f, tween(duration, easing = PaperMotionEasing)) else progress.snapTo(1f)
             }
             val targetX = if (editorOpen && narrow) stageWidth * MobileCascadePreviousLeft else detailX
             val timelineX = closedX + (targetX - closedX) * progress.value
-            PaperSheet(
-                modifier = Modifier.offset { IntOffset(timelineX.roundToPx(), detailY.roundToPx()) }
-                    .rotate(10f + (1.1f - 10f) * progress.value)
-                    .alpha(progress.value).zIndex(if (editorOpen) 38f else 40f)
-                    .onBlankPaperTap(!editorOpen, ::closeTopPaper)
-                    .testTag("timeline-cascade-paper").width(detailWidth).height(detailHeight),
-                pitch = 0.dp,
-            ) {
+            val timelineContent: @Composable ColumnScope.() -> Unit = {
                 TaskTimelineScreen(
                     task = timeline,
                     allTasks = state.allTasks,
                     onEdit = onTimelineEdit,
                     onToggle = onToggle,
                     onDismiss = ::closeTopPaper,
+                    canvasLayoutStore = canvasLayoutStore,
+                    onCanvasAddTask = onCanvasAddTask,
+                    onCanvasConnect = onCanvasConnect,
+                    onCanvasDisconnect = onCanvasDisconnect,
+                    onCanvasRemove = onCanvasRemove,
+                    onMessage = onMessage,
+                    canvasMode = timelineCanvasMode,
+                    onCanvasModeChange = { timelineCanvasMode = it },
                 )
+            }
+            val timelineModifier = Modifier.offset { IntOffset(timelineX.roundToPx(), detailY.roundToPx()) }
+                .rotate(if (timelineCanvasMode) 0f else 10f + (1.1f - 10f) * progress.value)
+                .alpha(progress.value).zIndex(if (editorOpen) 38f else 40f)
+                .onBlankPaperTap(!editorOpen, ::closeTopPaper)
+                .testTag("timeline-cascade-paper").width(detailWidth).height(detailHeight)
+            if (timelineCanvasMode) {
+                CanvasPaperSurface(modifier = timelineModifier.testTag("timeline-canvas-surface"), content = timelineContent)
+            } else {
+                PaperSheet(modifier = timelineModifier, pitch = 0.dp, content = timelineContent)
             }
         }
         if (editorOpen) {
@@ -763,6 +786,31 @@ private fun PaperPileStage(
                 )
             }
         }
+        }
+    }
+}
+
+@Composable
+internal fun GhostSnackbar(data: SnackbarData) {
+    Row(
+        modifier = Modifier.testTag("ghost-snackbar")
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(4.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = data.visuals.message,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+        )
+        data.visuals.actionLabel?.let { label ->
+            TextButton(onClick = data::performAction, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Text(label, color = MaterialTheme.colorScheme.inversePrimary)
+            }
         }
     }
 }
@@ -843,7 +891,7 @@ private fun TaskPaperContent(
     holidayCalendar: HolidayCalendar?,
     canvasLayoutStore: CanvasLayoutStore?,
     onCanvasAddTask: (String, (TodoTask) -> Unit) -> Unit,
-    onCanvasConnect: (String, List<String>) -> Unit,
+    onCanvasConnect: (String, String) -> Unit,
     onCanvasDisconnect: (String, String?, String?) -> Unit,
     onCanvasRemove: (String, Set<String>) -> Unit,
     editorTask: TodoTask?,
