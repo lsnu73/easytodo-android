@@ -82,6 +82,9 @@ import com.easytodo.wang.data.TodoTask
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import android.os.SystemClock
 import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -270,7 +273,7 @@ fun CanvasPaper(
     }
     LaunchedEffect(allTasks.map { it.id to it.isDeleted }, loaded) {
         if (!loaded) return@LaunchedEffect
-        pendingTasks.keys.removeAll { id -> latestTasks.any { it.id == id && !it.isDeleted } }
+        pendingTasks.keys.removeAll { id -> latestTasks.any { it.id == id } }
         layout = layout.copy(cards = layout.cards.filterKeys { id -> latestCanvasTasks.any { it.id == id } || id in pendingTasks })
     }
 
@@ -747,6 +750,10 @@ private fun CanvasBoard(
             }
             val executable = !task.isCompleted && blocked == 0
             val selected = task.id in selectedIds
+            val dueText = task.dueAtMillis?.let {
+                Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern("M/d HH:mm"))
+            }
             Card(
                 modifier = Modifier.offset { IntOffset(((position.x * layout.zoom + layout.pan.x) * density.density).roundToInt(), ((position.y * layout.zoom + layout.pan.y) * density.density).roundToInt()) }
                     .width((CanvasCardWidth.value * layout.zoom).dp)
@@ -817,7 +824,13 @@ private fun CanvasBoard(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(status, style = MaterialTheme.typography.labelSmall, color = if (blocked > 0) EasyTodoColors.Ink3 else EasyTodoColors.Green)
+                        Text(
+                            text = dueText?.let { "$it · $status" } ?: status,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (blocked > 0 || task.isCompleted) EasyTodoColors.Ink3 else EasyTodoColors.Green,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     Box(
                         modifier = Modifier.align(Alignment.CenterEnd)
