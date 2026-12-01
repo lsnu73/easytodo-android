@@ -752,6 +752,142 @@ class PaperInteractionTest {
     }
 
     @Test
+    fun detailCascadeSwipeSavesDetailDraft() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.easytodo.wang.EasyTodoApplication
+        val suffix = System.currentTimeMillis().toString()
+        val title = "两层滑动$suffix"
+        val task = runBlocking {
+            application.taskRepository.addTask(title, dueAtMillis = System.currentTimeMillis())
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+        clickText(title)
+        composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
+        val editedTitle = "两层已保存$suffix"
+        composeRule.onNodeWithTag("task-title-input").performTextReplacement(editedTitle)
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runBlocking {
+                application.taskRepository.tasks.value.firstOrNull { it.id == task.id }?.title
+            } == editedTitle
+        }
+        composeRule.onNodeWithText(editedTitle).assertExists()
+        cleanupTasksWithSuffix(suffix)
+    }
+
+    @Test
+    fun timelineCascadeSwipeSavesDetailDraft() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.easytodo.wang.EasyTodoApplication
+        val suffix = System.currentTimeMillis().toString()
+        val prerequisiteTitle = "滑动前置$suffix"
+        val dependentTitle = "滑动后置$suffix"
+        val prerequisite = runBlocking {
+            val first = application.taskRepository.addTask(prerequisiteTitle, dueAtMillis = System.currentTimeMillis())
+            val second = application.taskRepository.addTask(dependentTitle)
+            application.taskRepository.setPrerequisites(second.id, listOf(first.id))
+            first
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(prerequisiteTitle).fetchSemanticsNodes().isNotEmpty()
+        }
+        clickText(prerequisiteTitle)
+        composeRule.onNodeWithTag("timeline-paper").assertIsDisplayed()
+        clickText("1. $prerequisiteTitle")
+        composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
+        val editedTitle = "滑动已保存$suffix"
+        composeRule.onNodeWithTag("task-title-input").performTextReplacement(editedTitle)
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("timeline-paper").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runBlocking {
+                application.taskRepository.tasks.value.firstOrNull { it.id == prerequisite.id }?.title
+            } == editedTitle
+        }
+        composeRule.onNodeWithText("1. $editedTitle").assertExists()
+        cleanupTasksWithSuffix(suffix)
+    }
+
+    @Test
+    fun calendarDayCascadeSwipeSavesDetailDraft() {
+        clickDescription("添加任务")
+        val suffix = System.currentTimeMillis().toString()
+        val title = "日历滑动$suffix"
+        composeRule.onNodeWithTag("task-title-input").performTextInput("明天下午3点$title")
+        clickText("保存")
+        clickTag("paper-preview-CALENDAR")
+        val tomorrow = LocalDate.now().plusDays(1)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("calendar-day-$tomorrow").fetchSemanticsNodes().isNotEmpty()
+        }
+        clickTag("calendar-day-$tomorrow")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("day-paper").fetchSemanticsNodes().isNotEmpty()
+        }
+        clickText(title)
+        composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
+        val editedTitle = "日历已保存$suffix"
+        composeRule.onNodeWithTag("task-title-input").performTextReplacement(editedTitle)
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("day-paper").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(editedTitle).fetchSemanticsNodes().isNotEmpty()
+        }
+        cleanupTasksWithSuffix(suffix)
+    }
+
+    @Test
+    fun calendarTimelineCascadeSwipeSavesDetailDraft() {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.easytodo.wang.EasyTodoApplication
+        val suffix = System.currentTimeMillis().toString()
+        val prerequisiteTitle = "四层前置$suffix"
+        val dependentTitle = "四层后置$suffix"
+        val tomorrow = LocalDate.now().plusDays(1)
+        val dueAtMillis = tomorrow.atTime(15, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val prerequisite = runBlocking {
+            val first = application.taskRepository.addTask(prerequisiteTitle, dueAtMillis = dueAtMillis)
+            val second = application.taskRepository.addTask(dependentTitle)
+            application.taskRepository.setPrerequisites(second.id, listOf(first.id))
+            first
+        }
+        clickTag("paper-preview-CALENDAR")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("calendar-day-$tomorrow").fetchSemanticsNodes().isNotEmpty()
+        }
+        clickTag("calendar-day-$tomorrow")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("day-paper").fetchSemanticsNodes().isNotEmpty()
+        }
+        clickText(prerequisiteTitle)
+        composeRule.onNodeWithTag("timeline-paper").assertIsDisplayed()
+        clickText("1. $prerequisiteTitle")
+        composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
+        val editedTitle = "四层已保存$suffix"
+        composeRule.onNodeWithTag("task-title-input").performTextReplacement(editedTitle)
+        composeRule.onRoot().performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("editor-paper").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("timeline-paper").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            runBlocking {
+                application.taskRepository.tasks.value.firstOrNull { it.id == prerequisite.id }?.title
+            } == editedTitle
+        }
+        composeRule.onNodeWithText("1. $editedTitle").assertExists()
+        cleanupTasksWithSuffix(suffix)
+    }
+
+    @Test
     fun permissionDocumentOffersNotificationBatteryAndAutoStartControls() {
         composeRule.onNodeWithTag("settings-button").performClick()
         composeRule.onNodeWithTag("settings-paper-PERMISSIONS", useUnmergedTree = true).performClick()
@@ -765,6 +901,15 @@ class PaperInteractionTest {
 
     private fun boundsOf(tag: String): Rect =
         composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    private fun cleanupTasksWithSuffix(suffix: String) {
+        val application = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.easytodo.wang.EasyTodoApplication
+        runBlocking {
+            application.taskRepository.tasks.value
+                .filter { !it.isDeleted && suffix in it.title }
+                .forEach { application.taskRepository.deleteTask(it.id) }
+        }
+    }
 
     private fun clickTag(tag: String) {
         composeRule.onNodeWithTag(tag, useUnmergedTree = true).performSemanticsAction(SemanticsActions.OnClick)
