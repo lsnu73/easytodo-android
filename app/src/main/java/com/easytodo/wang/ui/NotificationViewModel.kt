@@ -99,6 +99,14 @@ class NotificationViewModel(
         }
     }
 
+    fun deleteWithTask(notification: AppNotification) {
+        viewModelScope.launch {
+            notification.taskId?.let { taskRepository.deleteTask(it) }
+            notificationRepository.delete(notification.id)
+            onNotificationHandled(notification)
+        }
+    }
+
     fun completeTask(id: String, notification: AppNotification? = null) {
         viewModelScope.launch {
             taskRepository.setCompleted(id, true)
@@ -172,6 +180,7 @@ internal suspend fun scanTaskNotifications(
                     title = task.title,
                     message = "任务已逾期，请尽快处理。",
                     taskId = task.id,
+                    dueAtMillis = dueAt,
                     sourceKey = "overdue:${task.id}:$dueDate",
                     action = NotificationAction("完成任务", NotificationActionKind.COMPLETE_TASK, task.id),
                 )?.let(published::add)
@@ -180,6 +189,7 @@ internal suspend fun scanTaskNotifications(
                     title = task.title,
                     message = "任务今天到期。",
                     taskId = task.id,
+                    dueAtMillis = dueAt,
                     sourceKey = "due:${task.id}:$dueDate",
                     action = NotificationAction("完成任务", NotificationActionKind.COMPLETE_TASK, task.id),
                 )?.let(published::add)
@@ -194,6 +204,7 @@ internal suspend fun scanTaskNotifications(
                 title = task.title,
                 message = "任务提醒，计划时间 $reminderTime。",
                 taskId = task.id,
+                dueAtMillis = dueAt,
                 sourceKey = "reminder:${task.id}:$reminderAt",
                 action = NotificationAction("查看任务", NotificationActionKind.OPEN_TASK, task.id),
             )?.let(published::add)

@@ -1,8 +1,6 @@
 package com.easytodo.wang
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.filterToOne
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -56,11 +54,48 @@ class NotificationCenterScreenTest {
                 }
             }
 
-            composeRule.onNodeWithText(task.title).performClick()
-            composeRule.onNodeWithText("任务今天到期。").assertIsDisplayed()
-            composeRule.onNodeWithText("完成任务").performClick()
+            composeRule.onNodeWithText("待办到期").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText("任务今天到期。", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("完成代办").performClick()
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 taskRepository.tasks.value.single().isCompleted
+            }
+        }
+    }
+
+    @Test
+    fun envelopeDeleteRemovesNotificationAndItsTask() {
+        runBlocking {
+            val taskRepository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
+            val task = taskRepository.addTask("待删除任务")
+            val notificationRepository = NotificationRepository(InMemoryNotificationStorage(), { 1_000L })
+            notificationRepository.publish(
+                kind = NotificationKind.OVERDUE,
+                title = task.title,
+                message = "任务已逾期，请尽快处理。",
+                taskId = task.id,
+                sourceKey = "overdue:${task.id}:2026-11-28",
+            )
+            val viewModel = NotificationViewModel(taskRepository, notificationRepository, { 1_000L }, ZoneId.of("UTC"))
+
+            composeRule.setContent {
+                EasyTodoTheme {
+                    NotificationCenterScreen(viewModel, onDismiss = {}, onOpenTask = {})
+                }
+            }
+
+            composeRule.onNodeWithText("待办逾期").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText("删除").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("删除").performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                notificationRepository.notifications.value.isEmpty()
+            }
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                taskRepository.tasks.value.single().isDeleted
             }
         }
     }
@@ -72,7 +107,7 @@ class NotificationCenterScreenTest {
             val notificationRepository = NotificationRepository(InMemoryNotificationStorage(), { 1_000L })
             notificationRepository.publish(NotificationKind.MILESTONE, "未读通知", "未读内容", sourceKey = "unread")
             val readId = notificationRepository.publish(
-                NotificationKind.MILESTONE,
+                NotificationKind.TODO_DUE,
                 "已读通知",
                 "已读内容",
                 sourceKey = "read",
@@ -90,10 +125,10 @@ class NotificationCenterScreenTest {
             composeRule.onAllNodesWithText("未读 1").assertCountEquals(1)
             val readBounds = composeRule.onNodeWithText("全部已读").fetchSemanticsNode().boundsInRoot
             val clearBounds = composeRule.onNodeWithText("清空通知").fetchSemanticsNode().boundsInRoot
-            assertTrue(clearBounds.top > readBounds.bottom)
+            assertTrue(clearBounds.left > readBounds.right)
             composeRule.onNodeWithText("未读 1").performClick()
-            composeRule.onNodeWithText("未读通知").assertIsDisplayed()
-            assertTrue(composeRule.onAllNodesWithText("已读通知").fetchSemanticsNodes().isEmpty())
+            composeRule.onNodeWithText("里程碑").assertIsDisplayed()
+            assertTrue(composeRule.onAllNodesWithText("待办到期").fetchSemanticsNodes().isEmpty())
             composeRule.onNodeWithText("清空通知").performClick()
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 notificationRepository.notifications.value.isEmpty()
@@ -110,7 +145,7 @@ class NotificationCenterScreenTest {
         runBlocking {
             val taskRepository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
             val notificationRepository = NotificationRepository(InMemoryNotificationStorage(), { 1_000L })
-            notificationRepository.publish(NotificationKind.MILESTONE, "模型配置完成", "服务商连接成功", sourceKey = "match")
+            notificationRepository.publish(NotificationKind.TODO_DUE, "模型配置完成", "服务商连接成功", sourceKey = "match")
             notificationRepository.publish(NotificationKind.MILESTONE, "每日记录", "今天没有安排", sourceKey = "other")
             val viewModel = NotificationViewModel(taskRepository, notificationRepository, { 1_000L }, ZoneId.of("UTC"))
             composeRule.setContent {
@@ -121,8 +156,8 @@ class NotificationCenterScreenTest {
             composeRule.onNodeWithTag("notification-settings-button").assertExists()
             composeRule.onAllNodesWithContentDescription("消息").assertCountEquals(2)
             composeRule.onNodeWithTag("notification-search").performTextInput("服务商")
-            composeRule.onNodeWithText("模型配置完成").assertIsDisplayed()
-            assertTrue(composeRule.onAllNodesWithText("每日记录").fetchSemanticsNodes().isEmpty())
+            composeRule.onNodeWithText("待办到期").assertIsDisplayed()
+            assertTrue(composeRule.onAllNodesWithText("里程碑").fetchSemanticsNodes().isEmpty())
         }
     }
 }

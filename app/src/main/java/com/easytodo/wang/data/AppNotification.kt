@@ -37,6 +37,7 @@ data class AppNotification(
     val occurredAtMillis: Long,
     val isRead: Boolean = false,
     val taskId: String? = null,
+    val dueAtMillis: Long? = null,
     val sourceKey: String? = null,
     val action: NotificationAction? = null,
     val isDismissed: Boolean = false,

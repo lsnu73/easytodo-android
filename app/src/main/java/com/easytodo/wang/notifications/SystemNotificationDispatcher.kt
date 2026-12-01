@@ -49,12 +49,20 @@ internal class SystemNotificationDispatcher(
 
     suspend fun display(notification: AppNotification, forceSystemNotification: Boolean = false): Boolean {
         val current = notificationRepository.notifications.value.firstOrNull { it.id == notification.id } ?: notification
+        val reminder = usesSystemPopup(current.kind)
+        // 只有提醒类走系统弹窗；其余类型仅保留在应用内通知中心。
+        if (!reminder && !forceSystemNotification) {
+            if (!current.systemNotificationSuppressed) {
+                notificationRepository.markSystemNotificationSuppressed(current.id)
+            }
+            return false
+        }
         if (current.systemNotificationSuppressed && !forceSystemNotification) return false
-        if (isAppInForeground() && !forceSystemNotification) {
+        if (isAppInForeground() && !forceSystemNotification && !reminder) {
             notificationRepository.markSystemNotificationSuppressed(current.id)
             return false
         }
-        val instant = forceSystemNotification || loadInstantSetting()
+        val instant = forceSystemNotification || reminder || loadInstantSetting()
         val task = current.taskId?.let { id ->
             taskRepository.tasks.value.firstOrNull { it.id == id }
         }
@@ -68,7 +76,8 @@ internal class SystemNotificationDispatcher(
         val displayed = presenter.post(current, instant, task)
         if (displayed) {
             notificationRepository.markSystemNotificationPosted(current.id)
-            if (instant) notificationRepository.markRead(current.id)
+            // 提醒类不自动标记已读，未处理时继续留在应用内通知中心。
+            if (instant && !reminder) notificationRepository.markRead(current.id)
         }
         return displayed
     }

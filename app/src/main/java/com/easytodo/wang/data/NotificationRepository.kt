@@ -35,6 +35,7 @@ class NotificationRepository(
         title: String,
         message: String,
         taskId: String? = null,
+        dueAtMillis: Long? = null,
         sourceKey: String? = null,
         action: NotificationAction? = null,
     ): AppNotification? = withLoadedLock {
@@ -50,6 +51,7 @@ class NotificationRepository(
             message = message,
             occurredAtMillis = now,
             taskId = taskId,
+            dueAtMillis = dueAtMillis,
             sourceKey = sourceKey,
             action = action,
             systemNotificationPosted = false,
@@ -89,6 +91,16 @@ class NotificationRepository(
             nowMillis(),
         ).distinctBy { it.id }
         persist(emptyList(), updatedDismissed)
+    }
+
+    suspend fun delete(id: String) = withLoadedLock {
+        val target = mutableNotifications.value.firstOrNull { it.id == id } ?: return@withLoadedLock
+        val visible = mutableNotifications.value.filterNot { it.id == id }
+        val updatedDismissed = prune(
+            dismissedNotifications + target.copy(isDismissed = true),
+            nowMillis(),
+        ).distinctBy { it.id }
+        persist(visible, updatedDismissed)
     }
 
     suspend fun pruneExpired() = withLoadedLock {

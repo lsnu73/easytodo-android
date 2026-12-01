@@ -32,4 +32,8 @@
 | 应用前台 | 「软件页面内」「应用打开时」 | `app/src/main/java/com/easytodo/wang/AppForeground.kt:3` 的 `AppForeground` | 当前进程是否有可见 Activity 的状态，用于通知前后台分流 | 通知中心页面是否打开 |
 | 编辑草稿 | 「还没保存的内容」「自动保存」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:85` 的 `TaskEditorDraft` | 编辑纸当前字段的快照，关闭入口统一保存 | 已持久化任务 |
 | 系统通知 | 「系统通知栏」「通知横幅」 | `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:30` 的 `SystemNotificationPresenter` | Android 系统通知栏中的任务提醒和通知动作 | 应用内通知中心 |
+| 通知信封卡片 | 「通知卡片」「信封」「展开通知」 | `app/src/main/java/com/easytodo/wang/ui/NotificationCenterScreen.kt:279` 的 `NotificationEnvelope` | 通知中心里代表一条通知、可点击展开正文和操作的卡片 | 任务列表行、画布卡片 |
+| 展示映射 | 「通知颜色」「状态小字」 | `app/src/main/java/com/easytodo/wang/ui/NotificationPresentation.kt:14` 的 `notificationPresentation` | 通知类型到展示码、状态文案和色调的纯函数 | 通知类型 `NotificationKind` |
+| 系统弹窗分流 | 「只有提醒才弹通知」「哪些走系统通知」 | `app/src/main/java/com/easytodo/wang/notifications/NotificationRouting.kt:5` 的 `usesSystemPopup` | 判断某类通知是否发系统弹窗（仅“任务提醒”为真） | 应用前台抑制、通知渠道选择 |
+| 画布快捷新建 | 「画布里直接输入待办」 | `app/src/main/java/com/easytodo/wang/data/time/QuickTaskParser.kt:18` 的 `QuickTaskParser` | 画布新建待办时把中文时间词解析成截止/提醒/重复 | 编辑纸标题解析 |
 | 精确提醒 | 「准时提醒」「精确闹钟」 | `app/src/main/java/com/easytodo/wang/notifications/ReminderScheduler.kt:15` 的 `ReminderScheduler` | 使用 AlarmManager 在指定时间触发，无权限时降级近似闹钟 | WorkManager 周期补救 |
