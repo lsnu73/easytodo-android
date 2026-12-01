@@ -52,11 +52,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -103,6 +101,7 @@ fun TaskEditorScreen(
     onSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
+    onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
     onDraftChange: (TaskEditorDraft) -> Unit = {},
 ) {
@@ -133,6 +132,7 @@ fun TaskEditorScreen(
     var deleting by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
     var completed by remember(task?.id, task?.dueAtMillis) { mutableStateOf(task?.isCompleted == true) }
     var showAiPrivacy by remember { mutableStateOf(false) }
+    var stepTimeTarget by remember { mutableStateOf<TodoTask?>(null) }
 
     val initialDate = dueAtMillis?.let {
         Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate()
@@ -282,7 +282,7 @@ fun TaskEditorScreen(
                             strokeWidth = 1.5.dp.toPx(),
                         )
                     }
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 BasicTextField(
                     value = title,
@@ -438,7 +438,24 @@ fun TaskEditorScreen(
                 steps.forEach { step ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onToggle(step) }.testTag("detail-step-${step.id}")) {
                         Text(if (step.isCompleted) "✓" else "○", color = if (step.isCompleted) EasyTodoColors.Green else EasyTodoColors.Ink2)
-                        Text(step.title, modifier = Modifier.padding(start = 8.dp), textDecoration = if (step.isCompleted) TextDecoration.LineThrough else null, color = EasyTodoColors.Ink)
+                        Text(
+                            step.title,
+                            modifier = Modifier.weight(1f).padding(start = 8.dp),
+                            textDecoration = if (step.isCompleted) TextDecoration.LineThrough else null,
+                            color = EasyTodoColors.Ink,
+                        )
+                        Text(
+                            text = step.dueAtMillis?.let {
+                                Instant.ofEpochMilli(it).atZone(zoneId)
+                                    .format(DateTimeFormatter.ofPattern("M-d HH:mm"))
+                            } ?: "设置时间",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (step.dueAtMillis != null) EasyTodoColors.Blue else EasyTodoColors.Ink3,
+                            modifier = Modifier
+                                .clickable(enabled = !deleting) { stepTimeTarget = step }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                .testTag("detail-step-time-${step.id}"),
+                        )
                     }
                 }
             }
@@ -474,7 +491,7 @@ fun TaskEditorScreen(
                     cursorBrush = SolidColor(EasyTodoColors.Red),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 48.dp, end = 10.dp, top = 4.dp, bottom = 28.dp)
+                        .padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 28.dp)
                         .testTag("task-note-input"),
                     decorationBox = { innerTextField ->
                         Box {
@@ -568,6 +585,18 @@ fun TaskEditorScreen(
                 }) { Text("确定") }
             },
             dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("取消") } },
+        )
+    }
+
+    stepTimeTarget?.let { target ->
+        StepTimeDialog(
+            step = target,
+            zoneId = zoneId,
+            onConfirm = { millis ->
+                onStepTimeChange(target, millis)
+                stepTimeTarget = null
+            },
+            onDismiss = { stepTimeTarget = null },
         )
     }
 
@@ -967,4 +996,54 @@ private fun RecurrenceHint.toRecurrenceRule(): RecurrenceRule = when (this) {
     RecurrenceHint.Yearly -> RecurrenceRule.YEARLY
     RecurrenceHint.WorkdaysOnly -> RecurrenceRule.WORKDAYS
     RecurrenceHint.HolidaysOnly -> RecurrenceRule.HOLIDAYS
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StepTimeDialog(
+    step: TodoTask,
+    zoneId: ZoneId,
+    onConfirm: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val initial = step.dueAtMillis?.let { Instant.ofEpochMilli(it).atZone(zoneId) }
+    val dateState = rememberDatePickerState(
+        initialSelectedDateMillis = (initial?.toLocalDate() ?: LocalDate.now())
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+    )
+    val timeState = rememberTimePickerState(
+        initialHour = initial?.hour ?: LocalTime.now().hour,
+        initialMinute = initial?.minute ?: LocalTime.now().minute,
+    )
+    var choosingTime by remember { mutableStateOf(initial != null) }
+
+    if (!choosingTime) {
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                TextButton(onClick = {
+                    if (dateState.selectedDateMillis == null) onDismiss() else choosingTime = true
+                }) { Text("下一步") }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        ) { DatePicker(state = dateState) }
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("子任务时间") },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val date = dateState.selectedDateMillis?.let {
+                        Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                    } ?: LocalDate.now()
+                    onConfirm(
+                        date.atTime(LocalTime.of(timeState.hour, timeState.minute))
+                            .atZone(zoneId).toInstant().toEpochMilli(),
+                    )
+                }) { Text("确定") }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        )
+    }
 }
