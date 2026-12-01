@@ -180,6 +180,9 @@ fun EasyTodoApp(
                     dismissEditor()
                 },
                 onEditorDismiss = ::dismissEditor,
+                onStepTimeChange = { step, dueAtMillis ->
+                    viewModel.updateTask(step.id, step.title, step.note, dueAtMillis, step.reminder, step.recurrence)
+                },
                 onSettings = { settingsOpen = !settingsOpen },
                 onSettingsSection = { settingsSection = it },
                 settingsContent = {
@@ -202,7 +205,22 @@ fun EasyTodoApp(
                 unreadCount = unreadCount,
                 holidayCalendar = holidayCalendar,
                 canvasLayoutStore = canvasLayoutStore,
-                onCanvasAddTask = { title, onAdded -> viewModel.addTask(title, "", null, onAdded = onAdded) },
+                onCanvasAddTask = { raw, onAdded ->
+                    val now = java.time.ZonedDateTime.now(java.time.ZoneId.systemDefault())
+                    val parsed = com.easytodo.wang.data.time.QuickTaskParser.parse(
+                        raw,
+                        now,
+                        java.time.LocalTime.now().withSecond(0).withNano(0),
+                    )
+                    viewModel.addTask(
+                        parsed.title,
+                        "",
+                        parsed.dueAtMillis,
+                        parsed.reminder,
+                        parsed.recurrence,
+                        onAdded = onAdded,
+                    )
+                },
                 onCanvasConnect = { targetId: String, prerequisiteId: String -> viewModel.addPrerequisite(targetId, prerequisiteId) },
                 onCanvasDisconnect = { taskId, parentId, prerequisiteId ->
                     if (parentId != null) viewModel.setParent(taskId, null)

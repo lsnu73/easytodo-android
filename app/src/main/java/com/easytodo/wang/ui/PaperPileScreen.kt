@@ -10,11 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,10 +29,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -49,9 +47,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -84,8 +82,6 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -97,11 +93,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
-import com.easytodo.wang.data.CanvasLayoutStore
 import com.easytodo.wang.data.AnimationMode
+import com.easytodo.wang.data.CanvasLayoutStore
 import com.easytodo.wang.data.RecurrenceRule
 import com.easytodo.wang.data.ReminderRule
 import com.easytodo.wang.data.TodoTask
@@ -113,7 +107,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.roundToInt
 
 private val TopBarActionSize = 36.dp
 private const val MobileCascadeLeft = 0.12f
@@ -145,6 +138,7 @@ fun PaperPileScreen(
     onEditorSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onEditorDelete: (TodoTask) -> Unit,
     onEditorDismiss: () -> Unit,
+    onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
     onSettings: () -> Unit,
     onNotifications: () -> Unit,
     unreadCount: Int,
@@ -253,9 +247,6 @@ fun PaperPileScreen(
                     IconButton(onClick = onSettings, modifier = Modifier.size(TopBarActionSize).testTag("settings-button")) {
                         Icon(Icons.Default.Settings, contentDescription = "设置", modifier = Modifier.size(19.dp), tint = EasyTodoColors.BrassLight)
                     }
-                    if (state.view == PaperView.TRASH && state.tasks.isNotEmpty()) {
-                        TextButton(onClick = { showEmptyTrashDialog = true }) { Text("清空", style = MaterialTheme.typography.labelMedium) }
-                    }
                 },
                 colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
                     containerColor = Color(0xE0301F0D),
@@ -301,6 +292,7 @@ fun PaperPileScreen(
                     onEditorSave = onEditorSave,
                     onEditorDelete = onEditorDelete,
                     onEditorDismiss = onEditorDismiss,
+                    onStepTimeChange = onStepTimeChange,
                     onUndoDelete = { task ->
                         coroutineScope.launch {
                             val result = snackbarHostState.showSnackbar("已移到回收站", actionLabel = "撤销", duration = SnackbarDuration.Long)
@@ -314,6 +306,7 @@ fun PaperPileScreen(
                     onCanvasConnect = onCanvasConnect,
                     onCanvasDisconnect = onCanvasDisconnect,
                     onCanvasRemove = onCanvasRemove,
+                    onRequestEmptyTrash = { showEmptyTrashDialog = true },
                 )
             }
             if (backgroundObscured) {
@@ -502,6 +495,7 @@ private fun PaperPileStage(
     onEditorSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onEditorDelete: (TodoTask) -> Unit,
     onEditorDismiss: () -> Unit,
+    onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
     onUndoDelete: (TodoTask) -> Unit,
     onMessage: (String) -> Unit,
     holidayCalendar: HolidayCalendar?,
@@ -510,6 +504,7 @@ private fun PaperPileStage(
     onCanvasConnect: (String, String) -> Unit,
     onCanvasDisconnect: (String, String?, String?) -> Unit,
     onCanvasRemove: (String, Set<String>) -> Unit,
+    onRequestEmptyTrash: () -> Unit = {},
 ) {
     var selectedDate by remember(state.view) { mutableStateOf<LocalDate?>(null) }
     var canvasCardCount by remember { mutableStateOf(0) }
@@ -664,6 +659,7 @@ private fun PaperPileStage(
                         editorTask = editorTask,
                         onEditDetails = onEditDetails,
                         onCanvasCardCountChange = { canvasCardCount = it },
+                        onRequestEmptyTrash = onRequestEmptyTrash,
                     )
                 } else if (view == PaperView.CANVAS) {
                     CanvasPreview(canvasCardCount)
@@ -781,6 +777,7 @@ private fun PaperPileStage(
                     onSave = onEditorSave,
                     onToggle = onToggle,
                     onDelete = onEditorDelete,
+                    onStepTimeChange = onStepTimeChange,
                     onDismiss = ::saveAndDismissEditor,
                     onDraftChange = { editorDraft = it },
                 )
@@ -897,6 +894,7 @@ private fun TaskPaperContent(
     editorTask: TodoTask?,
     onEditDetails: (TodoTask) -> Unit,
     onCanvasCardCountChange: (Int) -> Unit,
+    onRequestEmptyTrash: () -> Unit = {},
 ) {
     if (state.view == PaperView.CALENDAR) {
         CalendarPaper(
@@ -923,7 +921,28 @@ private fun TaskPaperContent(
             onMessage = onMessage,
             onCardCountChange = onCanvasCardCountChange,
         )
-        else -> TaskListPaper(state, onToggle, onDelete, onRestore, onEdit, onAdd, onUndoDelete, editorTask?.id)
+        else -> Box(modifier = Modifier.fillMaxSize()) {
+            TaskListPaper(state, onToggle, onDelete, onRestore, onEdit, onAdd, onUndoDelete, editorTask?.id)
+            if (state.view == PaperView.TRASH && state.tasks.isNotEmpty()) {
+                IconButton(
+                    onClick = onRequestEmptyTrash,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(16.dp)
+                        .size(48.dp)
+                        .background(EasyTodoColors.Paper, CircleShape)
+                        .border(1.5.dp, EasyTodoColors.Red, CircleShape)
+                        .testTag("empty-trash-button"),
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "清空回收站",
+                        modifier = Modifier.size(22.dp),
+                        tint = EasyTodoColors.Red,
+                    )
+                }
+            }
+        }
     }
 }
 
