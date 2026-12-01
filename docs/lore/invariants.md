@@ -24,12 +24,12 @@
 
 - **INV-005** 七张纸必须保持相同尺寸并遵循桌面槽位；中央纸宽度为舞台宽度的 94%，切纸必须动画交换位置、旋转和缩放，不得用内容淡入淡出代替。中央纸页眉与正文必须保持竖向布局。
   - 违反代价：非中央纸变回短矩形，切纸动画与电脑端不一致，页眉和正文可能重叠。
-  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1327` 的 `paperPose`；`app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt:6` 的动画曲线与时长；`PaperPileStage` 的七纸布局。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1350` 的 `paperPose`；`app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt:6` 的动画曲线与时长；`PaperPileStage` 的七纸布局。
   - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
 
 - **INV-006** 纸面级联关闭必须区分交互子控件：中央纸空白关闭全部右侧纸，当日纸空白关闭详情纸；任务行、日期格和按钮必须由自身处理点击，不能触发父纸关闭。
   - 违反代价：滚动容器吞掉空白点击导致无法收纸，或点击任务、日期时刚打开的纸被立即关闭。
-  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1284` 的 `onBlankPaperTap` 在 `PointerEventPass.Final` 检查抬手事件是否已被消费；`selectTask` 和 `selectDate` 处理任务与日期点击。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1307` 的 `onBlankPaperTap` 在 `PointerEventPass.Final` 检查抬手事件是否已被消费；`selectTask` 和 `selectDate` 处理任务与日期点击。
   - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
 
 - **INV-007** 写入前置或父子关系前必须拒绝自引用、不存在或已删除任务以及循环依赖；批量设置前置时重复项必须拒绝，单条追加已有前置时必须幂等去重，不得覆盖其他前置。
@@ -66,3 +66,8 @@
   - 违反代价：用户离开应用后收到已经错过的提醒，或前台抑制状态被旧对象绕过。
   - 强制点：`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationDispatcher.kt:50` 的最新记录读取与前台分流；`app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt:75` 的抑制标记和 `:79` 的待投递过滤；`app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt:104` 的测试入口。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
+
+- **INV-014** 供长期存活手势回调读取的关闭路径状态必须身份稳定：参数用 `rememberUpdatedState` 持有，状态用不带 key 的 `remember`；不得用 `rememberUpdatedState` 包装函数引用来代替捕获修正。
+  - 违反代价：手势关闭读到首次组合时的旧值，纸正常收起但草稿被静默跳过，用户误以为已经保存。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:536` 的 `currentEditorOpen`、`currentEditorTask`、`currentTimelineTask` 持有者；`:539` 无 key 的 `editorDraft`；`:509` 无 key 的 `selectedDate`；`:555` 的 `closeTopPaper` 只读持有者。
+  - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)；根因见 [pitfalls/2026-12-01-手势回调持有过期状态导致右滑不保存.md](pitfalls/2026-12-01-手势回调持有过期状态导致右滑不保存.md)

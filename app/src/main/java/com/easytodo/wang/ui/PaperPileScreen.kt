@@ -506,7 +506,7 @@ private fun PaperPileStage(
     onCanvasRemove: (String, Set<String>) -> Unit,
     onRequestEmptyTrash: () -> Unit = {},
 ) {
-    var selectedDate by remember(state.view) { mutableStateOf<LocalDate?>(null) }
+    var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
     var canvasCardCount by remember { mutableStateOf(0) }
     var previousView by remember { mutableStateOf(state.view) }
     var previousEditorTaskId by remember { mutableStateOf<String?>(null) }
@@ -531,8 +531,12 @@ private fun PaperPileStage(
     val dayVisible = daySelected && !editorOpen && timelineTask == null
     val paperCount = (if (daySelected) 1 else 0) + (if (timelineTask != null) 1 else 0) + (if (editorOpen) 1 else 0)
     val duration = paperMotionDuration(animationMode)
+    // 手势回调会被 Compose 记忆成首次组合时的实例，按值捕获的参数与带 key 的 remember 状态都会失效。
+    // 关闭路径上的每个捕获都必须是身份稳定的 State，调用时再取值。
     val currentEditorOpen by rememberUpdatedState(editorOpen)
-    var editorDraft by remember(editorOpen, editorTask?.id) { mutableStateOf<TaskEditorDraft?>(null) }
+    val currentEditorTask by rememberUpdatedState(editorTask)
+    val currentTimelineTask by rememberUpdatedState(timelineTask)
+    var editorDraft by remember { mutableStateOf<TaskEditorDraft?>(null) }
 
     fun saveAndDismissEditor() {
         val draft = editorDraft
@@ -545,11 +549,11 @@ private fun PaperPileStage(
     fun closeRightPapers() {
         selectedDate = null
         onTimelineDismiss()
-        if (editorOpen) saveAndDismissEditor()
+        if (currentEditorOpen) saveAndDismissEditor()
     }
 
     fun closeTopPaper() {
-        if (currentEditorOpen) saveAndDismissEditor() else if (timelineTask != null) onTimelineDismiss() else selectedDate = null
+        if (currentEditorOpen) saveAndDismissEditor() else if (currentTimelineTask != null) onTimelineDismiss() else selectedDate = null
     }
 
     fun selectDate(date: LocalDate) {
@@ -568,13 +572,13 @@ private fun PaperPileStage(
             else -> {
                 selectedDate = date
                 onTimelineDismiss()
-                if (editorOpen) saveAndDismissEditor()
+                if (currentEditorOpen) saveAndDismissEditor()
             }
         }
     }
 
     fun selectTask(task: TodoTask) {
-        if (editorOpen && editorTask?.id == task.id) saveAndDismissEditor() else onEdit(task)
+        if (currentEditorOpen && currentEditorTask?.id == task.id) saveAndDismissEditor() else onEdit(task)
     }
 
     LaunchedEffect(state.view, editorTask?.id) {
@@ -696,7 +700,7 @@ private fun PaperPileStage(
                     .rotate(10f + (1.1f - 10f) * progress.value)
                     .alpha(visibility)
                     .zIndex(if (dayVisible) 36f else 5f)
-                    .onBlankPaperTap(dayVisible) { if (editorOpen) saveAndDismissEditor() }
+                    .onBlankPaperTap(dayVisible) { if (currentEditorOpen) saveAndDismissEditor() }
                     .testTag("day-paper")
                     .width(detailWidth)
                     .height(detailHeight),

@@ -8,11 +8,12 @@
 | 回收站 | 「已删除」「删掉的任务」 | `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:233` 的 `deleteTask` | 保存软删除任务、可恢复的视图 | 清空回收站会永久移除 |
 | 未定时任务 | 「没设时间的任务」 | `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:17` 的 `TaskQueries` | 没有截止时间的活动任务 | 已完成任务 |
 | 活页纸 | 「纸张资料」「带横格的纸」 | `app/src/main/java/com/easytodo/wang/ui/theme/PaperVisuals.kt:95` 的 `paperBackground` | 带横格、装订线和打孔的任务纸面 | 木纹桌面 |
-| 纸堆舞台 | 「纸堆」「七张纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:482` 的 `PaperPileStage` | 七张纸按固定槽位排列的页面导航区域 | 底部导航栏 |
-| 中央纸 | 「当前纸」「中间纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:482` 的 `PaperPileStage` | 当前显示完整内容并位于舞台中央的纸 | 非中央纸 |
-| 非中央纸 | 「预览纸」「侧纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:819` 的 `PaperPreview` | 按槽位缩放、旋转并显示名称的完整纸面 | 中央纸 |
-| 当日纸 | 「日历右边的纸」「显示当天任务的纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1000` 的 `DayPaper` | 点击日历日期后抽出的任务列表纸 | 任务编辑纸 |
-| 级联关闭 | 「点空白收回」「聚焦后收右侧」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1284` 的 `onBlankPaperTap` | 点击某张纸空白处，收回它右侧的纸 | 单张纸的关闭按钮 |
+| 纸堆舞台 | 「纸堆」「七张纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:475` 的 `PaperPileStage` | 七张纸按固定槽位排列的页面导航区域 | 底部导航栏 |
+| 中央纸 | 「当前纸」「中间纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:475` 的 `PaperPileStage` | 当前显示完整内容并位于舞台中央的纸 | 非中央纸 |
+| 非中央纸 | 「预览纸」「侧纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:820` 的 `PaperPreview` | 按槽位缩放、旋转并显示名称的完整纸面 | 中央纸 |
+| 当日纸 | 「日历右边的纸」「显示当天任务的纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1071` 的 `DayPaper` | 点击日历日期后抽出的任务列表纸 | 任务编辑纸 |
+| 级联关闭 | 「点空白收回」「聚焦后收右侧」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1307` 的 `onBlankPaperTap` | 点击某张纸空白处，收回它右侧的纸 | 单张纸的关闭按钮 |
+| 右滑返回 | 「向右滑动关闭」「滑动返回」「右滑关闭当前层级」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1263` 的 `onHorizontalSwipeBack` | 窄屏级联中向右拖动，按详情、时间线、当日纸顺序关闭一层 | 空白点击关闭；画布内部的右滑手势 |
 | 中文时间解析 | 「日期词语解析」「自然语言时间」 | `app/src/main/java/com/easytodo/wang/data/time/NaturalTimeParser.kt:55` 的 `NaturalTimeParser` | 从标题中识别中文日期、时刻、提醒和重复词 | 手动日期时间选择 |
 | 节假日日历 | 「WiFi 图标」「节假日刷新」「假/班角标」 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCalendar.kt:75` 的 `HolidayCalendar` | 官方放假/调休数据、缓存、刷新额度与日格角标 | 普通月历；WiFi 按钮不是装饰 |
 | 提醒规则 | 「提醒」「提前 5 分钟」「自定义提醒」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:23` 的 `ReminderRule` | 任务截止时间前的提醒偏移配置 | 延期提醒使用独立时间字段 |
@@ -28,9 +29,9 @@
 | AI 厂商配置 | 「AI 厂商」「模型厂商」「API 配置」 | `app/src/main/java/com/easytodo/wang/data/ai/AiConfigRepository.kt:80` 的 `AiConfigRepository` | 厂商端点、鉴权、模型、参数和密钥密文的集合 | 单个模型配置 |
 | 思考档位 | 「思考强度」「思考阶梯」 | `app/src/main/java/com/easytodo/wang/data/ai/AiModels.kt:62` 的 `AiThinkingLadder` | 一组可切换的模型思考参数 | 普通自定义参数 |
 | 级联模型编辑纸 | 「修改模型页」「模型设置页」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:136` 的 `cascadeModel` | 从 AI 主纸右侧展开、可反向动画关闭的模型编辑纸 | 独立弹窗 |
-| 标题搜索 | 「搜索框」「顶部搜索」「搜设置」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:391` 的 `buildSearchResults` | 顶栏常驻的双模式搜索，普通模式搜任务，设置模式搜设置项 | 当前纸的关键词筛选 |
+| 标题搜索 | 「搜索框」「顶部搜索」「搜设置」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:384` 的 `buildSearchResults` | 顶栏常驻的双模式搜索，普通模式搜任务，设置模式搜设置项 | 当前纸的关键词筛选 |
 | 应用前台 | 「软件页面内」「应用打开时」 | `app/src/main/java/com/easytodo/wang/AppForeground.kt:3` 的 `AppForeground` | 当前进程是否有可见 Activity 的状态，用于通知前后台分流 | 通知中心页面是否打开 |
-| 编辑草稿 | 「还没保存的内容」「自动保存」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:85` 的 `TaskEditorDraft` | 编辑纸当前字段的快照，关闭入口统一保存 | 已持久化任务 |
+| 编辑草稿 | 「还没保存的内容」「自动保存」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:83` 的 `TaskEditorDraft` | 编辑纸当前字段的快照，关闭入口统一保存 | 已持久化任务 |
 | 系统通知 | 「系统通知栏」「通知横幅」 | `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:30` 的 `SystemNotificationPresenter` | Android 系统通知栏中的任务提醒和通知动作 | 应用内通知中心 |
 | 通知信封卡片 | 「通知卡片」「信封」「展开通知」 | `app/src/main/java/com/easytodo/wang/ui/NotificationCenterScreen.kt:279` 的 `NotificationEnvelope` | 通知中心里代表一条通知、可点击展开正文和操作的卡片 | 任务列表行、画布卡片 |
 | 展示映射 | 「通知颜色」「状态小字」 | `app/src/main/java/com/easytodo/wang/ui/NotificationPresentation.kt:14` 的 `notificationPresentation` | 通知类型到展示码、状态文案和色调的纯函数 | 通知类型 `NotificationKind` |

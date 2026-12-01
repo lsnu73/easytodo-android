@@ -23,6 +23,7 @@
 - 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。
 - 解析依赖：`TaskEditorScreen` 使用 `NaturalTimeParser` 清理标题并显示提醒/重复提示；保存路径必须同时写入 `TodoTask` 的时间、提醒和重复字段，不能只更新界面状态。
 - 草稿依赖：`TaskEditorScreen` 必须持续上推 `TaskEditorDraft`，舞台的所有关闭入口统一保存；新增关闭方式时不能绕过 `saveAndDismissEditor`。
+- 关闭回调依赖：右滑、空白点击和切纸共用的 `closeTopPaper` 由 `pointerInput(Unit)` 长期持有，其读取的 `editorOpen`、`editorTask`、`timelineTask` 必须是 `rememberUpdatedState` 持有者，`editorDraft`、`selectedDate` 必须无 key；新增关闭路径状态时按 INV-014 检查，否则保存会被静默跳过。
 - 时间线依赖：`TaskTimelineScreen` 的行序、父子边和前置边共同决定 `RailLayout` 的车道与交叉计数；修改任一侧时必须同步检查图道和点击命中区域。
 
 ## AI 配置与生成模块  `app/src/main/java/com/easytodo/wang/data/ai/`
