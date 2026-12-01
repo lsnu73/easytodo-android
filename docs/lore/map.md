@@ -55,3 +55,13 @@
 - 易错点：修改来源键规则时必须同步检查 INV-004；系统通知动作必须遵守 INV-011，清空和补投必须遵守 INV-012；只改通知列表而不更新铃铛未读统计会造成入口状态不一致。
 - 投递依赖：`SystemNotificationDispatcher` 必须先按 ID 读取仓库最新通知，再检查前台抑制和任务有效性；发布函数返回的对象是旧快照，不能直接用于后续状态判断。
 - 状态依赖：`MainActivity.onStart/onStop` 维护 `AppForeground`，前后台分流、前台未读角标和后台补投都依赖该状态；新增 Activity 或进程入口时要检查可见性是否完整。
+
+## 桌面小组件模块  `app/src/main/java/com/easytodo/wang/widget/` 与 `app/src/main/java/com/easytodo/wang/data/widget/`
+
+- 职责：在桌面显示今日与一周待办，支持添加、刷新和勾选完成。
+- 对外暴露：`TodayWidgetProvider`、`WeekWidgetProvider`、`WidgetUpdater.updateAll` 与 `WidgetTaskModel` 纯函数。
+- 关键依赖：`WidgetUpdater` 通过 `EasyTodoApplication` 单例访问 `TaskRepository`；`WidgetTaskModel` 依赖 `RecurrenceCalculator` 和 `TaskRelations.stepPosition`；`WidgetAddTaskDialog` → `WidgetAddTaskLogic` → `QuickTaskParser`。
+- 代码索引：见 [atlas/features/桌面小组件.md](../../atlas/features/桌面小组件.md)
+- 决策依据：见 [decisions/2026-12-02-桌面小组件采用RemoteViews与透明弹窗.md](decisions/2026-12-02-桌面小组件采用RemoteViews与透明弹窗.md)
+- 易错点：应用未启动时小组件必须先 `TaskRepository.load()` 再读写，否则会用空列表覆盖 `tasks.json`；勾选完成必须走 `completeTaskIfDueAt`（INV-011）；RemoteViews 不允许 `<View>` 等任意控件；完成按钮的 PendingIntent requestCode 必须包含任务实例时间，否则不同日期的同一重复任务会互相覆盖 extras。
+- 同步依赖：`MainActivity` 收集 `TaskRepository.tasks` 刷新小组件；修改 Repository 的加载方式、写入串行化或状态发布方式时，必须同步检查小组件刷新是否仍然生效。

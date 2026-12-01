@@ -1,6 +1,6 @@
 # 系统资源清单
 
-- 最后校验：2026-11-30
+- 最后校验：2026-12-02
 - 适用项目类型：C 端客户端（桌面 App、移动 App、CLI 工具、浏览器扩展）
 
 ## 环境变量
@@ -57,7 +57,8 @@
 
 - AlarmManager：按任务提醒时间注册精确或近似闹钟；已登记任务 ID 保存在 SharedPreferences。
 - WorkManager：注册每 15 分钟的补救任务和一次性重排任务，用于重新扫描通知和重排闹钟。
-- BroadcastReceiver：`ReminderReceiver` 接收闹钟，`NotificationActionReceiver` 接收完成/推迟动作，`ReminderRescheduleReceiver` 在开机、时间修改、时区修改和应用更新后重排。
+- BroadcastReceiver：`ReminderReceiver` 接收闹钟，`NotificationActionReceiver` 接收完成/推迟动作，`ReminderRescheduleReceiver` 在开机、时间修改、时区修改和应用更新后重排；`WidgetActionReceiver` 在小组件刷新、勾选完成、日期/时间/时区修改和应用更新后刷新桌面小组件。
+- 桌面小组件：`TodayWidgetProvider` 和 `WeekWidgetProvider` 注册为桌面 AppWidget，系统约每 30 分钟以及日期/时间/时区变化时触发刷新；小组件复用应用私有目录中的任务 JSON 文件，不新增数据文件。
 - NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道。
 - 系统权限：`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`；精确闹钟未授权时降级为近似闹钟。
 - 权限设置卷：提供通知权限、精确提醒、电池优化列表和厂商自启动管理页；电池优化与自启动不额外声明 Manifest 权限，自启动没有统一可查询状态。

@@ -1,6 +1,6 @@
 # 术语表
 
-- 最后校验：2026-12-01
+- 最后校验：2026-12-02
 
 | 标准术语 | 用户说法（别名） | 代码锚点 | 一句话含义 | 易混淆项 |
 |---|---|---|---|---|
@@ -38,3 +38,6 @@
 | 系统弹窗分流 | 「只有提醒才弹通知」「哪些走系统通知」 | `app/src/main/java/com/easytodo/wang/notifications/NotificationRouting.kt:5` 的 `usesSystemPopup` | 判断某类通知是否发系统弹窗（仅“任务提醒”为真） | 应用前台抑制、通知渠道选择 |
 | 画布快捷新建 | 「画布里直接输入待办」 | `app/src/main/java/com/easytodo/wang/data/time/QuickTaskParser.kt:18` 的 `QuickTaskParser` | 画布新建待办时把中文时间词解析成截止/提醒/重复 | 编辑纸标题解析 |
 | 精确提醒 | 「准时提醒」「精确闹钟」 | `app/src/main/java/com/easytodo/wang/notifications/ReminderScheduler.kt:15` 的 `ReminderScheduler` | 使用 AlarmManager 在指定时间触发，无权限时降级近似闹钟 | WorkManager 周期补救 |
+| 桌面小组件 | 「手机桌面小组件」「桌面组件」「小组件」 | `app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:30` 的 `WidgetUpdater.updateAll` | 安装到手机桌面、显示待办并支持快捷添加任务的系统组件 | 应用内通知 |
+| 今日待办小组件 | 「今日小组件」「今天的待办组件」 | `app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt:30` 的 `TodayWidgetProvider` | 标题为“今天”、按时间列出当天待办的小组件 | 一周待办小组件 |
+| 一周待办小组件 | 「周待办小组件」「一周组件」 | `app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt:32` 的 `WeekWidgetProvider` | 周一到周日七列、按天列出待办的小组件 | 今日待办小组件 |
