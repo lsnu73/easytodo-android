@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">EasyTodo Android</string>
+    <string name="app_name">EasyTodo</string>
 
     <string name="widget_today_title">今天</string>
     <string name="widget_week_title">一周待办</string>
