@@ -58,12 +58,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -84,7 +82,7 @@ import kotlin.math.roundToInt
 
 enum class SettingsSection(val title: String, val hint: String) {
     AI("AI 任务生成", ""),
-    PERMISSIONS("权限", "通知与后台持续运行授权"),
+    PERMISSIONS("权限", ""),
     ABOUT("关于", ""),
 }
 
@@ -248,7 +246,7 @@ fun SettingsScreen(
                             armed = armed,
                         )
                     } else {
-                        SettingsPreviewPaper(section = current)
+                        SettingsPreviewPaper(section = current, index = index)
                     }
                 }
             }
@@ -289,17 +287,11 @@ private fun SettingsDocument(
 ) {
     Column(modifier = Modifier.fillMaxSize().testTag("settings-document")) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "ET-SET-${(index + 1).toString().padStart(2, '0')}",
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.labelSmall,
-                color = ArchiveMuted,
-            )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
                 Box(
                     modifier = Modifier.background(ArchiveBrown, RoundedCornerShape(2.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                 ) {
-                    Text("资料 · ${(index + 1).toString().padStart(2, '0')}", color = EasyTodoColors.PaperText, style = MaterialTheme.typography.labelSmall)
+                    Text("资料 · ${settingsArchiveNumber(index)}", color = EasyTodoColors.PaperText, style = MaterialTheme.typography.labelSmall)
                 }
                 Text(
                     text = section.title,
@@ -557,24 +549,59 @@ private fun appDetailsIntent(context: Context): Intent =
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 @Composable
-private fun SettingsPreviewPaper(section: SettingsSection) {
+private fun SettingsPreviewPaper(section: SettingsSection, index: Int) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        Text(
-            text = section.title,
+        Row(
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = maxHeight * 0.22f)
-                .testTag("settings-preview-title-${section.name}"),
-            textAlign = TextAlign.Center,
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Black,
-            fontSize = 24.sp,
-            color = ArchiveBody,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+                .offset(y = maxHeight * 0.22f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .background(ArchiveBrown, RoundedCornerShape(2.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "资料 · ${settingsArchiveNumber(index)}",
+                    color = EasyTodoColors.PaperText,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                text = section.title,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .testTag("settings-preview-title-${section.name}"),
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge,
+                color = EasyTodoColors.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = maxHeight * 0.78f)
+                .fillMaxWidth(0.72f),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            listOf(0.78f, 0.82f, 0.64f, 0.73f).forEach { width ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(width)
+                        .height(8.dp)
+                        .background(ArchiveBrown.copy(alpha = 0.18f), RoundedCornerShape(4.dp)),
+                )
+            }
+        }
     }
 }
+
+internal fun settingsArchiveNumber(index: Int): String = (index + 1).toString().padStart(2, '0')
 
 internal data class SettingsPaperPose(val x: Dp, val y: Dp)
 

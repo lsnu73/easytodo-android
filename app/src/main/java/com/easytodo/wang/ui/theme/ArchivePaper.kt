@@ -114,6 +114,20 @@ fun ArchivePaper(
                     style = Stroke(2.dp.toPx()),
                 )
             }
+        } else {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val holeX = 21.dp.toPx()
+                val holeRadius = 7.dp.toPx()
+                listOf(0.12f, 0.37f, 0.62f, 0.87f).forEach { fraction ->
+                    drawCircle(Color(0xB85E503B), holeRadius, Offset(holeX, size.height * fraction))
+                    drawCircle(
+                        Color(0x9CF7EEDC),
+                        holeRadius,
+                        Offset(holeX, size.height * fraction),
+                        style = Stroke(0.8.dp.toPx()),
+                    )
+                }
+            }
         }
         Column(
             modifier = Modifier

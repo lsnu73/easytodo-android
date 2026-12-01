@@ -42,6 +42,15 @@ class SettingsPaperLayoutTest {
     }
 
     @Test
+    fun settingsArchiveNumbersUseTwoDigitSequence() {
+        assertEquals("01", settingsArchiveNumber(0))
+        assertEquals("02", settingsArchiveNumber(1))
+        assertEquals("03", settingsArchiveNumber(2))
+        assertEquals("09", settingsArchiveNumber(8))
+        assertEquals("10", settingsArchiveNumber(9))
+    }
+
+    @Test
     fun settingsMotionUsesSharedPaperDurations() {
         assertEquals(0, paperMotionDuration(AnimationMode.OFF))
         assertEquals(150, paperMotionDuration(AnimationMode.FAST))
