@@ -22,6 +22,8 @@ import com.easytodo.wang.ui.SettingsViewModel
 import com.easytodo.wang.ui.TaskViewModel
 import com.easytodo.wang.ui.theme.EasyTodoTheme
 import com.easytodo.wang.ui.theme.deskBackground
+import com.easytodo.wang.widget.WidgetUpdater
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -65,6 +67,11 @@ class MainActivity : ComponentActivity() {
             ),
         )[NotificationViewModel::class.java]
         this.notificationViewModel = notificationViewModel
+        lifecycleScope.launch {
+            repository.load()
+            WidgetUpdater.updateAll(this@MainActivity, repository.tasks.value)
+            repository.tasks.collect { tasks -> WidgetUpdater.updateAll(this@MainActivity, tasks) }
+        }
         handleIntent(intent)
         pendingNotificationReadId?.let { id -> notificationViewModel.markRead(id) }
         pendingNotificationReadId = null
