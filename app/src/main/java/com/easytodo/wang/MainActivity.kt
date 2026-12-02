@@ -19,9 +19,11 @@ import com.easytodo.wang.ui.AiSettingsViewModel
 import com.easytodo.wang.ui.EasyTodoApp
 import com.easytodo.wang.ui.NotificationViewModel
 import com.easytodo.wang.ui.SettingsViewModel
+import com.easytodo.wang.ui.SyncViewModel
 import com.easytodo.wang.ui.TaskViewModel
 import com.easytodo.wang.ui.theme.EasyTodoTheme
 import com.easytodo.wang.ui.theme.deskBackground
+import com.easytodo.wang.sync.SyncService
 import com.easytodo.wang.widget.WidgetUpdater
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -50,6 +52,10 @@ class MainActivity : ComponentActivity() {
             this,
             AiSettingsViewModel.factory(application.aiConfigRepository),
         )[AiSettingsViewModel::class.java]
+        val syncViewModel = ViewModelProvider(
+            this,
+            SyncViewModel.factory(application.syncController),
+        )[SyncViewModel::class.java]
         val notificationViewModel = ViewModelProvider(
             this,
             NotificationViewModel.factory(
@@ -84,6 +90,7 @@ class MainActivity : ComponentActivity() {
                         settingsViewModel,
                         aiSettingsViewModel,
                         notificationViewModel,
+                        syncViewModel,
                         application.holidayCalendar,
                         application.canvasLayoutStore,
                         notificationTaskId = notificationTaskId.value,
@@ -108,6 +115,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppForeground.isForeground = true
+        val syncState = (application as EasyTodoApplication).syncController.runtime.value
+        if (syncState.enabled && syncState.token.isNotBlank()) {
+            SyncService.start(this)
+        }
     }
 
     override fun onStop() {

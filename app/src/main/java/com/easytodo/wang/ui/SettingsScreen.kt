@@ -83,6 +83,7 @@ import kotlin.math.roundToInt
 enum class SettingsSection(val title: String, val hint: String) {
     AI("AI 任务生成", ""),
     PERMISSIONS("权限", ""),
+    SYNC("同步", ""),
     ABOUT("关于", ""),
 }
 
@@ -94,15 +95,17 @@ internal data class SettingsPaperSlot(
 )
 
 internal val SettingsMobileSlots = listOf(
-    SettingsPaperSlot(-0.27f, 0.53f, -6f, 0.30f),
-    SettingsPaperSlot(0f, 0.53f, 0f, 0.30f),
-    SettingsPaperSlot(0.27f, 0.53f, 6f, 0.30f),
+    SettingsPaperSlot(-0.36f, 0.55f, -8f, 0.26f),
+    SettingsPaperSlot(-0.12f, 0.55f, -3f, 0.26f),
+    SettingsPaperSlot(0.12f, 0.55f, 3f, 0.26f),
+    SettingsPaperSlot(0.36f, 0.55f, 8f, 0.26f),
 )
 
 internal val SettingsDesktopSlots = listOf(
-    SettingsPaperSlot(-0.40f, 0.68f, 7f, 0.52f),
-    SettingsPaperSlot(0f, 0.68f, 0f, 0.52f),
-    SettingsPaperSlot(0.40f, 0.68f, -11f, 0.52f),
+    SettingsPaperSlot(-0.48f, 0.69f, 8f, 0.42f),
+    SettingsPaperSlot(-0.16f, 0.69f, 3f, 0.42f),
+    SettingsPaperSlot(0.16f, 0.69f, -3f, 0.42f),
+    SettingsPaperSlot(0.48f, 0.69f, -8f, 0.42f),
 )
 
 private val ArchiveBrown = SettingsBrown
@@ -113,6 +116,7 @@ private val ArchiveMuted = SettingsMuted
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     aiViewModel: AiSettingsViewModel,
+    syncViewModel: SyncViewModel,
     onDismiss: () -> Unit,
     section: SettingsSection,
     onSectionChange: (SettingsSection) -> Unit,
@@ -242,6 +246,7 @@ fun SettingsScreen(
                             onInstantNotifications = viewModel::setInstantNotifications,
                             onAnimationMode = viewModel::setAnimationMode,
                             onTestNotification = onTestNotification,
+                            syncViewModel = syncViewModel,
                             aiViewModel = aiViewModel,
                             armed = armed,
                         )
@@ -282,6 +287,7 @@ private fun SettingsDocument(
     onInstantNotifications: (Boolean) -> Unit,
     onAnimationMode: (AnimationMode) -> Unit,
     onTestNotification: () -> Unit,
+    syncViewModel: SyncViewModel,
     aiViewModel: AiSettingsViewModel,
     armed: MutableMap<String, Boolean>,
 ) {
@@ -345,6 +351,9 @@ private fun SettingsDocument(
                     item { SettingsFormRow("自启动") { AutoStartControl() } }
                     item { SettingsSectionHeading("使用说明") }
                     item { SettingsFormRow("保持提醒可用") { Text("不同手机的省电策略可能限制后台任务。若提醒延迟，请允许通知、关闭本应用电池优化，并在厂商设置中允许自启动。", style = MaterialTheme.typography.labelSmall, color = ArchiveMuted) } }
+                }
+                SettingsSection.SYNC -> {
+                    item { SyncSettingsDocument(syncViewModel) }
                 }
                 SettingsSection.ABOUT -> {
                     item { SettingsSectionHeading("动画") }

@@ -37,6 +37,7 @@ fun EasyTodoApp(
     settingsViewModel: SettingsViewModel,
     aiSettingsViewModel: AiSettingsViewModel,
     notificationViewModel: NotificationViewModel,
+    syncViewModel: SyncViewModel,
     holidayCalendar: HolidayCalendar,
     canvasLayoutStore: CanvasLayoutStore,
     notificationTaskId: String? = null,
@@ -189,6 +190,7 @@ fun EasyTodoApp(
                     SettingsScreen(
                         viewModel = settingsViewModel,
                         aiViewModel = aiSettingsViewModel,
+                        syncViewModel = syncViewModel,
                         onDismiss = { settingsOpen = false },
                         section = settingsSection,
                         onSectionChange = { settingsSection = it },
