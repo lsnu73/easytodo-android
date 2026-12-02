@@ -79,6 +79,10 @@ jobs:
           echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
           echo "Building versionName=$version_name versionCode=$version_code"
 
+      - name: Verify tag matches version files
+        if: steps.resolve.outputs.skip == 'false'
+        run: node scripts/release-version.mjs --check "$GITHUB_REF_NAME"
+
   release:
     needs: prepare
     if: needs.prepare.outputs.skip == 'false'

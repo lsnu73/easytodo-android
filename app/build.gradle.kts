@@ -6,8 +6,8 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-val appVersionCode = providers.gradleProperty("appVersionCode").getOrElse("1").toInt()
-val appVersionName = providers.gradleProperty("appVersionName").getOrElse("1.0")
+val appVersionCode = providers.gradleProperty("appVersionCode").get().toInt()
+val appVersionName = providers.gradleProperty("appVersionName").get()
 
 android {
     namespace = "com.easytodo.wang"
