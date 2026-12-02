@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.easytodo.wang.data.AnimationMode
 import com.easytodo.wang.notifications.ReminderWorker
 import com.easytodo.wang.notifications.SystemNotificationPresenter
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.easytodo.wang.ui.theme.ArchivePaper
 import com.easytodo.wang.ui.theme.EasyTodoColors
@@ -83,7 +84,7 @@ import kotlin.math.roundToInt
 enum class SettingsSection(val title: String, val hint: String) {
     AI("AI 任务生成", ""),
     PERMISSIONS("权限", ""),
-    SYNC("同步", ""),
+    SYNC("待办同步", ""),
     ABOUT("关于", ""),
 }
 
@@ -120,7 +121,6 @@ fun SettingsScreen(
     onDismiss: () -> Unit,
     section: SettingsSection,
     onSectionChange: (SettingsSection) -> Unit,
-    onTestNotification: () -> Unit = {},
 ) {
     val settings by viewModel.uiState.collectAsState()
     val aiState by aiViewModel.uiState.collectAsState()
@@ -245,7 +245,6 @@ fun SettingsScreen(
                             versionName = versionName,
                             onInstantNotifications = viewModel::setInstantNotifications,
                             onAnimationMode = viewModel::setAnimationMode,
-                            onTestNotification = onTestNotification,
                             syncViewModel = syncViewModel,
                             aiViewModel = aiViewModel,
                             armed = armed,
@@ -286,7 +285,6 @@ private fun SettingsDocument(
     versionName: String,
     onInstantNotifications: (Boolean) -> Unit,
     onAnimationMode: (AnimationMode) -> Unit,
-    onTestNotification: () -> Unit,
     syncViewModel: SyncViewModel,
     aiViewModel: AiSettingsViewModel,
     armed: MutableMap<String, Boolean>,
@@ -345,12 +343,9 @@ private fun SettingsDocument(
                     }
                     item { SettingsFormRow("通知权限") { NotificationPermissionControl() } }
                     item { SettingsFormRow("精确提醒") { ExactAlarmControl() } }
-                    item { SettingsFormRow("测试通知") { SettingsPaperButton("发送测试", false, onClick = onTestNotification) } }
                     item { SettingsSectionHeading("后台运行") }
                     item { SettingsFormRow("电池优化") { BatteryOptimizationControl() } }
                     item { SettingsFormRow("自启动") { AutoStartControl() } }
-                    item { SettingsSectionHeading("使用说明") }
-                    item { SettingsFormRow("保持提醒可用") { Text("不同手机的省电策略可能限制后台任务。若提醒延迟，请允许通知、关闭本应用电池优化，并在厂商设置中允许自启动。", style = MaterialTheme.typography.labelSmall, color = ArchiveMuted) } }
                 }
                 SettingsSection.SYNC -> {
                     item { SyncSettingsDocument(syncViewModel) }
@@ -386,38 +381,33 @@ private fun SettingsDocument(
 private fun NotificationPermissionControl() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var granted by remember(context) { mutableStateOf(hasNotificationPermission(context)) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        granted = allowed
+    var allowed by remember(context) { mutableStateOf(notificationsEnabled(context)) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = notificationsEnabled(context)
     }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) granted = hasNotificationPermission(context)
+            if (event == Lifecycle.Event.ON_RESUME) allowed = notificationsEnabled(context)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(granted) {
-        if (granted) ReminderWorker.enqueueNow(context)
+    LaunchedEffect(allowed) {
+        if (allowed) ReminderWorker.enqueueNow(context)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                if (granted) "系统通知已允许" else "允许应用发送系统通知"
-            } else {
-                "当前系统无需单独授权"
-            },
+            text = "接收待办到期、提醒与通知中心的系统通知",
             modifier = Modifier.weight(1f).padding(end = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = ArchiveMuted,
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !granted) {
-            SettingsPaperButton("获取权限", false) {
+        SettingsPaperButton(if (allowed) "已允许" else "去设置", allowed, enabled = !allowed) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission(context)) {
                 launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                openNotificationChannelSettings(context)
             }
-        }
-        SettingsPaperButton("通知渠道设置", false) {
-            openNotificationChannelSettings(context)
         }
     }
 }
@@ -439,18 +429,16 @@ private fun ExactAlarmControl() {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = when {
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> "当前系统支持准时提醒"
-                allowed -> "精确提醒已允许"
-                else -> "未允许精确提醒时将使用系统近似时间"
-            },
+            text = "允许在准确时间发送提醒；未允许时系统可能延后",
             modifier = Modifier.weight(1f).padding(end = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = ArchiveMuted,
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SettingsPaperButton(if (allowed) "已允许" else "去设置", allowed, enabled = !allowed) {
+        SettingsPaperButton(if (allowed) "已允许" else "去设置", allowed, enabled = !allowed) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 openExactAlarmSettings(context)
+            } else {
+                startSettings(context, appDetailsIntent(context))
             }
         }
     }
@@ -470,7 +458,7 @@ private fun BatteryOptimizationControl() {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = if (ignored) "已允许后台持续运行" else "关闭省电限制，提高后台提醒可靠性",
+            text = "关闭省电限制，提高后台提醒的及时性",
             modifier = Modifier.weight(1f).padding(end = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = ArchiveMuted,
@@ -489,12 +477,12 @@ private fun AutoStartControl() {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = "系统没有统一的自启动状态。可打开厂商管理页，允许 easyTodo 自启动。",
+            text = "部分厂商系统需要允许自启动，后台提醒才可靠",
             modifier = Modifier.weight(1f).padding(end = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = ArchiveMuted,
         )
-        SettingsPaperButton("厂商设置", false) { openAutoStartSettings(context) }
+        SettingsPaperButton("去设置", false) { openAutoStartSettings(context) }
     }
 }
 
@@ -520,6 +508,9 @@ private fun openAutoStartSettings(context: Context) {
 private fun hasNotificationPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+private fun notificationsEnabled(context: Context): Boolean =
+    hasNotificationPermission(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
 
 private fun canScheduleExactAlarms(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
