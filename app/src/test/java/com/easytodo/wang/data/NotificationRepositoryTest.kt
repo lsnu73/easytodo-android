@@ -99,6 +99,40 @@ class NotificationRepositoryTest {
     }
 
     @Test
+    fun deletingHandledReminderRemovesItAndBlocksSameSourceButAllowsSnoozedInstance() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { 10_000L })
+        val reminder = repository.publish(
+            NotificationKind.REMINDER,
+            "任务",
+            "提醒",
+            taskId = "task-1",
+            sourceKey = "reminder:task-1:1000",
+        )!!
+
+        repository.delete(reminder.id)
+
+        assertTrue(repository.notifications.value.isEmpty())
+        assertNull(
+            repository.publish(
+                NotificationKind.REMINDER,
+                "任务",
+                "提醒",
+                taskId = "task-1",
+                sourceKey = "reminder:task-1:1000",
+            ),
+        )
+        val snoozed = repository.publish(
+            NotificationKind.REMINDER,
+            "任务",
+            "提醒",
+            taskId = "task-1",
+            sourceKey = "reminder:task-1:2000",
+        )
+        assertTrue(snoozed != null)
+        assertEquals(1, repository.notifications.value.size)
+    }
+
+    @Test
     fun loadPrunesNotificationsOlderThanSevenDays() = runBlocking {
         val old = AppNotification(
             id = "old",

@@ -7,6 +7,7 @@ import com.easytodo.wang.data.ReminderRule
 import com.easytodo.wang.data.TodoTask
 import java.time.LocalDate
 import java.time.ZoneId
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,6 +51,45 @@ class NotificationValidityTest {
         assertTrue(isTaskNotificationCurrent(due, task, now, zoneId))
         assertFalse(isTaskNotificationCurrent(overdue, task, now, zoneId))
         assertFalse(isTaskNotificationCurrent(due, task.copy(dueAtMillis = now + 24 * 60 * 60_000L), now, zoneId))
+    }
+
+    @Test
+    fun staleTaskNotificationsKeepsUnhandledReminderAndSelectsHandledOnes() {
+        val activeTask = task(dueAt = now + 60_000L)
+        val reminderAt = requireNotNull(activeTask.nextReminderAtMillis())
+        val completedTask = activeTask.copy(id = "task-2", completedAtMillis = now)
+        val snoozedTask = activeTask.copy(id = "task-3", snoozedReminderAtMillis = now + 15 * 60_000L)
+
+        val unhandled = notification(NotificationKind.REMINDER, activeTask, reminderAt).copy(id = "n-active")
+        val completed = notification(NotificationKind.REMINDER, completedTask, reminderAt).copy(id = "n-completed")
+        val snoozed = notification(NotificationKind.REMINDER, snoozedTask, reminderAt).copy(id = "n-snoozed")
+
+        val stale = staleTaskNotifications(
+            listOf(unhandled, completed, snoozed),
+            listOf(activeTask, completedTask, snoozedTask),
+            now,
+            zoneId,
+        )
+
+        assertEquals(listOf("n-completed", "n-snoozed"), stale.map { it.id })
+    }
+
+    @Test
+    fun staleTaskNotificationsSkipsNotificationsWithoutTask() {
+        val taskless = AppNotification(
+            id = "n-taskless",
+            kind = NotificationKind.MILESTONE,
+            title = "里程碑",
+            message = "内容",
+            occurredAtMillis = now,
+        )
+        val task = task(dueAt = now + 60_000L)
+        val due = notification(NotificationKind.TODO_DUE, task, now).copy(id = "n-due")
+        val completed = task.copy(completedAtMillis = now)
+
+        val stale = staleTaskNotifications(listOf(taskless, due), listOf(completed), now, zoneId)
+
+        assertEquals(listOf("n-due"), stale.map { it.id })
     }
 
     private fun task(dueAt: Long): TodoTask = TodoTask(

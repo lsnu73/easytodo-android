@@ -29,3 +29,14 @@ internal fun isTaskNotificationCurrent(
         else -> true
     }
 }
+
+internal fun staleTaskNotifications(
+    notifications: List<AppNotification>,
+    tasks: List<TodoTask>,
+    nowMillis: Long,
+    zoneId: ZoneId,
+): List<AppNotification> = notifications.filter { notification ->
+    val taskId = notification.taskId ?: return@filter false
+    val task = tasks.firstOrNull { it.id == taskId }
+    !isTaskNotificationCurrent(notification, task, nowMillis, zoneId)
+}

@@ -42,7 +42,7 @@ internal class NotificationActionReceiver : BroadcastReceiver() {
                     }
                 }
                 application.notificationRepository.load()
-                notificationId?.let { id -> application.notificationRepository.markRead(id) }
+                notificationId?.let { id -> application.notificationRepository.delete(id) }
                 application.notificationPresenter.cancel(systemNotificationId)
                 application.cancelStaleTaskNotifications(application.taskRepository.tasks.value)
                 application.reminderScheduler.rescheduleAll(application.taskRepository.tasks.value)

@@ -19,7 +19,7 @@ import com.easytodo.wang.notifications.ReminderScheduler
 import com.easytodo.wang.notifications.ReminderWorker
 import com.easytodo.wang.notifications.SystemNotificationDispatcher
 import com.easytodo.wang.notifications.SystemNotificationPresenter
-import com.easytodo.wang.notifications.isTaskNotificationCurrent
+import com.easytodo.wang.notifications.staleTaskNotifications
 import com.easytodo.wang.ui.scanTaskNotifications
 import java.io.File
 import java.time.ZoneId
@@ -89,16 +89,16 @@ class EasyTodoApplication : Application() {
     suspend fun cancelStaleTaskNotifications(tasks: List<TodoTask>) {
         val now = System.currentTimeMillis()
         val zoneId = ZoneId.systemDefault()
-        notificationRepository.notifications.value.forEach { notification ->
-            val taskId = notification.taskId ?: return@forEach
-            val task = tasks.firstOrNull { it.id == taskId }
-            if (!isTaskNotificationCurrent(notification, task, now, zoneId)) {
+        staleTaskNotifications(notificationRepository.notifications.value, tasks, now, zoneId)
+            .forEach { notification ->
                 notificationPresenter.cancel(notification)
-                if (notification.systemNotificationPosted == false) {
+                if (notification.kind == NotificationKind.REMINDER) {
+                    // 提醒已被处理（完成/延期/删除）时从应用内通知中心移除；未处理的提醒仍保留。
+                    notificationRepository.delete(notification.id)
+                } else if (notification.systemNotificationPosted == false) {
                     notificationRepository.markSystemNotificationPosted(notification.id)
                 }
             }
-        }
     }
 
     suspend fun sendTestNotification() {
