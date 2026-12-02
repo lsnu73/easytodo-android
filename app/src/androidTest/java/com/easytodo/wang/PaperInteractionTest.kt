@@ -899,6 +899,24 @@ class PaperInteractionTest {
         composeRule.onNodeWithTag("settings-paper-ABOUT", useUnmergedTree = true).assertExists()
     }
 
+    @Test
+    fun calendarPreviewUsesCalendarAppearanceInsteadOfPaper() {
+        composeRule.onNodeWithTag("calendar-preview", useUnmergedTree = true).assertExists()
+        clickTag("paper-preview-CALENDAR")
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("calendar-paper").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("calendar-preview", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun addEditorHidesInputHintAndStepList() {
+        clickDescription("添加任务")
+        composeRule.onNodeWithTag("editor-paper").assertIsDisplayed()
+        composeRule.onNodeWithText("可输入：明天下午3点开会、周五、12月20日、提前5分钟").assertDoesNotExist()
+        composeRule.onNodeWithText("步骤").assertDoesNotExist()
+    }
+
     private fun boundsOf(tag: String): Rect =
         composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 

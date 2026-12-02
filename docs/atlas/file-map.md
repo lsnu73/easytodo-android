@@ -18,7 +18,7 @@ app/
                 └── easytodo/
                     └── wang/
                         ├── AppForeground.kt — [通知中心] 保存当前进程是否有可见 Activity
-                        ├── EasyTodoApplication.kt — [通知中心] 装配通知渠道、Worker、调度器、投递器和各 Repository（次：本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷）
+                        ├── EasyTodoApplication.kt — [通知中心] 装配通知渠道、Worker、调度器、投递器、失效提醒清理和各 Repository（次：本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷）
                         ├── MainActivity.kt — [通知中心] 创建 ViewModel、处理系统通知意图、根页面、前后台状态和任务变化刷新小组件（次：手机端任务列表与编辑、日历视图、AI任务生成、桌面小组件）
                         ├── data/
                         │   ├── AiTaskDraft.kt — [AI任务生成] AI 主任务与一层步骤的写入草稿（次：本地任务管理）
@@ -56,19 +56,19 @@ app/
                         │       ├── WidgetAddTaskState.kt — [桌面小组件] 添加表单状态、中文时间自动填充与手动覆盖（次：中文时间解析、本地任务管理）
                         │       └── WidgetTaskModel.kt — [桌面小组件] 今日/一周任务选择、排序、步骤序号、截断计数和时间格式（次：本地任务管理、分步任务与依赖、中文时间解析）
                         ├── notifications/
-                        │   ├── NotificationActionReceiver.kt — [通知中心] 条件完成、条件延期和旧通知取消（次：本地任务管理）
+                        │   ├── NotificationActionReceiver.kt — [通知中心] 条件完成、条件延期、删除已处理提醒的应用内记录和旧通知取消（次：本地任务管理）
                         │   ├── NotificationRouting.kt — [通知中心] 判断某类通知是否使用系统弹窗（仅提醒类）的纯函数
-                        │   ├── NotificationValidity.kt — [通知中心] 通知来源键、任务状态和日期有效性
+                        │   ├── NotificationValidity.kt — [通知中心] 通知来源键、任务状态、日期有效性和失效任务通知筛选
                         │   ├── ReminderReceiver.kt — [通知中心] 闹钟触发、当前任务校验和提醒发布
                         │   ├── ReminderRescheduleReceiver.kt — [通知中心] 开机、时间、时区和应用更新后重排
                         │   ├── ReminderSchedule.kt — [通知中心] 提醒时间和闹钟计划纯函数
                         │   ├── ReminderScheduler.kt — [通知中心] 精确/近似闹钟、取消和任务登记
                         │   ├── ReminderWorker.kt — [通知中心] 15 分钟补救扫描和一次性重排
                         │   ├── SystemNotificationDispatcher.kt — [通知中心] 最新通知读取、按类型分流、有效性校验、渠道选择和补投
-                        │   └── SystemNotificationPresenter.kt — [通知中心] 系统通知渠道、内容、打开和动作
+                        │   └── SystemNotificationPresenter.kt — [通知中心] 系统通知渠道、内容、自定义提醒布局、打开和动作
                         ├── ui/
                         │   ├── AiSettingsViewModel.kt — [AI任务生成] 配置编辑、连接测试和模型列表状态（次：设置资料卷）
-                        │   ├── CalendarPaper.kt — [日历视图] 单字标题、台历月视图、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标（次：纸堆舞台与窄屏排列、木纹桌面与活页纸外观）
+                        │   ├── CalendarPaper.kt — [日历视图] 单字标题、台历月视图、非中央台历预览、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标（次：纸堆舞台与窄屏排列、木纹桌面与活页纸外观）
                         │   ├── CanvasPaper.kt — [画布视图] 卡片放置、选择、拖动、框选、关系连线、步骤族范围、新建任务即时连线和布局保存（次：纸堆舞台与窄屏排列、分步任务与依赖）
                         │   ├── NotificationCenterScreen.kt — [通知中心] 顶栏搜索、信封卡片列表、展开正文、完成代办/删除、全部已读和清空
                         │   ├── NotificationPresentation.kt — [通知中心] 通知类型到展示码、状态小字和色调的纯映射，信封两位序号
@@ -79,7 +79,7 @@ app/
                         │   ├── SettingsAiDocument.kt — [AI任务生成] 厂商卡片、模型列表、高级设置和模型纸内容（次：设置资料卷）
                         │   ├── SettingsScreen.kt — [设置资料卷] 三卷档案纸、槽位、表单、搜索、通知与后台权限、测试通知、预览标签/四孔和模型级联纸（次：AI任务生成、通知中心）
                         │   ├── SettingsViewModel.kt — [设置资料卷] 设置加载、更新和发布
-                        │   ├── TaskEditorScreen.kt — [手机端任务列表与编辑] 作文纸详情、时间/提醒/重复、草稿上提、步骤、AI 拆解、完成和删除（次：中文时间解析、AI任务生成、分步任务与依赖）
+                        │   ├── TaskEditorScreen.kt — [手机端任务列表与编辑] 作文纸详情、时间/提醒/重复、草稿上提、编辑任务时的步骤、AI 拆解、完成和删除（次：中文时间解析、AI任务生成、分步任务与依赖）
                         │   ├── TaskScreens.kt — [纸堆舞台与窄屏排列] 管理纸堆、设置、通知、时间线、编辑纸、时间冲突和前置增量关系回调（次：手机端任务列表与编辑、日历视图、AI任务生成、画布视图）
                         │   ├── TaskTimelineScreen.kt — [分步任务与依赖] RailLayout 时间线、步骤族画布、完成状态和节点详情入口（次：纸堆舞台与窄屏排列、手机端任务列表与编辑）
                         │   ├── TaskViewModel.kt — [纸堆舞台与窄屏排列] 合并纸张、任务、数量、搜索、AI 生成和前置增量关系修改状态（次：本地任务管理、AI任务生成、分步任务与依赖）
@@ -126,9 +126,9 @@ app/
 | `app/src/main/java/com/easytodo/wang/notifications/ReminderRescheduleReceiver.kt` | [通知中心](features/通知中心.md) | — | 开机、时间、时区和应用更新后重排 |
 | `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationDispatcher.kt` | [通知中心](features/通知中心.md) | — | 最新通知读取、按类型分流、有效性校验、渠道选择和补投 |
 | `app/src/main/java/com/easytodo/wang/notifications/NotificationRouting.kt` | [通知中心](features/通知中心.md) | — | 判断某类通知是否使用系统弹窗（仅提醒类）的纯函数 |
-| `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt` | [通知中心](features/通知中心.md) | — | 系统通知渠道、内容、打开和动作 |
-| `app/src/main/java/com/easytodo/wang/notifications/NotificationActionReceiver.kt` | [通知中心](features/通知中心.md) | 本地任务管理 | 条件完成、条件延期和旧通知取消 |
-| `app/src/main/java/com/easytodo/wang/notifications/NotificationValidity.kt` | [通知中心](features/通知中心.md) | — | 通知来源键、任务状态和日期有效性 |
+| `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt` | [通知中心](features/通知中心.md) | — | 系统通知渠道、内容、自定义提醒布局、打开和动作 |
+| `app/src/main/java/com/easytodo/wang/notifications/NotificationActionReceiver.kt` | [通知中心](features/通知中心.md) | 本地任务管理 | 条件完成、条件延期、删除已处理提醒的应用内记录和旧通知取消 |
+| `app/src/main/java/com/easytodo/wang/notifications/NotificationValidity.kt` | [通知中心](features/通知中心.md) | — | 通知来源键、任务状态、日期有效性和失效任务通知筛选 |
 | `app/src/main/java/com/easytodo/wang/data/SettingsRepository.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置状态与串行更新 |
 | `app/src/main/java/com/easytodo/wang/data/SettingsStorage.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置 JSON 持久化 |
 | `app/src/main/java/com/easytodo/wang/data/ai/AiModels.kt` | [AI任务生成](features/AI任务生成.md) | — | 厂商、模型、参数、思考阶梯和内置模板 |
@@ -137,7 +137,7 @@ app/
 | `app/src/main/java/com/easytodo/wang/data/ai/AiModelListClient.kt` | [AI任务生成](features/AI任务生成.md) | — | 模型列表、连接测试和鉴权 |
 | `app/src/main/java/com/easytodo/wang/data/ai/AiRequestBodyComposer.kt` | [AI任务生成](features/AI任务生成.md) | — | 请求分层合并、传输字段保护和提示词 |
 | `app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt` | [AI任务生成](features/AI任务生成.md) | 本地任务管理 | 生成请求、格式降级、结果解析和本地降级 |
-| `app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt` | [通知中心](features/通知中心.md) | 本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷 | 装配通知渠道、Worker、调度器、投递器和各 Repository |
+| `app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt` | [通知中心](features/通知中心.md) | 本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷 | 装配通知渠道、Worker、调度器、投递器、失效提醒清理和各 Repository |
 | `app/src/main/java/com/easytodo/wang/MainActivity.kt` | [通知中心](features/通知中心.md) | 手机端任务列表与编辑、日历视图、AI任务生成、桌面小组件 | 创建 ViewModel、处理系统通知意图、根页面、前后台状态和任务变化刷新小组件 |
 | `app/src/main/java/com/easytodo/wang/AppForeground.kt` | [通知中心](features/通知中心.md) | — | 保存当前进程是否有可见 Activity |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt` | [桌面小组件](features/桌面小组件.md) | — | 今日与一周 AppWidgetProvider、统一异步刷新 |
@@ -159,8 +159,8 @@ app/
 | `app/src/main/java/com/easytodo/wang/ui/NotificationPresentation.kt` | [通知中心](features/通知中心.md) | — | 通知类型到展示码、状态小字和色调的纯映射，信封两位序号 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观 | 七纸槽位、移动动画、连续搜索、单字标题、任务行、当日纸、草稿保存、三级级联、右滑返回、Snackbar 和画布入口 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 设置资料卷 | 纸张动画时长、缓动曲线和任务/资料共享尺寸 |
-| `app/src/main/java/com/easytodo/wang/ui/CalendarPaper.kt` | [日历视图](features/日历视图.md) | 纸堆舞台与窄屏排列、木纹桌面与活页纸外观 | 单字标题、台历月视图、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标 |
-| `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 中文时间解析、AI任务生成、分步任务与依赖 | 作文纸详情、时间/提醒/重复、草稿上提、步骤、AI 拆解、完成和删除 |
+| `app/src/main/java/com/easytodo/wang/ui/CalendarPaper.kt` | [日历视图](features/日历视图.md) | 纸堆舞台与窄屏排列、木纹桌面与活页纸外观 | 单字标题、台历月视图、非中央台历预览、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 中文时间解析、AI任务生成、分步任务与依赖 | 作文纸详情、时间/提醒/重复、草稿上提、编辑任务时的步骤、AI 拆解、完成和删除 |
 | `app/src/main/java/com/easytodo/wang/data/time/NaturalTimeParser.kt` | [中文时间解析](features/中文时间解析.md) | 手机端任务列表与编辑 | 中文日期、时刻、提醒和重复词规则 |
 | `app/src/main/java/com/easytodo/wang/data/time/QuickTaskParser.kt` | [中文时间解析](features/中文时间解析.md) | 画布视图 | 包装解析器，画布新建待办输出标题、截止时间、提醒和重复规则 |
 | `app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt` | [桌面小组件](features/桌面小组件.md) | 本地任务管理、分步任务与依赖、中文时间解析 | 今日/一周任务选择、排序、步骤序号、截断计数和时间格式 |

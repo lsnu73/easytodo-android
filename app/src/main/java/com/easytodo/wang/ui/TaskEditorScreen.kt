@@ -393,13 +393,6 @@ fun TaskEditorScreen(
                 )
             }
 
-            if (task == null) {
-                Text(
-                    text = "可输入：明天下午3点开会、周五、12月20日、提前5分钟",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = EasyTodoColors.Ink3,
-                )
-            }
             recognized?.let { result ->
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     result.matchedText?.let {
@@ -433,7 +426,7 @@ fun TaskEditorScreen(
                 }
             }
 
-            if (steps.isNotEmpty()) {
+            if (task != null && steps.isNotEmpty()) {
                 Text("步骤", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Ink2)
                 steps.forEach { step ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onToggle(step) }.testTag("detail-step-${step.id}")) {
