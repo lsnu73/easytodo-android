@@ -6,6 +6,9 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+val appVersionCode = providers.gradleProperty("appVersionCode").getOrElse("1").toInt()
+val appVersionName = providers.gradleProperty("appVersionName").getOrElse("1.0")
+
 android {
     namespace = "com.easytodo.wang"
 
@@ -13,8 +16,8 @@ android {
         applicationId = "com.easytodo.wang"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
