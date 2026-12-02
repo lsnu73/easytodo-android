@@ -1,6 +1,6 @@
 # 系统资源清单
 
-- 最后校验：2026-12-02
+- 最后校验：2026-12-03
 - 适用项目类型：C 端客户端（桌面 App、移动 App、CLI 工具、浏览器扩展）
 
 ## 环境变量
@@ -31,9 +31,12 @@
 | /data/user/0/com.easytodo.wang/files/providers.corrupt-*.json | 损坏 AI 配置备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/canvas-layout.json | 画布卡片坐标、缩放和平移 | 首次保存画布布局时 | 是 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/canvas-layout.json.tmp | 画布布局写入临时文件 | 每次保存布局时 | 否 | 正常替换后删除 |
-| /data/user/0/com.easytodo.wang/files/sync-state.json | 同步设备 ID、设备名、主机地址、设备令牌、storeId、游标、快照与最近同步时间 | 首次初始化同步或成功配对时 | 是 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/sync-state.json | 同步设备 ID、设备名、主机地址与主机名、设备令牌、storeId、游标、最近同步时间与启用状态 | 首次初始化同步或成功配对时 | 是 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/sync-state.json.tmp | 同步状态写入临时文件 | 每次保存同步状态时 | 否 | 正常替换后删除 |
 | /data/user/0/com.easytodo.wang/files/sync-state.corrupt-*.json | 损坏同步状态备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/sync-outbox.json | 待发任务操作：操作 ID、完整任务快照与入队时间 | 首次本地写入或首次升级登记任务时 | 是 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/sync-outbox.json.tmp | 发件箱写入临时文件 | 每次保存发件箱时 | 否 | 正常替换后删除 |
+| /data/user/0/com.easytodo.wang/files/sync-outbox.corrupt-*.json | 损坏发件箱备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/shared_prefs/reminder_alarms.xml | 已登记的提醒任务 ID | 首次重排闹钟时 | 是 | 卸载时由系统清除 |
 
 ## 持久化数据
@@ -46,7 +49,8 @@
 | 节假日缓存 | 应用私有目录中的 holidays-cache.json | JSON 对象 | 无需手动备份；可重新拉取 | 忽略未知字段；损坏文件忽略并使用内置数据 |
 | AI 配置 | 应用私有目录中的 providers.json | JSON 对象 | 无导入导出；密钥密文依赖本机 Keystore | 忽略未知字段；损坏文件先备份，明文 Key 自动迁移为密文 |
 | 画布布局 | 应用私有目录中的 canvas-layout.json | JSON 对象 | 无导入导出 | 忽略未知字段；损坏文件回到默认布局 |
-| 同步状态 | 应用私有目录中的 sync-state.json | JSON 对象 | 无导入导出；令牌与主机绑定，换机需重新配对 | 忽略未知字段；损坏文件先备份，回到未配置状态 |
+| 同步状态 | 应用私有目录中的 sync-state.json | JSON 对象 | 无导入导出；令牌与主机绑定，换机需重新配对 | 忽略未知字段；损坏文件先备份，回到未配置状态；旧快照字段忽略 |
+| 发件箱 | 应用私有目录中的 sync-outbox.json | JSON 对象（schemaVersion + pending） | 无导入导出 | 忽略未知字段；文件缺失或损坏时按首次升级重新登记现有任务 |
 | 已登记提醒 | SharedPreferences `reminder_alarms` | 字符串集合 | 随任务变化重写 | 仅保存当前需要调度的任务 ID |
 
 ## 缓存与日志
@@ -63,11 +67,12 @@
 - WorkManager：注册每 15 分钟的补救任务和一次性重排任务，用于重新扫描通知和重排闹钟。
 - BroadcastReceiver：`ReminderReceiver` 接收闹钟，`NotificationActionReceiver` 接收完成/推迟动作，`ReminderRescheduleReceiver` 在开机、时间修改、时区修改和应用更新后重排；`WidgetActionReceiver` 在小组件刷新、勾选完成、日期/时间/时区修改和应用更新后刷新桌面小组件。
 - 桌面小组件：`TodayWidgetProvider` 和 `WeekWidgetProvider` 注册为桌面 AppWidget，系统约每 30 分钟以及日期/时间/时区变化时触发刷新；小组件复用应用私有目录中的任务 JSON 文件，不新增数据文件。
-- NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道；启动同步前台服务时创建“同步”低优先级渠道。
-- 前台服务：`SyncService`（`dataSync` 类型）在启用局域网同步时显示“待办同步”持续通知并保持 SSE 长连接；断开同步时停止。
+- NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道；启动同步前台服务时创建最低重要度的“同步前台”渠道（`sync_foreground_v2`），并删除旧“同步”渠道。
+- 前台服务：`SyncService`（`dataSync` 类型）在启用局域网同步时显示“待办同步”常驻通知，正文显示连接状态，提供“取消连接/重新尝试”和“同步设置”动作；通知被移除或通知权限关闭时写入应用内提醒；SSE 停止重连时写入“同步离线”应用内通知。断开同步时停止。
+- 最近任务：`MainActivity` 声明 `android:excludeFromRecents="true"`，应用不出现在最近任务列表，用户只能从桌面图标或通知返回。
 - 组播与 UDP：同步发现阶段向 `255.255.255.255:58082` 发送广播并持有 `MulticastLock`，扫描结束或页面退出时释放。
 - 系统权限：`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`、`INTERNET`、`ACCESS_NETWORK_STATE`、`ACCESS_WIFI_STATE`、`CHANGE_WIFI_MULTICAST_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`；精确闹钟未授权时降级为近似闹钟；应用声明 `usesCleartextTraffic` 以访问局域网 HTTP。
-- 权限设置卷：提供通知权限、精确提醒、电池优化列表和厂商自启动管理页；电池优化与自启动不额外声明 Manifest 权限，自启动没有统一可查询状态。
+- 权限设置卷：提供通知权限、精确提醒、电池优化列表和厂商自启动管理页；电池优化与自启动不额外声明 Manifest 权限，自启动没有统一可查询状态。权限项说明只描述设置本身，授权状态由“已允许/去设置”按钮文字表示。
 
 ## 网络监听与端口
 
@@ -85,7 +90,7 @@
 
 ## 卸载与残留清单
 
-- 卸载时应当删除：应用私有目录中的任务、设置、通知、节假日缓存、AI 配置、画布布局和同步状态文件，SharedPreferences `reminder_alarms`，以及临时文件和损坏备份。
+- 卸载时应当删除：应用私有目录中的任务、设置、通知、节假日缓存、AI 配置、画布布局、同步状态与发件箱文件，SharedPreferences `reminder_alarms`，以及临时文件和损坏备份。
 - 按设计保留：空 —— 当前没有应用卸载后仍保留的数据。
 - 已知残留：暂无。
 

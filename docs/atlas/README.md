@@ -1,7 +1,7 @@
 # EasyTodo Android · 项目地图（atlas）
 
 > 本目录回答「代码做了什么、在哪里」。回答「为什么这样写」请看 [../lore/](../lore/)。
-> 最后校验：2026-12-02
+> 最后校验：2026-12-03
 > 状态：开发中
 
 ## 一句话
@@ -18,7 +18,8 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 
 ## 业务边界（明确不做什么）
 
-- 局域网同步已实现：手机作为客户端连接同一局域网内的 Windows 主机，只同步待办任务；不开发账号、云端存储、公网中转或跨网段同步。
+- 局域网同步已实现：手机作为客户端连接同一局域网内的 Windows 主机，只同步待办任务；不开发账号、云端存储、公网中转或跨网段同步。同步采用发件箱与主机确认模型，连接后自动合并，不提供首次连接选择。
+- 同步前台服务必须保留常驻通知；主界面从最近任务列表隐藏，减少被用户清理的风险。
 - AI 任务生成已实现；仅在用户主动配置并发起拆解时，将任务标题和细节发送到指定服务商。
 - 不开发桌面端托盘和全局快捷键；安卓桌面小组件已实现。
 - 重复任务、应用内通知、Android 系统通知、精确/近似闹钟和后台补救已实现；系统权限被拒绝时相应能力会降级。
@@ -58,6 +59,8 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 | 改通知列表、未读、任务提醒或任务动作 | [features/通知中心.md](features/通知中心.md) |
 | 改桌面小组件、今日/一周待办或小组件添加弹窗 | [features/桌面小组件.md](features/桌面小组件.md) |
 | 改局域网同步、配对、发现、SSE 或同步资料页 | [features/局域网同步.md](features/局域网同步.md) |
+| 改同步状态通知、离线提醒或连接重试 | [features/局域网同步.md](features/局域网同步.md) |
+| 改权限页、通知权限或测试入口 | [features/设置资料卷.md](features/设置资料卷.md) |
 | 改木纹、纸张、阴影或控件外观 | [features/木纹桌面与活页纸外观.md](features/木纹桌面与活页纸外观.md) |
 | 改完成、删除或恢复规则 | [../lore/invariants.md](../lore/invariants.md) |
 | 项目跑不起来 | [getting-started.md](getting-started.md) |
@@ -78,4 +81,4 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 
 - AI 不得修改 `local.properties`、签名密钥和本机 SDK 配置。
 - 提交信息遵循 [Git 工作流](../git-workflow.md)，文档与对应代码一起提交。
-- 局域网同步以 `easyTodo/docs/局域网同步开发文档.md` 为协议真源；修改任务 DTO、端点或配对流程时必须同时更新双端契约与 [interfaces.md](interfaces.md)。
+- 局域网同步以 Windows 仓库 `docs/atlas/features/局域网同步.md` 为协议真源（版本 3）；修改任务 DTO、端点、发件箱确认或配对流程时必须同时更新双端契约与 [interfaces.md](interfaces.md)。

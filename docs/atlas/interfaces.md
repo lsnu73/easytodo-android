@@ -48,19 +48,19 @@
 
 ### 局域网同步主机（Windows）
 
-- 用途：同一局域网内作为权威待办数据源，提供配对、增量/全量同步和 SSE revision 通知。
-- 文档地址：Windows 仓库 `easyTodo/docs/局域网同步开发文档.md`（v2.1 目标设计），不在本仓库内。
-- 认证与密钥管理：六位 PIN 只用于一次性 HMAC-SHA256 挑战；配对成功后主机签发 32 字节设备令牌，客户端以 `Authorization: Bearer <token>` 发送。令牌保存在本机同步状态文件中，不写入日志；服务端只保存令牌哈希（主机侧要求）。
+- 用途：同一局域网内作为权威待办数据源，提供配对、发件箱同步和 SSE revision 通知。
+- 文档地址：Windows 仓库 `docs/atlas/features/局域网同步.md`（v3 实现）；协议版本 3，不在本仓库内。
+- 认证与密钥管理：六位 PIN 只用于一次性 HMAC-SHA256 挑战（原文前缀 `easytodo-pair-v2`）；配对成功后主机签发 32 字节设备令牌，客户端以 `Authorization: Bearer <token>` 发送。令牌保存在本机同步状态文件中，不写入日志；服务端只保存令牌哈希（主机侧要求）。
 - 路由 / 方法：默认 HTTP 端口 58080、UDP 发现端口 58082。
   - `GET /api/v1/health`：协议版本、主机/数据空间身份与 revision。
   - `POST /api/v1/pair/challenge`、`POST /api/v1/pair/confirm`：配对挑战与令牌签发。
   - `GET /api/v1/events`：客户端主动建立的 SSE，只推送 revision。
   - `POST /api/v1/sync`：上传变更并拉取权威结果。
   - `POST /api/v1/heartbeat`、`POST /api/v1/disconnect`：心跳与主动断开。
-- 关键请求 / 响应字段：`SyncRequest` 为 `deviceId/storeId/cursor/fullSync/mergeLocal/changes`；`SyncResponse` 为 `storeId/cursor/applied/rejected/changes/resetRequired`。任务按 Windows `TodoTask` 契约使用 camelCase、ISO 8601 时间和枚举字符串，字段含 `status/parentTaskId/prerequisiteIds/reminder/recurrence/deletedAt/updatedAt/deviceId`。
-- 错误码约定：错误响应为 `{"error","message"}`；401 令牌失效，403 设备撤销或协议不兼容，409 挑战已用，413 变更过多。
-- 超时 / 重试 / 限流约定：API 连接 5 秒、整次 20 秒；SSE 不设读超时。本地变更 30 秒防抖；SSE 重连退避 2 秒（前 5 分钟）、60 秒（5–15 分钟）、120 秒（15 分钟后），超过 15 分钟停止自动重连；心跳 30 秒。配对失败限流由主机执行（IP 与设备各 5 次、冷却 15 分钟、全局 30 次/分钟）。
-- 已知怪癖：Windows 完成态只有 `status` 字段，安卓回填 `completedAtMillis=updatedAt`，完成时间精度会丢失；当前 Windows 基线仍是 v1（`/pair`、`/notify`，无 SSE/`storeId`/`fullSync`），需升级到 v2 才能联调；明文 HTTP 仅适用于可信局域网。
-- 降级方案：主机不可达时保留本地任务并显示离线；鉴权失败停止自动重连并提示重新配对；首次连接本地已有任务时要求用户选择以主机为准或合并本地；主机数据空间变化或超过 30 天未同步时全量对账。
+- 关键请求 / 响应字段：`SyncRequest` 为 `deviceId/storeId/cursor/fullSync/mergeLocal/changes`；`SyncResponse` 为 `storeId/cursor/applied/rejected/changes/resetRequired`。`changes` 为客户端发件箱中的任务快照，单次最多 1000 条；客户端只确认本次发送的操作 ID。`resetRequired` 或 `storeId` 变化时用主机集合替换本地并保留未发送操作。被拒绝任务的主机权威版本会随 `changes` 下发。任务按 Windows `TodoTask` 契约使用 camelCase、ISO 8601 时间和枚举字符串。
+- 错误码约定：错误响应为 `{"error","message"}`；401 令牌失效，403 设备撤销或协议不兼容，409 数据空间变化（客户端回读 health、清空游标并改走全量），413 变更过多。
+- 超时 / 重试 / 限流约定：API 连接 5 秒、整次 20 秒；SSE 不设读超时。本地变更 30 秒防抖；失败 15 秒后重试；SSE 重连退避 2 秒（前 5 分钟）、60 秒（5–15 分钟）、120 秒（15 分钟后），超过 15 分钟停止自动重连；心跳 30 秒。配对失败限流由主机执行（IP 与设备各 5 次、冷却 15 分钟、全局 30 次/分钟）。
+- 已知怪癖：Windows 完成态只有 `status` 字段，安卓回填 `completedAtMillis=updatedAt`，完成时间精度会丢失；明文 HTTP 仅适用于可信局域网；主机重启后的操作日志由主机侧重放，客户端只按游标对账。
+- 降级方案：主机不可达时保留发件箱并显示离线；鉴权失败停止自动重连并提示重新配对；主机数据空间变化或超过 30 天未同步时全量对账；SSE 停止自动重连后写入应用内离线通知。
 - 对接的功能：[features/局域网同步.md](features/局域网同步.md)
-- 变更记录：2026-12-02 安卓客户端按 v2 协议接入发现、六位 PIN 配对、SSE 与增量/全量对账端点；登记任务字段映射与明文 HTTP 限制。
+- 变更记录：2026-12-02 安卓客户端按 v2 协议接入发现、六位 PIN 配对、SSE 与增量/全量对账端点；2026-12-03 升级到 v3：发件箱上传与按操作确认、单次 1000 条、409 数据空间变化处理、被拒绝任务下发权威版本、全量保留未发送操作。

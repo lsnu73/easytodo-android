@@ -55,6 +55,7 @@ internal class SyncDiscovery(context: Context) {
                     val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
                     val offer = runCatching { json.decodeFromString<DiscoveryOffer>(text) }.getOrNull() ?: continue
                     if (offer.magic != DISCOVERY_MAGIC || offer.type != "OFFER") continue
+                    if (offer.ver != PROTOCOL_VERSION) continue
                     if (offer.clientNonce.isNotEmpty() && offer.clientNonce != nonce) continue
                     if (offer.deviceId.isBlank() || offer.httpPort <= 0) continue
                     val ip = packet.address?.hostAddress ?: continue

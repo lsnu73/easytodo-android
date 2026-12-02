@@ -5,11 +5,13 @@ import com.easytodo.wang.data.ReminderMode
 import com.easytodo.wang.data.ReminderRule
 import com.easytodo.wang.data.ReminderUnit
 import com.easytodo.wang.data.TaskKind
+import com.easytodo.wang.data.TaskOutboxOperation
 import com.easytodo.wang.data.TodoTask
 import java.time.Instant
 import kotlinx.serialization.Serializable
 
-internal const val PROTOCOL_VERSION = 2
+internal const val PROTOCOL_VERSION = 3
+internal const val MAX_CHANGES_PER_REQUEST = 1000
 internal const val DEFAULT_HTTP_PORT = 58080
 internal const val DEFAULT_DISCOVERY_PORT = 58082
 internal const val DISCOVERY_MAGIC = "EASYTODO"
@@ -22,10 +24,10 @@ internal data class SyncState(
     val deviceName: String = "",
     val enabled: Boolean = false,
     val hostUrl: String = "",
+    val hostName: String = "",
     val token: String = "",
     val storeId: String = "",
     val cursor: Long = 0,
-    val snapshot: Map<String, Long> = emptyMap(),
     val lastSyncedAtMillis: Long = 0,
     val resetRequired: Boolean = false,
 )
@@ -118,6 +120,24 @@ internal data class SyncResponse(
 @Serializable
 internal data class HeartbeatResponse(val revision: Long = 0, val storeId: String = "")
 
+/** 判断一次到点是否真的需要请求 /sync：有发件箱、全量或主机领先时才执行。 */
+internal fun shouldRunSync(
+    triggerRevision: Long?,
+    cursor: Long,
+    fullSync: Boolean,
+    hasLocalChanges: Boolean,
+    serverRevision: Long,
+): Boolean {
+    if (fullSync) return true
+    if (hasLocalChanges) return true
+    if (triggerRevision != null && triggerRevision <= cursor) return false
+    return serverRevision > cursor
+}
+
+/** 单次同步最多上传 1000 条发件箱操作，其余留给下一轮。 */
+internal fun takeSyncBatch(operations: List<TaskOutboxOperation>): List<TaskOutboxOperation> =
+    operations.take(MAX_CHANGES_PER_REQUEST)
+
 @Serializable
 internal data class SsePayload(val revision: Long = 0, val storeId: String = "")
 
@@ -168,7 +188,7 @@ data class SyncRuntimeState(
     val discovering: Boolean = false,
     val candidates: List<SyncCandidate> = emptyList(),
     val lastError: String = "",
-    val firstSyncChoiceRequired: Boolean = false,
+    val retryStopped: Boolean = false,
 )
 
 /** 安卓提醒规则与 Windows 契约的映射。 */

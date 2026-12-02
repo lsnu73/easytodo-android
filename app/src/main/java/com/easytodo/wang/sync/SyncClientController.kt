@@ -5,7 +5,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import com.easytodo.wang.data.TaskRepository
-import com.easytodo.wang.data.TodoTask
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -43,7 +42,6 @@ class SyncClientController internal constructor(
     private val stateMutex = Mutex()
 
     @Volatile private var state = SyncState()
-    @Volatile private var lastUploaded: Map<String, Long> = emptyMap()
     private val _runtime = MutableStateFlow(SyncRuntimeState())
     val runtime: StateFlow<SyncRuntimeState> = _runtime.asStateFlow()
 
@@ -52,11 +50,11 @@ class SyncClientController internal constructor(
     private var sseJob: Job? = null
     private var heartbeatJob: Job? = null
     private var debounceJob: Job? = null
+    private var retryJob: Job? = null
     private var currentSseCall: Call? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    @Volatile private var suppressDirty = false
     @Volatile private var serverRevision = 0L
-    @Volatile private var firstSyncChoiceRequired = false
+    @Volatile private var retryStopped = false
 
     suspend fun initialize() {
         val shouldConnect = stateMutex.withLock {
@@ -65,13 +63,13 @@ class SyncClientController internal constructor(
             if (loaded.deviceId.isBlank()) loaded = loaded.copy(deviceId = UUID.randomUUID().toString())
             if (loaded.deviceName.isBlank()) loaded = loaded.copy(deviceName = defaultDeviceName())
             state = loaded
-            lastUploaded = loaded.snapshot
             initialized = true
             persistLocked()
             refreshRuntime()
             loaded.enabled && loaded.token.isNotBlank() && loaded.hostUrl.isNotBlank()
         }
-        observeJob = scope.launch { observeLocalChanges() }
+        taskRepository.ensureLoaded()
+        observeJob = scope.launch { observeOutbox() }
         registerNetworkCallback()
         if (shouldConnect) startConnection()
     }
@@ -112,12 +110,15 @@ class SyncClientController internal constructor(
         _runtime.update { it.copy(connection = SyncConnectionState.PAIRING, message = "正在配对", lastError = "") }
         return try {
             val health = api.health(hostUrl)
-            if (health.protocolVersion != 0 && health.protocolVersion != PROTOCOL_VERSION) {
+            if (health.protocolVersion != PROTOCOL_VERSION) {
                 return failPair("主机协议版本不兼容")
             }
             val deviceId = state.deviceId.ifBlank { UUID.randomUUID().toString() }
             val deviceName = state.deviceName.ifBlank { defaultDeviceName() }
             val challenge = api.pairChallenge(hostUrl, deviceId, deviceName)
+            if (challenge.protocolVersion != PROTOCOL_VERSION) {
+                return failPair("主机协议版本不兼容")
+            }
             if (challenge.challengeId.isBlank() || challenge.serverNonce.isBlank()) {
                 return failPair("主机未返回有效配对挑战")
             }
@@ -127,6 +128,9 @@ class SyncClientController internal constructor(
                 hostUrl,
                 PairConfirmRequest(challenge.challengeId, deviceId, deviceName, clientNonce, proof),
             )
+            if (confirmed.protocolVersion != PROTOCOL_VERSION) {
+                return failPair("主机协议版本不兼容")
+            }
             if (confirmed.token.isBlank()) return failPair("主机未返回设备令牌")
             stateMutex.withLock {
                 state = state.copy(
@@ -134,15 +138,13 @@ class SyncClientController internal constructor(
                     deviceName = deviceName,
                     enabled = true,
                     hostUrl = hostUrl,
+                    hostName = health.deviceName,
                     token = confirmed.token,
                     storeId = confirmed.storeId,
                     cursor = 0,
-                    snapshot = emptyMap(),
                     lastSyncedAtMillis = 0,
                     resetRequired = false,
                 )
-                lastUploaded = emptyMap()
-                firstSyncChoiceRequired = false
                 persistLocked()
             }
             refreshRuntime()
@@ -177,6 +179,8 @@ class SyncClientController internal constructor(
         stopSse()
         stopHeartbeat()
         debounceJob?.cancel()
+        retryJob?.cancel()
+        retryStopped = false
         val work = state
         stateMutex.withLock {
             state = state.copy(enabled = false)
@@ -192,18 +196,17 @@ class SyncClientController internal constructor(
         stopSse()
         stopHeartbeat()
         debounceJob?.cancel()
+        retryJob?.cancel()
         stateMutex.withLock {
             state = state.copy(
                 enabled = false,
                 token = "",
+                hostName = "",
                 storeId = "",
                 cursor = 0,
-                snapshot = emptyMap(),
                 lastSyncedAtMillis = 0,
                 resetRequired = false,
             )
-            lastUploaded = emptyMap()
-            firstSyncChoiceRequired = false
             persistLocked()
         }
         refreshRuntime()
@@ -216,7 +219,7 @@ class SyncClientController internal constructor(
         val raw = runCatching { discovery.discover() }.getOrDefault(emptyList())
         val verified = raw.mapNotNull { candidate ->
             val health = runCatching { api.health(candidate.hostUrl) }.getOrNull() ?: return@mapNotNull null
-            if (health.protocolVersion != 0 && health.protocolVersion != PROTOCOL_VERSION) return@mapNotNull null
+            if (health.protocolVersion != PROTOCOL_VERSION) return@mapNotNull null
             if (candidate.storeId.isNotBlank() && health.storeId.isNotBlank() && candidate.storeId != health.storeId) {
                 return@mapNotNull null
             }
@@ -239,14 +242,15 @@ class SyncClientController internal constructor(
         return verified
     }
 
-    suspend fun syncNow(fullSync: Boolean = false, mergeLocal: Boolean = false) {
-        reconcile(fullSync = fullSync, mergeLocal = mergeLocal)
+    suspend fun syncNow() {
+        reconcile(fullSync = false, force = true)
     }
 
     fun shutdown() {
         stopSse()
         stopHeartbeat()
         debounceJob?.cancel()
+        retryJob?.cancel()
         observeJob?.cancel()
         networkCallback?.let { callback ->
             runCatching {
@@ -279,6 +283,9 @@ class SyncClientController internal constructor(
             _runtime.update { it.copy(connection = SyncConnectionState.IDLE, message = "请先配对并填写主机地址") }
             return
         }
+        retryStopped = false
+        SyncService.start(appContext)
+        taskRepository.ensureLoaded()
         _runtime.update { it.copy(connection = SyncConnectionState.CONNECTING, message = "正在连接", lastError = "") }
         val health = try {
             api.health(current.hostUrl)
@@ -288,14 +295,13 @@ class SyncClientController internal constructor(
             failConnection(e)
             return
         }
-        if (health.protocolVersion != 0 && health.protocolVersion != PROTOCOL_VERSION) {
+        if (health.protocolVersion != PROTOCOL_VERSION) {
             _runtime.update { it.copy(connection = SyncConnectionState.ERROR, message = "主机协议版本不兼容") }
             return
         }
-        var next = current
+        var next = current.copy(hostName = health.deviceName)
         if (health.storeId.isNotBlank() && next.storeId.isNotBlank() && health.storeId != next.storeId) {
-            next = next.copy(storeId = health.storeId, cursor = 0, snapshot = emptyMap(), lastSyncedAtMillis = 0, resetRequired = true)
-            lastUploaded = emptyMap()
+            next = next.copy(storeId = health.storeId, cursor = 0, lastSyncedAtMillis = 0, resetRequired = true)
         } else if (next.storeId.isBlank() && health.storeId.isNotBlank()) {
             next = next.copy(storeId = health.storeId)
         }
@@ -308,61 +314,103 @@ class SyncClientController internal constructor(
         startSse()
         startHeartbeat()
         _runtime.update { it.copy(connection = SyncConnectionState.ONLINE, message = "已连接") }
-        val localTasks = taskRepository.tasks.value
-        if (state.lastSyncedAtMillis == 0L && lastUploaded.isEmpty() && localTasks.isNotEmpty()) {
-            firstSyncChoiceRequired = true
-            _runtime.update {
-                it.copy(message = "首次连接：请选择以主机为准或合并本地任务", firstSyncChoiceRequired = true)
-            }
-        } else {
-            val stale = state.lastSyncedAtMillis > 0L &&
-                nowMillis() - state.lastSyncedAtMillis > 30L * 24L * 60L * 60L * 1000L
-            reconcile(fullSync = state.cursor == 0L || stale || state.resetRequired)
-        }
+        val stale = next.lastSyncedAtMillis > 0L &&
+            nowMillis() - next.lastSyncedAtMillis > 30L * 24L * 60L * 60L * 1000L
+        // 发件箱中的本地操作与主机变更按 LWW 自动合并，不再询问首次连接偏好。
+        reconcile(fullSync = next.cursor == 0L || stale || next.resetRequired)
     }
 
     private fun stopConnection() {
         stopSse()
         stopHeartbeat()
         debounceJob?.cancel()
+        retryJob?.cancel()
+        retryStopped = false
+        refreshRuntime()
         _runtime.update { it.copy(connection = SyncConnectionState.IDLE, message = "同步已关闭") }
     }
 
-    private suspend fun reconcile(fullSync: Boolean, mergeLocal: Boolean = false) {
+    /** /sync 返回 409：数据空间已变化，回读 health 后清空游标并改为全量；发件箱保留。 */
+    private suspend fun handleStoreConflict(): Boolean {
+        val work = state
+        val health = runCatching { api.health(work.hostUrl) }.getOrNull() ?: return false
+        if (health.protocolVersion != PROTOCOL_VERSION || health.storeId.isBlank()) return false
+        stateMutex.withLock {
+            state = state.copy(
+                storeId = health.storeId,
+                cursor = 0,
+                lastSyncedAtMillis = 0,
+                resetRequired = true,
+            )
+            persistLocked()
+        }
+        serverRevision = maxOf(serverRevision, health.revision)
+        refreshRuntime()
+        _runtime.update { it.copy(connection = SyncConnectionState.ONLINE, message = "数据空间已变化，正在全量同步") }
+        scope.launch {
+            delay(2_000L)
+            reconcile(fullSync = true)
+        }
+        return true
+    }
+
+    private suspend fun reconcile(
+        fullSync: Boolean,
+        triggerRevision: Long? = null,
+        force: Boolean = false,
+    ) {
         syncMutex.withLock {
             val work = state
             if (!work.enabled || work.token.isBlank() || work.hostUrl.isBlank()) return@withLock
-            val tasks = taskRepository.tasks.value
-            val changes = when {
-                mergeLocal -> tasks
-                fullSync -> tasks.filter { task ->
-                    val uploaded = lastUploaded[task.id]
-                    uploaded != null && uploaded != task.updatedAtMillis
-                }
-                else -> tasks.filter { lastUploaded[it.id] != it.updatedAtMillis }
+            val batch = takeSyncBatch(taskRepository.pendingOperations())
+            if (!force && !shouldRunSync(
+                    triggerRevision = triggerRevision,
+                    cursor = work.cursor,
+                    fullSync = fullSync,
+                    hasLocalChanges = batch.isNotEmpty(),
+                    serverRevision = serverRevision,
+                )
+            ) {
+                return@withLock
             }
+            val sentOperationIds = batch.map { it.operationId }.toSet()
             val request = SyncRequest(
                 deviceId = work.deviceId,
                 storeId = work.storeId,
                 cursor = work.cursor,
                 fullSync = fullSync,
-                mergeLocal = mergeLocal,
-                changes = changes.map { it.toSyncDto(work.deviceId) },
+                mergeLocal = false,
+                changes = batch.map { it.task.toSyncDto(work.deviceId) },
             )
             _runtime.update { it.copy(connection = SyncConnectionState.CONNECTING, message = "正在同步") }
             val response = try {
                 api.sync(work.hostUrl, work.token, request)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: SyncHttpException) {
+                if (e.statusCode == 409 && handleStoreConflict()) return@withLock
+                failSync(e)
+                return@withLock
             } catch (e: Exception) {
                 failSync(e)
                 return@withLock
             }
-            applyResponse(work, response, changes)
+            try {
+                applyResponse(work, response, sentOperationIds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failSync(e)
+                return@withLock
+            }
+            // 本次未发送完的操作（超过 1000 条或请求期间新增）继续上传。
+            if (taskRepository.pendingOperations().isNotEmpty()) {
+                scope.launch { reconcile(fullSync = false) }
+            }
         }
     }
 
-    private suspend fun applyResponse(work: SyncState, response: SyncResponse, sent: List<TodoTask>) {
+    private suspend fun applyResponse(work: SyncState, response: SyncResponse, sentOperationIds: Set<String>) {
         var storeId = work.storeId
         var cursor = response.cursor
         var reset = response.resetRequired
@@ -380,49 +428,26 @@ class SyncClientController internal constructor(
                 existing[task.id]?.let { task.copy(createdAtMillis = it.createdAtMillis) } ?: task
             }.getOrNull()
         }
-        suppressDirty = true
-        try {
-            if (reset) {
-                taskRepository.applySyncChanges(incoming, resetTo = incoming)
-                lastUploaded = incoming.associate { it.id to it.updatedAtMillis }
-            } else if (incoming.isNotEmpty()) {
-                taskRepository.applySyncChanges(incoming, resetTo = null)
-                val map = lastUploaded.toMutableMap()
-                incoming.forEach { map[it.id] = it.updatedAtMillis }
-                lastUploaded = map
-            }
-            val currentById = taskRepository.tasks.value.associateBy { it.id }
-            val map = lastUploaded.toMutableMap()
-            sent.forEach { task ->
-                if (currentById[task.id]?.updatedAtMillis == task.updatedAtMillis) {
-                    map[task.id] = task.updatedAtMillis
-                }
-            }
-            if (reset) map.keys.retainAll(currentById.keys)
-            lastUploaded = map
-        } finally {
-            suppressDirty = false
-        }
-        val newState = work.copy(
-            storeId = storeId,
-            cursor = cursor,
-            snapshot = lastUploaded,
-            lastSyncedAtMillis = nowMillis(),
-            resetRequired = false,
-        )
+        // 先写任务表，成功后再确认发件箱并推进游标。
+        taskRepository.applySyncResponse(incoming, reset, sentOperationIds)
+        taskRepository.acknowledgeOperations(sentOperationIds)
         stateMutex.withLock {
-            state = newState
+            state = state.copy(
+                storeId = storeId,
+                cursor = cursor,
+                lastSyncedAtMillis = nowMillis(),
+                resetRequired = false,
+            )
             persistLocked()
         }
         refreshRuntime()
-        firstSyncChoiceRequired = false
+        retryJob?.cancel()
         serverRevision = maxOf(serverRevision, cursor)
         _runtime.update {
             it.copy(
                 connection = SyncConnectionState.ONLINE,
                 message = "已同步",
                 lastError = "",
-                firstSyncChoiceRequired = false,
             )
         }
     }
@@ -478,7 +503,14 @@ class SyncClientController internal constructor(
                     if (failuresSince == 0L) failuresSince = nowMillis()
                     val elapsed = nowMillis() - failuresSince
                     if (elapsed > 15L * 60_000L) {
-                        _runtime.update { it.copy(connection = SyncConnectionState.OFFLINE, message = "已停止自动重连，请手动连接") }
+                        retryStopped = true
+                        _runtime.update {
+                            it.copy(
+                                connection = SyncConnectionState.OFFLINE,
+                                message = "已达到重试上限，已停止自动连接",
+                                retryStopped = true,
+                            )
+                        }
                         return@launch
                     }
                     val wait = when {
@@ -499,8 +531,8 @@ class SyncClientController internal constructor(
         val payload = runCatching { json.decodeFromString<SsePayload>(data) }.getOrNull() ?: return
         serverRevision = maxOf(serverRevision, payload.revision)
         _runtime.update { it.copy(connection = SyncConnectionState.ONLINE, message = "已连接") }
-        if (payload.revision > state.cursor && !firstSyncChoiceRequired) {
-            scope.launch { reconcile(fullSync = false) }
+        if (payload.revision > state.cursor) {
+            scope.launch { reconcile(fullSync = false, triggerRevision = payload.revision) }
         }
     }
 
@@ -521,7 +553,9 @@ class SyncClientController internal constructor(
                     val heartbeat = api.heartbeat(work.hostUrl, work.token, work.deviceId)
                     serverRevision = maxOf(serverRevision, heartbeat.revision)
                     _runtime.update { it.copy(connection = SyncConnectionState.ONLINE) }
-                    if (heartbeat.revision > state.cursor && !firstSyncChoiceRequired) reconcile(fullSync = false)
+                    if (heartbeat.revision > state.cursor) {
+                        reconcile(fullSync = false, triggerRevision = heartbeat.revision)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -546,20 +580,18 @@ class SyncClientController internal constructor(
         heartbeatJob = null
     }
 
-    private suspend fun observeLocalChanges() {
-        taskRepository.tasks.collect { tasks ->
-            if (suppressDirty) return@collect
+    /** 只监听发件箱：远端写入不产生操作，界面刷新不会触发上传。 */
+    private suspend fun observeOutbox() {
+        taskRepository.outboxSignal.collect {
             val current = state
             if (!current.enabled || current.token.isBlank()) return@collect
-            val uploaded = lastUploaded
-            if (tasks.any { uploaded[it.id] != it.updatedAtMillis }) {
+            if (taskRepository.pendingOperations().isNotEmpty()) {
                 scheduleDebounce()
             }
         }
     }
 
     private fun scheduleDebounce() {
-        if (firstSyncChoiceRequired) return
         debounceJob?.cancel()
         debounceJob = scope.launch {
             delay(30_000L)
@@ -582,6 +614,21 @@ class SyncClientController internal constructor(
         if (connection == SyncConnectionState.ERROR) {
             stopSse()
             stopHeartbeat()
+        } else {
+            scheduleRetry()
+        }
+    }
+
+    /** 网络或保存失败后保留发件箱，稍后原样重试。 */
+    private fun scheduleRetry(delayMillis: Long = 15_000L) {
+        val current = state
+        if (!current.enabled || current.token.isBlank()) return
+        retryJob?.cancel()
+        retryJob = scope.launch {
+            delay(delayMillis)
+            if (taskRepository.pendingOperations().isNotEmpty()) {
+                reconcile(fullSync = false)
+            }
         }
     }
 
@@ -607,7 +654,7 @@ class SyncClientController internal constructor(
                 token = state.token,
                 cursor = state.cursor,
                 lastSyncedAtMillis = state.lastSyncedAtMillis,
-                firstSyncChoiceRequired = firstSyncChoiceRequired,
+                retryStopped = retryStopped,
             )
         }
     }

@@ -5,9 +5,11 @@ import com.easytodo.wang.data.ReminderMode
 import com.easytodo.wang.data.ReminderRule
 import com.easytodo.wang.data.ReminderUnit
 import com.easytodo.wang.data.TaskKind
+import com.easytodo.wang.data.TaskOutboxOperation
 import com.easytodo.wang.data.TodoTask
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,5 +107,79 @@ class SyncMappingTest {
         )
         assertNull(parseIsoMillis(""))
         assertNull(parseIsoMillis("not-a-time"))
+    }
+
+    @Test
+    fun shouldRunSyncSkipsDuplicateRevisionAndEmptyRequests() {
+        // 重复 revision：等锁后游标已追平，跳过排队请求。
+        assertFalse(
+            shouldRunSync(
+                triggerRevision = 30,
+                cursor = 30,
+                fullSync = false,
+                hasLocalChanges = false,
+                serverRevision = 30,
+            ),
+        )
+        // 重复 revision 但仍有发件箱操作：必须继续上传。
+        assertTrue(
+            shouldRunSync(
+                triggerRevision = 30,
+                cursor = 30,
+                fullSync = false,
+                hasLocalChanges = true,
+                serverRevision = 30,
+            ),
+        )
+        // 新 revision 且主机领先：正常对账。
+        assertTrue(
+            shouldRunSync(
+                triggerRevision = 31,
+                cursor = 30,
+                fullSync = false,
+                hasLocalChanges = false,
+                serverRevision = 31,
+            ),
+        )
+        // 无触发 revision 但存在本地变更：上传。
+        assertTrue(
+            shouldRunSync(
+                triggerRevision = null,
+                cursor = 30,
+                fullSync = false,
+                hasLocalChanges = true,
+                serverRevision = 30,
+            ),
+        )
+        // 无本地变更且主机未领先：跳过空请求。
+        assertFalse(
+            shouldRunSync(
+                triggerRevision = null,
+                cursor = 30,
+                fullSync = false,
+                hasLocalChanges = false,
+                serverRevision = 30,
+            ),
+        )
+        // 全量始终执行。
+        assertTrue(
+            shouldRunSync(
+                triggerRevision = 30,
+                cursor = 30,
+                fullSync = true,
+                hasLocalChanges = false,
+                serverRevision = 30,
+            ),
+        )
+    }
+
+    @Test
+    fun takeSyncBatchCapsAtThousandOperations() {
+        val task = TodoTask(id = "task", title = "批量", createdAtMillis = 1L, updatedAtMillis = 1L)
+        val operations = (1..1_001).map {
+            TaskOutboxOperation(operationId = "op-$it", enqueuedAtMillis = it.toLong(), task = task.copy(id = "task-$it"))
+        }
+        assertEquals(1_000, takeSyncBatch(operations).size)
+        assertEquals(1, operations.size - takeSyncBatch(operations).size)
     }
 }

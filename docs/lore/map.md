@@ -4,20 +4,20 @@
 
 ## 任务数据模块  `app/src/main/java/com/easytodo/wang/data/`
 
-- 职责：保存任务状态，提供新增、编辑、完成、删除、恢复和查询能力。
-- 对外暴露：`TaskRepository.tasks` 与挂起操作函数。
-- 关键依赖：界面 → `TaskRepository` → `TaskStorage`；`TaskQueries` 依赖 `TodoTask` 的完成与删除时间戳。
+- 职责：保存任务状态，提供新增、编辑、完成、删除、恢复和查询能力；启用同步时维护持久化发件箱。
+- 对外暴露：`TaskRepository.tasks`、挂起操作函数、发件箱信号与发件箱读写/确认函数。
+- 关键依赖：界面 → `TaskRepository` → `TaskStorage`；启用同步时 `TaskRepository` 先写 `TaskOutbox` 再写任务表；`TaskQueries` 依赖 `TodoTask` 的完成与删除时间戳。
 - 代码索引：见 [atlas/features/本地任务管理.md](../../atlas/features/本地任务管理.md)
-- 易错点：修改 `TodoTask` 字段时必须同时检查 JSON 兼容性和查询排序；只改界面状态不经过 Repository 会绕过持久化。
+- 易错点：修改 `TodoTask` 字段时必须同时检查 JSON 兼容性和查询排序；只改界面状态不经过 Repository 会绕过持久化和发件箱；远端写入不得走本地写路径，否则会形成回声（INV-021、INV-023）。
 
 ## 任务界面模块  `app/src/main/java/com/easytodo/wang/ui/`
 
 - 职责：展示七纸舞台、任务列表、搜索、回收站和级联编辑纸。
 - 对外暴露：`EasyTodoApp`、`PaperPileScreen` 与 `TaskEditorScreen`。
-- 关键依赖：Compose 页面 → `TaskViewModel` → `TaskRepository`；`PaperView` 顺序同时影响槽位、筛选映射和数量统计。
+- 关键依赖：Compose 页面 → `TaskViewModel` → `TaskRepository`；`PaperView` 顺序同时影响槽位、筛选映射和数量统计；顶栏同步图标 → `SyncViewModel.syncNow()`。
 - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)
 - 决策依据：见 [decisions/2026-11-29-手机端复刻桌面纸张布局.md](decisions/2026-11-29-手机端复刻桌面纸张布局.md)
-- 易错点：新增纸张时必须同步修改 `PaperView`、ViewModel 数量统计和舞台槽位；编辑纸必须通过 ViewModel 保存，不能直接访问存储。
+- 易错点：新增纸张时必须同步修改 `PaperView`、ViewModel 数量统计和舞台槽位；编辑纸必须通过 ViewModel 保存，不能直接访问存储；当日纸的时间芯片使用 `timeOnly`，其他视图不得跟着去掉日期。
 - 级联依赖：`TaskScreens` 的时间线任务与编辑任务决定 `PaperPileStage` 的纸张数量、左侧让位和返回顺序；新增层级或关闭入口时必须同时更新 `closeTopPaper`、右滑和系统返回。
 - 日历依赖：`CalendarPaper` 在 `TaskPaperContent` 中提前返回，不使用普通任务纸的 `TaskPaperHeader`；修改公共标题栏不会改变日历标题。
 - 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。
@@ -48,11 +48,11 @@
 
 ## 通知模块  `app/src/main/java/com/easytodo/wang/data/NotificationRepository.kt` 与 `app/src/main/java/com/easytodo/wang/notifications/`
 
-- 职责：保存近 7 天通知，处理去重、已读状态和任务到期扫描，并通过 AlarmManager 与 WorkManager 发送系统通知。
+- 职责：保存近 7 天通知，处理去重、已读状态和任务到期扫描，并通过 AlarmManager 与 WorkManager 发送系统通知；同时承载同步离线与通知被关闭的应用内提醒。
 - 对外暴露：`NotificationRepository.notifications` 与发布、已读、清理操作；`ReminderScheduler` 负责任务闹钟重排。
-- 关键依赖：`NotificationViewModel` 同时读取 `TaskRepository.tasks` 和 `NotificationRepository.notifications`；任务完成、修改或删除后必须重排闹钟并取消失效系统通知。
+- 关键依赖：`NotificationViewModel` 同时读取 `TaskRepository.tasks` 和 `NotificationRepository.notifications`；任务完成、修改或删除后必须重排闹钟并取消失效系统通知；`SyncService` 在同步停止重连或通知不可用时写入应用内通知。
 - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
-- 易错点：修改来源键规则时必须同步检查 INV-004；系统通知动作必须遵守 INV-011，清空和补投必须遵守 INV-012；只改通知列表而不更新铃铛未读统计会造成入口状态不一致。
+- 易错点：修改来源键规则时必须同步检查 INV-004；系统通知动作必须遵守 INV-011，清空和补投必须遵守 INV-012；只改通知列表而不更新铃铛未读统计会造成入口状态不一致；Android 12+ 自定义通知仍带系统应用名和图标，不能承诺完全隐藏。
 - 投递依赖：`SystemNotificationDispatcher` 必须先按 ID 读取仓库最新通知，再检查前台抑制和任务有效性；发布函数返回的对象是旧快照，不能直接用于后续状态判断。
 - 状态依赖：`MainActivity.onStart/onStop` 维护 `AppForeground`，前后台分流、前台未读角标和后台补投都依赖该状态；新增 Activity 或进程入口时要检查可见性是否完整。
 
@@ -68,11 +68,12 @@
 
 ## 局域网同步模块  `app/src/main/java/com/easytodo/wang/sync/`
 
-- 职责：作为局域网同步客户端，完成发现、配对、SSE 长连接、心跳、本地变更防抖和增量/全量对账。
-- 对外暴露：`SyncClientController.runtime` 与连接、配对、同步、发现、断开动作；`SyncService` 提供前台服务。
-- 关键依赖：控制器从 `TaskRepository.tasks` 读取本地任务，通过 `applySyncChanges` 写回权威结果；设置资料卷第 4 张“同步”纸经 `SyncViewModel` 读取状态和触发动作。
+- 职责：作为局域网同步客户端，完成发现、配对、SSE 长连接、心跳、发件箱上传与确认、失败重试和连接状态通知。
+- 对外暴露：`SyncClientController.runtime` 与连接、配对、同步、发现、断开动作；`SyncService` 提供前台服务、状态通知和离线提醒。
+- 关键依赖：控制器从 `TaskRepository` 读取发件箱，通过 `applySyncResponse` 写回权威结果；设置资料卷“待办同步”纸经 `SyncViewModel` 读取状态和触发动作；`SyncService` 同时依赖 `NotificationRepository` 写入离线/通知关闭提醒。
 - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
-- 决策依据：见 [decisions/2026-12-02-安卓同步按v2协议只实现客户端角色.md](decisions/2026-12-02-安卓同步按v2协议只实现客户端角色.md)
-- 易错点：只允许同步 `TodoTask` 字段（INV-017）；应用远端任务必须保留其 `updatedAt`（INV-018）；不得记录 PIN、令牌或任务内容（INV-019）；手动断开后不得自动重连（INV-020）；`targetSdk >= 28` 默认拦截明文 HTTP，同步依赖 Manifest 的 `usesCleartextTraffic`。
+- 决策依据：见 [decisions/2026-12-03-安卓同步改为发件箱确认模型.md](decisions/2026-12-03-安卓同步改为发件箱确认模型.md)、[decisions/2026-12-03-同步前台通知保留常驻并提供状态.md](decisions/2026-12-03-同步前台通知保留常驻并提供状态.md)
+- 易错点：只允许同步 `TodoTask` 字段（INV-017）；应用远端任务必须保留其 `updatedAt`（INV-018）；不得记录 PIN、令牌或任务内容（INV-019）；手动断开后不得自动重连（INV-020）；本地写必须先发件箱后任务表（INV-021）；只能确认本次发送的操作（INV-022）；远端应用不得写发件箱（INV-023）；协议只接受 3（INV-024）；`targetSdk >= 28` 默认拦截明文 HTTP，同步依赖 Manifest 的 `usesCleartextTraffic`。
 - 任务下游依赖：同步写入通过 `TaskRepository` 发布到 `tasks`，界面、通知和桌面小组件仍依赖 `MainActivity` 的收集器刷新；后台应用远端任务后不会立即重排提醒或刷新小组件，这是已知限制。
-- 协议依赖：任务 DTO 与 Windows `TodoTask` 契约绑定；修改字段映射时必须同步检查接口契约与“完成时间精度丢失”的已知限制。
+- 协议依赖：任务 DTO 与 Windows `TodoTask` 契约绑定；协议版本 3 的请求/响应语义见 [atlas/interfaces.md](../../atlas/interfaces.md#局域网同步主机windows)。
+- 通知依赖：前台服务通知不可移除；Android 12+ 系统模板的应用名和图标不可由应用关闭；通知被移除或权限关闭时只能写应用内提醒。

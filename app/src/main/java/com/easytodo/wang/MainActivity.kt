@@ -31,6 +31,8 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val notificationTaskId = mutableStateOf<String?>(null)
     private val notificationCenterRequested = mutableStateOf(false)
+    private val addTaskRequested = mutableStateOf(false)
+    private val syncSettingsRequested = mutableStateOf(false)
     private var notificationViewModel: NotificationViewModel? = null
     private var pendingNotificationReadId: String? = null
 
@@ -103,9 +105,10 @@ class MainActivity : ComponentActivity() {
                             notificationCenterRequested.value = false
                             clearNotificationIntent()
                         },
-                        onTestNotification = {
-                            lifecycleScope.launch { application.sendTestNotification() }
-                        },
+                        addTaskRequested = addTaskRequested.value,
+                        onAddTaskRequestedHandled = { addTaskRequested.value = false },
+                        syncSettingsRequested = syncSettingsRequested.value,
+                        onSyncSettingsRequestedHandled = { syncSettingsRequested.value = false },
                     )
                 }
             }
@@ -149,6 +152,18 @@ class MainActivity : ComponentActivity() {
                 notificationTaskId.value = null
                 notificationCenterRequested.value = true
             }
+            ACTION_ADD_TASK -> {
+                notificationTaskId.value = null
+                notificationCenterRequested.value = false
+                addTaskRequested.value = true
+                clearNotificationIntent()
+            }
+            ACTION_OPEN_SYNC_SETTINGS -> {
+                notificationTaskId.value = null
+                notificationCenterRequested.value = false
+                syncSettingsRequested.value = true
+                clearNotificationIntent()
+            }
         }
         sourceIntent.getStringExtra(EXTRA_NOTIFICATION_ID)?.let { id ->
             if (notificationViewModel != null) {
@@ -157,5 +172,10 @@ class MainActivity : ComponentActivity() {
                 pendingNotificationReadId = id
             }
         }
+    }
+
+    companion object {
+        const val ACTION_ADD_TASK = "com.easytodo.wang.action.ADD_TASK"
+        const val ACTION_OPEN_SYNC_SETTINGS = "com.easytodo.wang.action.OPEN_SYNC_SETTINGS"
     }
 }

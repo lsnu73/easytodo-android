@@ -44,7 +44,10 @@ fun EasyTodoApp(
     onNotificationTaskHandled: () -> Unit = {},
     notificationCenterRequested: Boolean = false,
     onNotificationCenterHandled: () -> Unit = {},
-    onTestNotification: () -> Unit = {},
+    addTaskRequested: Boolean = false,
+    onAddTaskRequestedHandled: () -> Unit = {},
+    syncSettingsRequested: Boolean = false,
+    onSyncSettingsRequestedHandled: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val settings by settingsViewModel.uiState.collectAsState()
@@ -76,6 +79,24 @@ fun EasyTodoApp(
     fun openEditor(task: TodoTask?) {
         editingTask = task
         editorOpen = true
+    }
+
+    LaunchedEffect(addTaskRequested) {
+        if (addTaskRequested) {
+            notificationsOpen = false
+            settingsOpen = false
+            openEditor(null)
+            onAddTaskRequestedHandled()
+        }
+    }
+
+    LaunchedEffect(syncSettingsRequested) {
+        if (syncSettingsRequested) {
+            notificationsOpen = false
+            settingsSection = SettingsSection.SYNC
+            settingsOpen = true
+            onSyncSettingsRequestedHandled()
+        }
     }
 
     fun openTask(task: TodoTask) {
@@ -133,6 +154,12 @@ fun EasyTodoApp(
             onOpenSettings = {
                 notificationsOpen = false
                 onNotificationCenterHandled()
+                settingsOpen = true
+            },
+            onOpenSyncSettings = {
+                notificationsOpen = false
+                onNotificationCenterHandled()
+                settingsSection = SettingsSection.SYNC
                 settingsOpen = true
             },
             onOpenTask = { id ->
@@ -194,7 +221,6 @@ fun EasyTodoApp(
                         onDismiss = { settingsOpen = false },
                         section = settingsSection,
                         onSectionChange = { settingsSection = it },
-                        onTestNotification = onTestNotification,
                     )
                 },
                 onAiGenerate = { title, note ->
@@ -204,6 +230,7 @@ fun EasyTodoApp(
                     }
                 },
                 onNotifications = { notificationsOpen = true },
+                onSyncNow = { syncViewModel.syncNow() },
                 unreadCount = unreadCount,
                 holidayCalendar = holidayCalendar,
                 canvasLayoutStore = canvasLayoutStore,

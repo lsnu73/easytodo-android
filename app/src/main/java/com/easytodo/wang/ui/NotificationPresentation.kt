@@ -19,6 +19,7 @@ fun notificationPresentation(kind: NotificationKind): NotificationPresentation =
     NotificationKind.AI_CONFIGURATION -> NotificationPresentation("AI_CONFIGURATION", "需处理", NotificationTone.Red)
     NotificationKind.REMINDER_SCAN -> NotificationPresentation("REMINDER_SCAN", "需处理", NotificationTone.Amber)
     NotificationKind.MILESTONE -> NotificationPresentation("MILESTONE", "已完成", NotificationTone.Green)
+    NotificationKind.SYNC_OFFLINE -> NotificationPresentation("SYNC_OFFLINE", "已离线", NotificationTone.Red)
 }
 
 fun NotificationTone.color(): Color = when (this) {

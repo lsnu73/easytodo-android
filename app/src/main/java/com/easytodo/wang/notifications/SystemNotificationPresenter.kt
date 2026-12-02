@@ -186,6 +186,7 @@ internal class SystemNotificationPresenter(private val context: Context) {
         NotificationKind.AI_CONFIGURATION -> 0xFF65558C.toInt()
         NotificationKind.REMINDER_SCAN -> 0xFF4D4740.toInt()
         NotificationKind.MILESTONE -> 0xFF2F4FA2.toInt()
+        NotificationKind.SYNC_OFFLINE -> 0xFFA32B2B.toInt()
     }
 
     companion object {

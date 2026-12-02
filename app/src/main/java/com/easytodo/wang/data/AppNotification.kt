@@ -10,6 +10,7 @@ enum class NotificationKind(val label: String) {
     AI_CONFIGURATION("AI 配置错误"),
     REMINDER_SCAN("提醒扫描异常"),
     MILESTONE("里程碑"),
+    SYNC_OFFLINE("同步离线"),
 }
 
 enum class NotificationActionKind {
@@ -19,6 +20,7 @@ enum class NotificationActionKind {
     RESCAN_REMINDERS,
     SNOOZE_TASK,
     OPEN_LOGS,
+    OPEN_SYNC_SETTINGS,
 }
 
 @Serializable

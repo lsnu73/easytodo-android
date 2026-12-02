@@ -54,13 +54,22 @@ object TaskListPresentation {
         return TaskPresentation(items, allItems.associate { "${it.id}:${it.dueAtMillis}" to chips(it, tasks, nowMillis, zoneId) })
     }
 
-    fun chips(task: TodoTask, allTasks: List<TodoTask>, nowMillis: Long, zoneId: ZoneId): List<TaskChip> {
+    fun chips(
+        task: TodoTask,
+        allTasks: List<TodoTask>,
+        nowMillis: Long,
+        zoneId: ZoneId,
+        timeOnly: Boolean = false,
+    ): List<TaskChip> {
         val result = mutableListOf<TaskChip>()
         task.dueAtMillis?.let { due ->
             val date = Instant.ofEpochMilli(due).atZone(zoneId)
             val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
-            val text = if (date.toLocalDate() == today) date.format(DateTimeFormatter.ofPattern("HH:mm"))
-            else date.format(DateTimeFormatter.ofPattern("M/d HH:mm"))
+            val text = when {
+                timeOnly -> date.format(DateTimeFormatter.ofPattern("HH:mm"))
+                date.toLocalDate() == today -> date.format(DateTimeFormatter.ofPattern("HH:mm"))
+                else -> date.format(DateTimeFormatter.ofPattern("M/d HH:mm"))
+            }
             result += TaskChip(text, overdue = !task.isCompleted && due < nowMillis)
         }
         if (task.reminder.mode != ReminderMode.NONE) result += TaskChip("⏰ ${task.reminder.displayName.replace(" ", "")}")

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -141,6 +142,7 @@ fun PaperPileScreen(
     onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
     onSettings: () -> Unit,
     onNotifications: () -> Unit,
+    onSyncNow: () -> Unit = {},
     unreadCount: Int,
     aiGenerating: Boolean = false,
     aiPrivacyConfirmed: Boolean = false,
@@ -227,6 +229,12 @@ fun PaperPileScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = onSyncNow,
+                        modifier = Modifier.size(TopBarActionSize).testTag("sync-button"),
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = "立即同步", modifier = Modifier.size(19.dp), tint = EasyTodoColors.BrassLight)
+                    }
                     Box {
                         IconButton(
                             onClick = onNotifications,
@@ -1101,7 +1109,13 @@ private fun DayPaper(
                 val task = tasks[index]
                 TaskRow(
                     task = task,
-                    chips = com.easytodo.wang.data.TaskListPresentation.chips(task, allTasks, System.currentTimeMillis(), java.time.ZoneId.systemDefault()),
+                    chips = com.easytodo.wang.data.TaskListPresentation.chips(
+                        task,
+                        allTasks,
+                        System.currentTimeMillis(),
+                        java.time.ZoneId.systemDefault(),
+                        timeOnly = true,
+                    ),
                     selected = false,
                     showRestore = false,
                     onToggle = { onToggle(task) },

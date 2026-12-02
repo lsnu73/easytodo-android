@@ -8,6 +8,7 @@ import com.easytodo.wang.data.ai.JsonAiConfigStorage
 import com.easytodo.wang.data.CanvasLayoutStore
 import com.easytodo.wang.data.JsonNotificationStorage
 import com.easytodo.wang.data.JsonSettingsStorage
+import com.easytodo.wang.data.JsonTaskOutboxStore
 import com.easytodo.wang.data.JsonTaskStorage
 import com.easytodo.wang.data.NotificationKind
 import com.easytodo.wang.data.NotificationRepository
@@ -40,6 +41,7 @@ class EasyTodoApplication : Application() {
             holidayCalendar = com.easytodo.wang.data.HolidayCalendar { date ->
                 holidayCalendar.isWorkday(date)
             },
+            outbox = JsonTaskOutboxStore(File(filesDir, "sync-outbox.json")),
         )
     }
 

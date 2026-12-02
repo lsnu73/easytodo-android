@@ -9,12 +9,12 @@
 
 - **INV-002** 所有任务修改必须串行执行，并且持久化成功后才能更新对外状态。
   - 违反代价：并发写入可能互相覆盖，或出现界面显示成功但重启后数据丢失。
-  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:109` 的 `mutate`，先调用 `storage.write` 再更新 `mutableTasks`。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:423` 的 `mutate`，先写发件箱与任务表再更新 `mutableTasks`。
   - 代码索引：见 [atlas/features/本地任务管理.md](../../atlas/features/本地任务管理.md)
 
 - **INV-003** 普通删除只能软删除；只有清空回收站可以永久移除任务。
   - 违反代价：误删无法恢复，违背电脑端回收站交互。
-  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:85` 的 `deleteTask`、`TaskRepository.kt:96` 的 `restoreTask`、`TaskRepository.kt:107` 的 `emptyTrash`。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:85` 的 `deleteTask`、`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:96` 的 `restoreTask`、`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:107` 的 `emptyTrash`。
   - 代码索引：见 [atlas/features/本地任务管理.md](../../atlas/features/本地任务管理.md)
 
 - **INV-004** 本地通知只保留近 7 天，同一通知类型和来源键不得重复保存。
@@ -84,12 +84,12 @@
 
 - **INV-017** 局域网同步只允许传输待办任务数据；设置、画布布局、AI 配置、凭据、通知状态和桌面小组件状态不得进入同步请求或响应处理。
   - 违反代价：用户本机配置、密钥或通知状态被上传到局域网主机，突破同步白名单与隐私边界。
-  - 强制点：`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:31` 的 `reconcile` 只从 `TaskRepository.tasks` 组装变更；`app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:224` 的 `toSyncDto` 只包含 `TodoTask` 字段。
+  - 强制点：`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:357` 的 `reconcile` 只从发件箱组装变更；`app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:244` 的 `toSyncDto` 只包含 `TodoTask` 字段。
   - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
 
 - **INV-018** 同步主机是任务唯一权威；客户端不得在本地改写冲突结果，应用远端任务时必须保留其 `updatedAtMillis` 和墓碑，不得用本地时间重新标注。
   - 违反代价：本地时间覆盖远端时间会让 LWW 无法收敛，已删除任务可能复活或两端长期不一致。
-  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:273` 的 `applySyncChanges` 直接写入传入记录；`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:31` 的 `applyResponse` 按 `resetRequired` 整体替换或按 ID 覆盖。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:293` 的 `applySyncResponse` 直接写入传入记录；`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:413` 的 `applyResponse` 按 `resetRequired` 整体替换或按 `updatedAt` 合并。
   - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
 
 - **INV-019** 六位 PIN、配对证明、设备令牌、任务标题和任务正文不得写入日志或错误消息；同步模块不得调用日志输出这些内容。
@@ -99,5 +99,25 @@
 
 - **INV-020** 用户手动断开同步后，客户端不得自动重连；只有用户再次点击连接或重新配对才恢复。
   - 违反代价：用户明确断开后仍在后台建立连接和上传任务，违背用户控制。
-  - 强制点：`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:31` 的 `disconnect` 持久化 `enabled=false`；`startConnection` 与本地变更监听在 `enabled=false` 时不发起连接或对账。
+  - 强制点：`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:176` 的 `disconnect` 持久化 `enabled=false`；`startConnection`（`:280`）与本地变更监听在 `enabled=false` 时不发起连接或对账。
+  - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
+
+- **INV-021** 启用局域网同步时，任务变化必须先写入发件箱，再写任务表；启动加载时必须用发件箱补写任务表缺失的操作。
+  - 违反代价：先写任务表后崩溃会留下无法确认的本地修改；只写任务表会绕过同步，连接后另一台设备看不到这次修改。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:423` 的 `mutate`、`:441` 的 `enqueueLocalChanges` 和 `:462` 的 `loadOutboxLocked`。
+  - 代码索引：见 [atlas/features/本地任务管理.md](../../atlas/features/本地任务管理.md)
+
+- **INV-022** 同步成功响应后只能确认本次实际发送的操作 ID；请求期间新增的操作和超过单次上限的剩余操作必须继续保留并进入下一轮。
+  - 违反代价：整表确认会删除请求期间的新编辑，导致用户修改永远无法上传。
+  - 强制点：`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:357` 的 `reconcile` 记录本次发送集合；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:357` 的 `acknowledgeOperations` 只删除传入 ID。
+  - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
+
+- **INV-023** 应用远端同步结果必须走远端写入路径，不得产生新的发件箱操作，也不得触发行同步上传。
+  - 违反代价：把刚拉回的主机数据再次上传，形成回声请求；主机按 LWW 拒绝后仍会反复触发。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:293` 的 `applySyncResponse` 不调用 `enqueueLocalChanges`；`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:584` 的 `observeOutbox` 只监听发件箱信号。
+  - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
+
+- **INV-024** 健康检查、配对挑战/确认和发现结果只接受协议版本 3；不得接受或继续使用 v2。
+  - 违反代价：v2 客户端语义会重新引入快照差异上传与漏编辑问题，双端确认规则不一致。
+  - 强制点：`app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:13` 的 `PROTOCOL_VERSION = 3`；`SyncClientController.pair` 与 `startConnection` 的版本校验；`SyncDiscovery` 的候选过滤。
   - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)

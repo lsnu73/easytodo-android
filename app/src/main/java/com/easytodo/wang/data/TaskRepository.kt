@@ -17,14 +17,34 @@ class TaskRepository(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val zoneId: ZoneId = ZoneId.systemDefault(),
     val holidayCalendar: HolidayCalendar = WeekendHolidayCalendar,
+    private val outbox: TaskOutboxStore? = null,
 ) {
     private val mutex = Mutex()
     private val mutableTasks = MutableStateFlow<List<TodoTask>>(emptyList())
     val tasks: StateFlow<List<TodoTask>> = mutableTasks.asStateFlow()
 
+    private val mutableOutboxSignal = MutableStateFlow(0L)
+    val outboxSignal: StateFlow<Long> = mutableOutboxSignal.asStateFlow()
+
+    private var loaded = false
+    private var outboxLoaded = false
+    private val pendingOps = mutableListOf<TaskOutboxOperation>()
+
     suspend fun load() = withContext(dispatcher) {
         mutex.withLock {
-            mutableTasks.value = storage.read().sortedWith(activeTaskOrder())
+            val merged = loadOutboxLocked(storage.read())
+            mutableTasks.value = merged.sortedWith(activeTaskOrder())
+            loaded = true
+        }
+    }
+
+    /** 保证首次访问前已完成发件箱恢复与旧数据登记。 */
+    suspend fun ensureLoaded() = withContext(dispatcher) {
+        mutex.withLock {
+            if (loaded) return@withLock
+            val merged = loadOutboxLocked(storage.read())
+            mutableTasks.value = merged.sortedWith(activeTaskOrder())
+            loaded = true
         }
     }
 
@@ -267,20 +287,87 @@ class TaskRepository(
     suspend fun emptyTrash() = mutate { tasks -> tasks.filterNot { it.isDeleted } }
 
     /**
-     * 应用同步结果：resetTo 非空时整体替换为权威集合；否则按 id 覆盖或追加。
-     * 保留传入记录的 updatedAtMillis 与删除标记，不回写本地时间。
+     * 应用同步响应：reset 时用主机集合替换本地并叠回尚未确认的发件箱操作；否则按 updatedAt 做记录级 LWW。
+     * 远端写入不产生发件箱操作，界面刷新不会触发下一轮上传。
      */
-    suspend fun applySyncChanges(changes: List<TodoTask>, resetTo: List<TodoTask>?) {
-        mutate { tasks ->
-            when {
-                resetTo != null -> resetTo
-                changes.isEmpty() -> tasks
-                else -> {
-                    val byId = tasks.associateBy { it.id }.toMutableMap()
-                    changes.forEach { byId[it.id] = it }
-                    byId.values.toList()
-                }
+    suspend fun applySyncResponse(
+        changes: List<TodoTask>,
+        reset: Boolean,
+        excludeOperationIds: Set<String> = emptySet(),
+    ) = withContext(dispatcher) {
+        mutex.withLock {
+            if (!loaded) {
+                val merged = loadOutboxLocked(storage.read())
+                mutableTasks.value = merged.sortedWith(activeTaskOrder())
+                loaded = true
             }
+            val next = if (reset) {
+                val byId = LinkedHashMap<String, TodoTask>()
+                changes.forEach { byId[it.id] = it }
+                pendingOps.forEach { operation ->
+                    if (operation.operationId in excludeOperationIds) return@forEach
+                    val existing = byId[operation.task.id]
+                    if (existing == null || operation.task.updatedAtMillis > existing.updatedAtMillis) {
+                        byId[operation.task.id] = operation.task
+                    }
+                }
+                byId.values.toList()
+            } else {
+                val byId = LinkedHashMap<String, TodoTask>()
+                mutableTasks.value.forEach { byId[it.id] = it }
+                val unsentMax = mutableMapOf<String, Long>()
+                pendingOps.forEach { operation ->
+                    if (operation.operationId in excludeOperationIds) return@forEach
+                    val current = unsentMax[operation.task.id]
+                    if (current == null || operation.task.updatedAtMillis > current) {
+                        unsentMax[operation.task.id] = operation.task.updatedAtMillis
+                    }
+                }
+                changes.forEach { incoming ->
+                    val existing = byId[incoming.id]
+                    // 时间戳相同：有尚未发送的本地编辑时保留本地，否则采用主机权威版本。
+                    val localEditPending = existing != null && unsentMax[incoming.id] == existing.updatedAtMillis
+                    if (existing == null ||
+                        incoming.updatedAtMillis > existing.updatedAtMillis ||
+                        (incoming.updatedAtMillis == existing.updatedAtMillis && !localEditPending)
+                    ) {
+                        byId[incoming.id] = incoming
+                    }
+                }
+                byId.values.toList()
+            }
+            val sorted = next.sortedWith(activeTaskOrder())
+            storage.write(sorted)
+            mutableTasks.value = sorted
+        }
+    }
+
+    suspend fun pendingOperations(): List<TaskOutboxOperation> = withContext(dispatcher) {
+        mutex.withLock {
+            if (!loaded) {
+                val merged = loadOutboxLocked(storage.read())
+                mutableTasks.value = merged.sortedWith(activeTaskOrder())
+                loaded = true
+            }
+            pendingOps.toList()
+        }
+    }
+
+    /** 只删除本次主机已确认的操作；请求期间新增的操作继续留在发件箱。 */
+    suspend fun acknowledgeOperations(operationIds: Collection<String>) = withContext(dispatcher) {
+        if (operationIds.isEmpty()) return@withContext
+        mutex.withLock {
+            if (!loaded) {
+                val merged = loadOutboxLocked(storage.read())
+                mutableTasks.value = merged.sortedWith(activeTaskOrder())
+                loaded = true
+            }
+            val remaining = pendingOps.filterNot { it.operationId in operationIds }
+            if (remaining.size == pendingOps.size) return@withLock
+            outbox?.write(remaining)
+            pendingOps.clear()
+            pendingOps.addAll(remaining)
+            signalOutbox()
         }
     }
 
@@ -336,12 +423,85 @@ class TaskRepository(
     private suspend fun mutate(transform: (List<TodoTask>) -> List<TodoTask>): List<TodoTask> =
         withContext(dispatcher) {
             mutex.withLock {
-                val updated = transform(mutableTasks.value).sortedWith(activeTaskOrder())
+                if (!loaded) {
+                    val merged = loadOutboxLocked(storage.read())
+                    mutableTasks.value = merged.sortedWith(activeTaskOrder())
+                    loaded = true
+                }
+                val current = mutableTasks.value
+                val updated = transform(current).sortedWith(activeTaskOrder())
+                enqueueLocalChanges(current, updated)
                 storage.write(updated)
                 mutableTasks.value = updated
                 updated
             }
         }
+
+    /** 本地写入先落发件箱，再写任务表；发件箱写失败时任务表保持不变。 */
+    private suspend fun enqueueLocalChanges(previous: List<TodoTask>, next: List<TodoTask>) {
+        val store = outbox ?: return
+        val previousById = previous.associateBy { it.id }
+        val now = nowMillis()
+        val operations = next.mapNotNull { task ->
+            val old = previousById[task.id]
+            if (old == null || old.updatedAtMillis != task.updatedAtMillis || old.deletedAtMillis != task.deletedAtMillis) {
+                TaskOutboxOperation(UUID.randomUUID().toString(), now, task)
+            } else {
+                null
+            }
+        }
+        if (operations.isEmpty()) return
+        val updated = pendingOps + operations
+        store.write(updated)
+        pendingOps.clear()
+        pendingOps.addAll(updated)
+        signalOutbox()
+    }
+
+    /** 加载发件箱；文件不存在或损坏时把现有任务登记为待发一次，并补写任务表缺失的操作。 */
+    private suspend fun loadOutboxLocked(stored: List<TodoTask>): List<TodoTask> {
+        val store = outbox ?: return stored
+        if (!outboxLoaded) {
+            val saved = store.read()
+            pendingOps.clear()
+            if (saved == null) {
+                if (stored.isNotEmpty()) {
+                    val now = nowMillis()
+                    stored.forEach { pendingOps += TaskOutboxOperation(UUID.randomUUID().toString(), now, it) }
+                    store.write(pendingOps.toList())
+                }
+            } else {
+                pendingOps += saved
+            }
+            outboxLoaded = true
+        }
+        val merged = applyPendingToTasks(stored)
+        if (stored.associateBy { it.id } != merged.associateBy { it.id }) {
+            storage.write(merged)
+        }
+        return merged
+    }
+
+    private fun applyPendingToTasks(
+        tasks: List<TodoTask>,
+        excludeOperationIds: Set<String> = emptySet(),
+    ): List<TodoTask> {
+        if (pendingOps.isEmpty()) return tasks
+        val byId = LinkedHashMap<String, TodoTask>()
+        tasks.forEach { byId[it.id] = it }
+        pendingOps.forEach { operation ->
+            if (operation.operationId in excludeOperationIds) return@forEach
+            val existing = byId[operation.task.id]
+            if (existing == null || operation.task.updatedAtMillis > existing.updatedAtMillis) {
+                byId[operation.task.id] = operation.task
+            }
+        }
+        return byId.values.toList()
+    }
+
+    private fun signalOutbox() {
+        mutableOutboxSignal.value = mutableOutboxSignal.value + 1
+    }
 }
 
 fun activeTaskOrder(): Comparator<TodoTask> = compareBy<TodoTask> { if (it.kind == TaskKind.TASK) 0 else 1 }

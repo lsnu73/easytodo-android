@@ -11,21 +11,21 @@
 | 本地存储 | JSON 文件 | kotlinx.serialization 1.13.0 | 临时文件同步后原子替换 |
 | 异步 | Kotlin 协程 | 随依赖传递 | Repository 使用 `Mutex` 串行写入；同步控制器使用应用级协程与互斥锁 |
 | 数据库 | 空 | — | 当前没有引入 Room |
-| 局域网同步 | OkHttp（HTTP/SSE）、NsdManager、WifiManager.MulticastLock | 复用 OkHttp | 明文 HTTP 仅用于可信局域网；v2 协议契约见 interfaces.md |
+| 局域网同步 | OkHttp（HTTP/SSE）、NsdManager、WifiManager.MulticastLock | 复用 OkHttp | 明文 HTTP 仅用于可信局域网；v3 协议契约见 interfaces.md |
 
 ## 分层与模块
 
-界面层负责展示与输入，`TaskViewModel` 合并当前纸张、任务、数量和搜索状态，`TaskRepository` 负责任务状态和写入顺序，`TaskStorage` 负责 JSON 文件读写，`TaskQueries` 负责筛选与排序。局域网同步由 `SyncClientController` 统一负责，界面只通过 `SyncViewModel` 读取运行时状态并触发连接、配对和同步动作。
+界面层负责展示与输入，`TaskViewModel` 合并当前纸张、任务、数量和搜索状态，`TaskRepository` 负责任务状态和写入顺序（启用同步时先写发件箱再写任务表），`TaskStorage` 负责 JSON 文件读写，`TaskQueries` 负责筛选与排序。局域网同步由 `SyncClientController` 统一负责，只上传发件箱并按主机响应确认；界面只通过 `SyncViewModel` 读取运行时状态并触发连接、配对和同步动作。
 
 ## 目录结构
 
 | 目录 | 职责 | 不该放什么 |
 |---|---|---|
-| `app/src/main/java/com/easytodo/wang/data/` | 任务、关系、设置、通知、AI 配置、画布布局、重复计算和节假日日历 | Compose 界面代码 |
+| `app/src/main/java/com/easytodo/wang/data/` | 任务、发件箱、关系、设置、通知、AI 配置、画布布局、重复计算和节假日日历 | Compose 界面代码 |
 | `app/src/main/java/com/easytodo/wang/data/widget/` | 桌面小组件的任务选择、排序、步骤序号和添加表单纯函数 | RemoteViews 或 Compose 界面代码 |
 | `app/src/main/java/com/easytodo/wang/widget/` | 桌面小组件 Provider、RemoteViews 构建、刷新/完成广播和添加弹窗 | 直接读写任务、设置或通知文件 |
 | `app/src/main/java/com/easytodo/wang/notifications/` | 闹钟调度、后台补救、系统通知投递、通知动作和有效性校验 | 直接读写任务或通知 JSON |
-| `app/src/main/java/com/easytodo/wang/sync/` | 局域网同步客户端：发现、配对、HTTP/SSE、心跳、防抖、对账与前台服务 | Compose 界面；直接读写任务文件 |
+| `app/src/main/java/com/easytodo/wang/sync/` | 局域网同步客户端：发现、配对、HTTP/SSE、心跳、发件箱对账、重试与前台服务 | Compose 界面；直接读写任务文件 |
 | `app/src/main/java/com/easytodo/wang/ui/` | ViewModel、纸堆舞台、设置、AI 配置、通知、编辑页面和程序化主题 | 直接读写任务、设置或通知文件 |
 | `app/src/main/java/com/easytodo/wang/` | Activity 与应用入口 | 任务业务规则 |
 | `app/src/main/res/` | 字符串、主题、图标与备份规则 | 业务数据 |
@@ -57,7 +57,7 @@
 - 错误处理：外部存储损坏时保留损坏文件备份并回到空列表。
 - 日志规范：当前没有业务日志；不得记录任务正文等用户数据。
 - 测试规范：数据层使用内存存储和临时目录测试；Compose UI 测试覆盖纸张级联、中文输入、设置页、日历翻月、详情提醒/重复选择、画布放置、拖动、选择和展开；通知测试覆盖来源键、 dismissal、条件动作和系统通知展示；桌面小组件使用纯函数测试覆盖今日/一周任务选择、排序、步骤序号、截断计数和中文时间自动填充；同步字段映射使用纯函数测试覆盖任务 DTO、TimeSpan 与 ISO 解析。
-- 技术红线：任务写入必须串行执行，持久化成功后再更新界面状态；同步结果必须经 `TaskRepository.applySyncChanges` 写入并保留远端 `updatedAt`。
+- 技术红线：任务写入必须串行执行，启用同步时先写发件箱再写任务表；同步结果必须经 `TaskRepository.applySyncResponse` 写入并保留远端 `updatedAt`；远端应用不得产生发件箱操作。
 - 网络边界：任务、设置和通知默认不上传；启用局域网同步后仅待办任务上传到用户自己的 Windows 主机；日历访问节假日 API，用户主动使用 AI 拆解时向配置的服务商发送标题和细节，失败不得绕过 Repository 写路径。
 
 ## 与 lore 的边界

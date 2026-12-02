@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.easytodo.wang.data.AppNotification
+import com.easytodo.wang.data.NotificationActionKind
+import com.easytodo.wang.data.NotificationKind
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import java.time.Instant
 import java.time.ZoneId
@@ -82,6 +84,7 @@ fun NotificationCenterScreen(
     onDismiss: () -> Unit,
     onOpenTask: (String) -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenSyncSettings: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val unreadCount by viewModel.unreadCount.collectAsState()
@@ -174,6 +177,7 @@ fun NotificationCenterScreen(
                             onToggle = { if (!notification.isRead) viewModel.markRead(notification.id) },
                             onComplete = { notification.taskId?.let { viewModel.completeTask(it, notification) } },
                             onDelete = { viewModel.deleteWithTask(notification) },
+                            onOpenSyncSettings = onOpenSyncSettings,
                         )
                     }
                     item {
@@ -282,8 +286,9 @@ private fun NotificationEnvelope(
     onToggle: () -> Unit,
     onComplete: () -> Unit,
     onDelete: () -> Unit,
+    onOpenSyncSettings: () -> Unit,
 ) {
-    var expanded by remember(notification.id) { mutableStateOf(false) }
+    var expanded by remember(notification.id) { mutableStateOf(notification.kind == NotificationKind.SYNC_OFFLINE) }
     val presentation = notificationPresentation(notification.kind)
     val tone = presentation.tone.color()
     val unread = !notification.isRead
@@ -367,7 +372,6 @@ private fun NotificationEnvelope(
                             Box(Modifier.size(5.dp).background(tone, CircleShape))
                             Spacer(Modifier.width(6.dp))
                             MonoText(presentation.stateText, tone, 10.sp, 1.4.sp)
-                            MonoText("  ·  来源 本机", Ink3C, 10.sp, 1.2.sp)
                         }
                         Spacer(Modifier.height(16.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -378,6 +382,15 @@ private fun NotificationEnvelope(
                                     primary = true,
                                     modifier = Modifier.weight(1.25f),
                                     onClick = onComplete,
+                                )
+                            }
+                            if (notification.action?.kind == NotificationActionKind.OPEN_SYNC_SETTINGS) {
+                                ActionButton(
+                                    label = "同步设置",
+                                    code = "SYNC",
+                                    primary = true,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = onOpenSyncSettings,
                                 )
                             }
                             ActionButton(

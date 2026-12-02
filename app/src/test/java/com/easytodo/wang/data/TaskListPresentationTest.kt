@@ -81,6 +81,13 @@ class TaskListPresentationTest {
     }
 
     @Test
+    fun dayPaperChipShowsTimeOnly() {
+        val task = task("day", today.plusDays(5).atTime(8, 30))
+        val chips = TaskListPresentation.chips(task, listOf(task), now, zone, timeOnly = true)
+        assertEquals("08:30", chips.first().text)
+    }
+
+    @Test
     fun parentRowShowsStepProgressAfterIndexChips() {
         val parent = task("parent", today.atTime(7, 0))
         val first = task("first", today.atTime(8, 0), kind = TaskKind.STEP).copy(parentId = parent.id, completedAtMillis = now)
