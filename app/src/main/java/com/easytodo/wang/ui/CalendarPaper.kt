@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -33,9 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -65,6 +68,128 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlin.math.abs
+
+@Composable
+fun CalendarPaperSurface(
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .shadow(12.dp, RectangleShape)
+            .background(EasyTodoColors.Paper, RectangleShape)
+            .border(0.5.dp, EasyTodoColors.PaperBorder, RectangleShape),
+    ) {
+        Column(modifier = Modifier.fillMaxSize(), content = content)
+    }
+}
+
+@Composable
+fun CalendarPreview() {
+    val month = remember { YearMonth.now() }
+    val today = LocalDate.now()
+    val firstOffset = (month.atDay(1).dayOfWeek.value + 6) % 7
+    val dayCount = month.lengthOfMonth()
+    val rowCount = (firstOffset + dayCount + 6) / 7
+
+    Column(modifier = Modifier.fillMaxSize().background(EasyTodoColors.Paper).testTag("calendar-preview")) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(EasyTodoColors.Red)
+                .padding(start = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "历",
+                color = EasyTodoColors.PaperText,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Column(modifier = Modifier.padding(start = 8.dp)) {
+                Text(
+                    text = "日历",
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = EasyTodoColors.PaperText,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "${month.year}年${month.monthValue}月",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = EasyTodoColors.PaperText.copy(alpha = 0.8f),
+                    maxLines = 1,
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            listOf("一", "二", "三", "四", "五", "六", "日").forEachIndexed { index, label ->
+                Text(
+                    text = label,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    color = if (index >= 5) EasyTodoColors.Red else EasyTodoColors.Ink2,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+                .border(1.dp, EasyTodoColors.PaperBorder),
+        ) {
+            repeat(rowCount) { row ->
+                Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    repeat(7) { column ->
+                        val day = row * 7 + column - firstOffset + 1
+                        val date = if (day in 1..dayCount) month.atDay(day) else null
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (date != null) {
+                                val isToday = date == today
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .then(
+                                            if (isToday) Modifier.background(EasyTodoColors.Red, CircleShape)
+                                            else Modifier,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${date.dayOfMonth}",
+                                        textAlign = TextAlign.Center,
+                                        color = when {
+                                            isToday -> EasyTodoColors.PaperText
+                                            column >= 5 -> EasyTodoColors.Red
+                                            else -> EasyTodoColors.Ink
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun CalendarPaper(

@@ -667,6 +667,8 @@ private fun PaperPileStage(
                     )
                 } else if (view == PaperView.CANVAS) {
                     CanvasPreview(canvasCardCount)
+                } else if (view == PaperView.CALENDAR) {
+                    CalendarPreview()
                 } else {
                     PaperPreview(
                         view = view,
@@ -676,6 +678,8 @@ private fun PaperPileStage(
             }
             if (view == PaperView.CANVAS) {
                 CanvasPaperSurface(modifier = sheetModifier, content = sheetContent)
+            } else if (view == PaperView.CALENDAR && !isCenter) {
+                CalendarPaperSurface(modifier = sheetModifier, content = sheetContent)
             } else {
                 PaperSheet(
                     modifier = sheetModifier,
