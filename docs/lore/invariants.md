@@ -71,3 +71,13 @@
   - 违反代价：手势关闭读到首次组合时的旧值，纸正常收起但草稿被静默跳过，用户误以为已经保存。
   - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:536` 的 `currentEditorOpen`、`currentEditorTask`、`currentTimelineTask` 持有者；`:539` 无 key 的 `editorDraft`；`:509` 无 key 的 `selectedDate`；`:555` 的 `closeTopPaper` 只读持有者。
   - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)；根因见 [pitfalls/2026-12-01-手势回调持有过期状态导致右滑不保存.md](pitfalls/2026-12-01-手势回调持有过期状态导致右滑不保存.md)
+
+- **INV-015** 自定义通知布局只能使用 RemoteViews 允许的控件（`LinearLayout`、`TextView`、`ImageView` 等），不得使用裸 `View` 等非白名单控件。
+  - 违反代价：SystemUI inflate 自定义视图失败并撤销整条通知，`systemNotificationPosted=true` 但桌面横幅和通知栏都不显示。
+  - 强制点：`app/src/main/res/layout/notification_reminder.xml`；`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:79`。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)；根因见 [pitfalls/2026-12-02-自定义通知布局使用非白名单控件导致通知被撤销.md](pitfalls/2026-12-02-自定义通知布局使用非白名单控件导致通知被撤销.md)
+
+- **INV-016** 任务提醒通知被用户处理后必须从应用内通知中心移除；仅划掉系统横幅或未处理时保留。
+  - 违反代价：已处理的提醒继续留在通知中心造成重复提示，或未处理/被划掉的提醒被误删，用户无法回看错过的提醒。
+  - 强制点：`app/src/main/java/com/easytodo/wang/notifications/NotificationActionReceiver.kt:45` 的动作后删除；`app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt:89` 的失效提醒清理；`app/src/main/java/com/easytodo/wang/notifications/NotificationValidity.kt:33` 的失效判定。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)

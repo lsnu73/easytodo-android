@@ -15,8 +15,11 @@ import com.easytodo.wang.data.InMemorySettingsStorage
 import com.easytodo.wang.data.InMemoryTaskStorage
 import com.easytodo.wang.data.NotificationKind
 import com.easytodo.wang.data.NotificationRepository
+import com.easytodo.wang.data.ReminderMode
+import com.easytodo.wang.data.ReminderRule
 import com.easytodo.wang.data.SettingsRepository
 import com.easytodo.wang.data.TaskRepository
+import com.easytodo.wang.data.TodoTask
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -165,5 +168,53 @@ class SystemNotificationPresenterTest {
             Thread.sleep(25)
         }
         assertTrue(manager.activeNotifications.none { it.id == systemNotificationId })
+    }
+
+    @Test
+    fun reminderNotificationUsesCustomPopupLayout() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        SystemNotificationPresenter.ensureChannels(context)
+        val presenter = SystemNotificationPresenter(context)
+        val now = System.currentTimeMillis()
+        val task = TodoTask(
+            id = "task-reminder",
+            title = "测试通知",
+            dueAtMillis = now + 60_000L,
+            createdAtMillis = now,
+            updatedAtMillis = now,
+            reminder = ReminderRule(mode = ReminderMode.ON_TIME),
+        )
+        val notification = AppNotification(
+            id = "notification-reminder",
+            kind = NotificationKind.REMINDER,
+            title = task.title,
+            message = "任务提醒",
+            occurredAtMillis = now,
+            taskId = task.id,
+            sourceKey = "reminder:${task.id}:${now + 60_000L}",
+        )
+        val systemNotificationId = requireNotNull(notification.sourceKey).hashCode()
+
+        val posted = presenter.post(notification, instant = true, task = task)
+
+        assertTrue(posted)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (System.currentTimeMillis() < deadline &&
+            manager.activeNotifications.none { it.id == systemNotificationId }
+        ) {
+            Thread.sleep(25)
+        }
+        val active = manager.activeNotifications.firstOrNull { it.id == systemNotificationId }
+        assertTrue(active != null)
+        assertTrue(active!!.notification.contentView != null)
+        assertTrue(active.notification.headsUpContentView != null)
+        manager.cancel(systemNotificationId)
     }
 }

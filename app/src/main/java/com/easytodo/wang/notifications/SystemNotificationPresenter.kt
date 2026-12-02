@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -16,6 +17,9 @@ import com.easytodo.wang.R
 import com.easytodo.wang.data.AppNotification
 import com.easytodo.wang.data.NotificationKind
 import com.easytodo.wang.data.TodoTask
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 internal const val ACTION_OPEN_TASK = "com.easytodo.wang.action.OPEN_TASK"
 internal const val ACTION_OPEN_NOTIFICATIONS = "com.easytodo.wang.action.OPEN_NOTIFICATIONS"
@@ -70,6 +74,23 @@ internal class SystemNotificationPresenter(private val context: Context) {
                     actionIntent(notification, ACTION_SNOOZE_TASK, task),
                 )
             }
+        }
+
+        if (notification.kind == NotificationKind.REMINDER && task != null) {
+            val views = RemoteViews(context.packageName, R.layout.notification_reminder)
+            views.setTextViewText(R.id.reminder_task, notification.title)
+            views.setTextViewText(R.id.reminder_time, formatReminderTime(notification.occurredAtMillis))
+            views.setOnClickPendingIntent(
+                R.id.reminder_complete,
+                actionIntent(notification, ACTION_COMPLETE_TASK, task),
+            )
+            views.setOnClickPendingIntent(
+                R.id.reminder_snooze,
+                actionIntent(notification, ACTION_SNOOZE_TASK, task),
+            )
+            builder.setCustomContentView(views)
+                .setCustomBigContentView(views)
+                .setCustomHeadsUpContentView(views)
         }
 
         return try {
@@ -152,6 +173,10 @@ internal class SystemNotificationPresenter(private val context: Context) {
 
     private fun systemNotificationId(notification: AppNotification): Int =
         (notification.sourceKey ?: notification.id).hashCode()
+
+    private fun formatReminderTime(millis: Long): String =
+        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("HH:mm"))
 
     private fun colorFor(kind: NotificationKind): Int = when (kind) {
         NotificationKind.TODO_DUE -> 0xFF2B5A4C.toInt()
