@@ -10,7 +10,7 @@
 | 活页纸 | 「纸张资料」「带横格的纸」 | `app/src/main/java/com/easytodo/wang/ui/theme/PaperVisuals.kt:95` 的 `paperBackground` | 带横格、装订线和打孔的任务纸面 | 木纹桌面 |
 | 纸堆舞台 | 「纸堆」「七张纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:475` 的 `PaperPileStage` | 七张纸按固定槽位排列的页面导航区域 | 底部导航栏 |
 | 中央纸 | 「当前纸」「中间纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:475` 的 `PaperPileStage` | 当前显示完整内容并位于舞台中央的纸 | 非中央纸 |
-| 非中央纸 | 「预览纸」「侧纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:820` 的 `PaperPreview` | 按槽位缩放、旋转并显示名称的完整纸面 | 中央纸 |
+| 非中央纸 | 「预览纸」「侧纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:824` 的 `PaperPreview` | 按槽位缩放、旋转并显示名称的完整纸面 | 中央纸 |
 | 当日纸 | 「日历右边的纸」「显示当天任务的纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1071` 的 `DayPaper` | 点击日历日期后抽出的任务列表纸 | 任务编辑纸 |
 | 级联关闭 | 「点空白收回」「聚焦后收右侧」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1307` 的 `onBlankPaperTap` | 点击某张纸空白处，收回它右侧的纸 | 单张纸的关闭按钮 |
 | 右滑返回 | 「向右滑动关闭」「滑动返回」「右滑关闭当前层级」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1263` 的 `onHorizontalSwipeBack` | 窄屏级联中向右拖动，按详情、时间线、当日纸顺序关闭一层 | 空白点击关闭；画布内部的右滑手势 |
@@ -18,7 +18,7 @@
 | 节假日日历 | 「WiFi 图标」「节假日刷新」「假/班角标」 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCalendar.kt:75` 的 `HolidayCalendar` | 官方放假/调休数据、缓存、刷新额度与日格角标 | 普通月历；WiFi 按钮不是装饰 |
 | 提醒规则 | 「提醒」「提前 5 分钟」「自定义提醒」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:23` 的 `ReminderRule` | 任务截止时间前的提醒偏移配置 | 延期提醒使用独立时间字段 |
 | 重复规则 | 「重复」「每天/每周」「只工作日/只节假日」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:67` 的 `RecurrenceRule` | 任务完成滚动到下一实例的规则 | 日历未来虚拟实例不落库 |
-| 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:113` 的 `SettingsScreen` | AI、权限、关于三卷完整档案纸组成的应用内设置层 | 已删除快捷键、同步与桌面组件卷 |
+| 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:113` 的 `SettingsScreen` | AI、权限、同步、关于四卷完整档案纸组成的应用内设置层 | 已删除快捷键与桌面组件卷 |
 | 关系画布 | 「画布」「白板」「连线」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:222` 的 `CanvasPaper` | 可放置、拖动、缩放和连接任务关系的持久化画布 | 普通任务列表、步骤族画布 |
 | 任务卡片 | 「画布里的待办项」「画布卡片」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:759` 的卡片绘制 | 画布上代表一条待办的可拖动卡片 | 列表中的任务行 |
 | 框选 | 「长按空白多选」「拖框选择」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:532` 的 `CanvasBoard` | 在画布空白区域拖动矩形，选择相交的卡片 | 单击选择单张卡片 |
@@ -41,3 +41,7 @@
 | 桌面小组件 | 「手机桌面小组件」「桌面组件」「小组件」 | `app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:30` 的 `WidgetUpdater.updateAll` | 安装到手机桌面、显示待办并支持快捷添加任务的系统组件 | 应用内通知 |
 | 今日待办小组件 | 「今日小组件」「今天的待办组件」 | `app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt:30` 的 `TodayWidgetProvider` | 标题为“今天”、按时间列出当天待办的小组件 | 一周待办小组件 |
 | 一周待办小组件 | 「周待办小组件」「一周组件」 | `app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt:32` 的 `WeekWidgetProvider` | 周一到周日七列、按天列出待办的小组件 | 今日待办小组件 |
+| 同步主机 | 「主机」「电脑端主机」「Windows 主机」 | `app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:31` 的 `SyncClientController` | 同一局域网内作为权威待办数据源的 Windows 电脑 | 安卓客户端；应用内通知中心 |
+| 配对码 | 「六位 PIN」「PIN 码」「配对数字」 | `app/src/main/java/com/easytodo/wang/sync/SyncCrypto.kt:8` 的 `pairProof` | 主机显示的一次性六位数字，用于换取设备令牌 | 设备令牌 |
+| 设备令牌 | 「令牌」「Token」 | `app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:20` 的 `SyncState.token` | 配对成功后主机签发的长期凭据，随请求头发送 | 配对码 |
+| 同步资料页 | 「同步设置」「同步页」「同步那页」 | `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:33` 的 `SyncSettingsDocument` | 设置资料卷中的第 4 张“同步”纸 | 权限页、通知中心 |

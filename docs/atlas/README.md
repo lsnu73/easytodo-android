@@ -18,11 +18,11 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 
 ## 业务边界（明确不做什么）
 
-- 当前不开发电脑与手机同步，也不开发账号、云端存储或局域网连接。
+- 局域网同步已实现：手机作为客户端连接同一局域网内的 Windows 主机，只同步待办任务；不开发账号、云端存储、公网中转或跨网段同步。
 - AI 任务生成已实现；仅在用户主动配置并发起拆解时，将任务标题和细节发送到指定服务商。
 - 不开发桌面端托盘和全局快捷键；安卓桌面小组件已实现。
 - 重复任务、应用内通知、Android 系统通知、精确/近似闹钟和后台补救已实现；系统权限被拒绝时相应能力会降级。
-- 日历刷新会访问第三方节假日 API；任务、设置、通知和画布布局仍只保存在本机。
+- 日历刷新会访问第三方节假日 API；设置、通知和画布布局只保存在本机，待办任务在启用局域网同步后会上传到用户自己的 Windows 主机。
 
 ## 核心术语
 
@@ -38,7 +38,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 4. [features/_index.md](features/_index.md) —— 功能清单
 5. [file-map.md](file-map.md) —— 按目录树浏览、按文件反查功能
 6. [system-resources.md](system-resources.md) —— 应用私有数据与系统资源
-7. [interfaces.md](interfaces.md) —— 第三方节假日与 OpenAI 兼容模型接口
+7. [interfaces.md](interfaces.md) —— 第三方节假日、OpenAI 兼容模型与局域网同步主机接口
 8. [playbook/playbook.md](playbook/playbook.md) —— 可复用的实现经验
 9. 仓库既有文档：[Git 工作流](../git-workflow.md) —— 提交信息、钩子与提交粒度要求
 
@@ -57,6 +57,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 | 改画布放置、拖动、连线或布局持久化 | [features/画布视图.md](features/画布视图.md) |
 | 改通知列表、未读、任务提醒或任务动作 | [features/通知中心.md](features/通知中心.md) |
 | 改桌面小组件、今日/一周待办或小组件添加弹窗 | [features/桌面小组件.md](features/桌面小组件.md) |
+| 改局域网同步、配对、发现、SSE 或同步资料页 | [features/局域网同步.md](features/局域网同步.md) |
 | 改木纹、纸张、阴影或控件外观 | [features/木纹桌面与活页纸外观.md](features/木纹桌面与活页纸外观.md) |
 | 改完成、删除或恢复规则 | [../lore/invariants.md](../lore/invariants.md) |
 | 项目跑不起来 | [getting-started.md](getting-started.md) |
@@ -77,4 +78,4 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 
 - AI 不得修改 `local.properties`、签名密钥和本机 SDK 配置。
 - 提交信息遵循 [Git 工作流](../git-workflow.md)，文档与对应代码一起提交。
-- 同步功能在用户给出方案前不开发。
+- 局域网同步以 `easyTodo/docs/局域网同步开发文档.md` 为协议真源；修改任务 DTO、端点或配对流程时必须同时更新双端契约与 [interfaces.md](interfaces.md)。

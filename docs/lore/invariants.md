@@ -81,3 +81,23 @@
   - 违反代价：已处理的提醒继续留在通知中心造成重复提示，或未处理/被划掉的提醒被误删，用户无法回看错过的提醒。
   - 强制点：`app/src/main/java/com/easytodo/wang/notifications/NotificationActionReceiver.kt:45` 的动作后删除；`app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt:89` 的失效提醒清理；`app/src/main/java/com/easytodo/wang/notifications/NotificationValidity.kt:33` 的失效判定。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
+
+- **INV-017** 局域网同步只允许传输待办任务数据；设置、画布布局、AI 配置、凭据、通知状态和桌面小组件状态不得进入同步请求或响应处理。
+  - 违反代价：用户本机配置、密钥或通知状态被上传到局域网主机，突破同步白名单与隐私边界。
+  - 强制点：`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:31` 的 `reconcile` 只从 `TaskRepository.tasks` 组装变更；`app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:224` 的 `toSyncDto` 只包含 `TodoTask` 字段。
+  - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
+
+- **INV-018** 同步主机是任务唯一权威；客户端不得在本地改写冲突结果，应用远端任务时必须保留其 `updatedAtMillis` 和墓碑，不得用本地时间重新标注。
+  - 违反代价：本地时间覆盖远端时间会让 LWW 无法收敛，已删除任务可能复活或两端长期不一致。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:273` 的 `applySyncChanges` 直接写入传入记录；`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:31` 的 `applyResponse` 按 `resetRequired` 整体替换或按 ID 覆盖。
+  - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
+
+- **INV-019** 六位 PIN、配对证明、设备令牌、任务标题和任务正文不得写入日志或错误消息；同步模块不得调用日志输出这些内容。
+  - 违反代价：局域网内明文 HTTP 与日志读取者可以获得长期令牌或任务内容，形成隐私泄露。
+  - 强制点：`app/src/main/java/com/easytodo/wang/sync/` 下各文件不调用 `Log`；`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:31` 的错误文案只包含状态码和稳定说明。
+  - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
+
+- **INV-020** 用户手动断开同步后，客户端不得自动重连；只有用户再次点击连接或重新配对才恢复。
+  - 违反代价：用户明确断开后仍在后台建立连接和上传任务，违背用户控制。
+  - 强制点：`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:31` 的 `disconnect` 持久化 `enabled=false`；`startConnection` 与本地变更监听在 `enabled=false` 时不发起连接或对账。
+  - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)

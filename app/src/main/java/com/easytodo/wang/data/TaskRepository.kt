@@ -266,6 +266,24 @@ class TaskRepository(
 
     suspend fun emptyTrash() = mutate { tasks -> tasks.filterNot { it.isDeleted } }
 
+    /**
+     * 应用同步结果：resetTo 非空时整体替换为权威集合；否则按 id 覆盖或追加。
+     * 保留传入记录的 updatedAtMillis 与删除标记，不回写本地时间。
+     */
+    suspend fun applySyncChanges(changes: List<TodoTask>, resetTo: List<TodoTask>?) {
+        mutate { tasks ->
+            when {
+                resetTo != null -> resetTo
+                changes.isEmpty() -> tasks
+                else -> {
+                    val byId = tasks.associateBy { it.id }.toMutableMap()
+                    changes.forEach { byId[it.id] = it }
+                    byId.values.toList()
+                }
+            }
+        }
+    }
+
     suspend fun addGeneratedTasks(tasks: List<AiTaskDraft>): List<TodoTask> {
         require(tasks.isNotEmpty())
         return mutate { current ->

@@ -65,3 +65,14 @@
 - 决策依据：见 [decisions/2026-12-02-桌面小组件采用RemoteViews与透明弹窗.md](decisions/2026-12-02-桌面小组件采用RemoteViews与透明弹窗.md)
 - 易错点：应用未启动时小组件必须先 `TaskRepository.load()` 再读写，否则会用空列表覆盖 `tasks.json`；勾选完成必须走 `completeTaskIfDueAt`（INV-011）；RemoteViews 不允许 `<View>` 等任意控件；完成按钮的 PendingIntent requestCode 必须包含任务实例时间，否则不同日期的同一重复任务会互相覆盖 extras。
 - 同步依赖：`MainActivity` 收集 `TaskRepository.tasks` 刷新小组件；修改 Repository 的加载方式、写入串行化或状态发布方式时，必须同步检查小组件刷新是否仍然生效。
+
+## 局域网同步模块  `app/src/main/java/com/easytodo/wang/sync/`
+
+- 职责：作为局域网同步客户端，完成发现、配对、SSE 长连接、心跳、本地变更防抖和增量/全量对账。
+- 对外暴露：`SyncClientController.runtime` 与连接、配对、同步、发现、断开动作；`SyncService` 提供前台服务。
+- 关键依赖：控制器从 `TaskRepository.tasks` 读取本地任务，通过 `applySyncChanges` 写回权威结果；设置资料卷第 4 张“同步”纸经 `SyncViewModel` 读取状态和触发动作。
+- 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
+- 决策依据：见 [decisions/2026-12-02-安卓同步按v2协议只实现客户端角色.md](decisions/2026-12-02-安卓同步按v2协议只实现客户端角色.md)
+- 易错点：只允许同步 `TodoTask` 字段（INV-017）；应用远端任务必须保留其 `updatedAt`（INV-018）；不得记录 PIN、令牌或任务内容（INV-019）；手动断开后不得自动重连（INV-020）；`targetSdk >= 28` 默认拦截明文 HTTP，同步依赖 Manifest 的 `usesCleartextTraffic`。
+- 任务下游依赖：同步写入通过 `TaskRepository` 发布到 `tasks`，界面、通知和桌面小组件仍依赖 `MainActivity` 的收集器刷新；后台应用远端任务后不会立即重排提醒或刷新小组件，这是已知限制。
+- 协议依赖：任务 DTO 与 Windows `TodoTask` 契约绑定；修改字段映射时必须同步检查接口契约与“完成时间精度丢失”的已知限制。

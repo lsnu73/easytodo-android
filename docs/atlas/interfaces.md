@@ -1,9 +1,9 @@
 # 对外接口契约与第三方对接
 
-- 最后校验：2026-11-29
+- 最后校验：2026-12-02
 
 > 本文件只登记契约级信息；实现细节与调用链见 `features/`。
-> 当前项目接入 apisbo 节假日 API 和用户配置的 OpenAI 兼容模型端点。任务、设置和通知默认不上传；AI 拆解只在用户主动触发时发送标题和细节。
+> 当前项目接入 apisbo 节假日 API、用户配置的 OpenAI 兼容模型端点和用户自有局域网同步主机。设置、通知和画布布局默认不上传；待办任务仅在启用局域网同步后上传到用户自己的 Windows 主机，AI 拆解只在用户主动触发时发送标题和细节。
 
 ## 对外 API
 
@@ -45,3 +45,22 @@
 - 降级方案：模型列表失败时保留手工模型编辑；生成配置缺失、网络失败或内容不合格时，使用本地中文时间规则创建单条任务。
 - 对接的功能：[features/AI任务生成.md](features/AI任务生成.md)、[features/设置资料卷.md](features/设置资料卷.md)
 - 变更记录：2026-11-29 新增 OpenAI 兼容模型列表、连接测试和任务生成契约，登记密钥管理与格式降级规则。
+
+### 局域网同步主机（Windows）
+
+- 用途：同一局域网内作为权威待办数据源，提供配对、增量/全量同步和 SSE revision 通知。
+- 文档地址：Windows 仓库 `easyTodo/docs/局域网同步开发文档.md`（v2.1 目标设计），不在本仓库内。
+- 认证与密钥管理：六位 PIN 只用于一次性 HMAC-SHA256 挑战；配对成功后主机签发 32 字节设备令牌，客户端以 `Authorization: Bearer <token>` 发送。令牌保存在本机同步状态文件中，不写入日志；服务端只保存令牌哈希（主机侧要求）。
+- 路由 / 方法：默认 HTTP 端口 58080、UDP 发现端口 58082。
+  - `GET /api/v1/health`：协议版本、主机/数据空间身份与 revision。
+  - `POST /api/v1/pair/challenge`、`POST /api/v1/pair/confirm`：配对挑战与令牌签发。
+  - `GET /api/v1/events`：客户端主动建立的 SSE，只推送 revision。
+  - `POST /api/v1/sync`：上传变更并拉取权威结果。
+  - `POST /api/v1/heartbeat`、`POST /api/v1/disconnect`：心跳与主动断开。
+- 关键请求 / 响应字段：`SyncRequest` 为 `deviceId/storeId/cursor/fullSync/mergeLocal/changes`；`SyncResponse` 为 `storeId/cursor/applied/rejected/changes/resetRequired`。任务按 Windows `TodoTask` 契约使用 camelCase、ISO 8601 时间和枚举字符串，字段含 `status/parentTaskId/prerequisiteIds/reminder/recurrence/deletedAt/updatedAt/deviceId`。
+- 错误码约定：错误响应为 `{"error","message"}`；401 令牌失效，403 设备撤销或协议不兼容，409 挑战已用，413 变更过多。
+- 超时 / 重试 / 限流约定：API 连接 5 秒、整次 20 秒；SSE 不设读超时。本地变更 30 秒防抖；SSE 重连退避 2 秒（前 5 分钟）、60 秒（5–15 分钟）、120 秒（15 分钟后），超过 15 分钟停止自动重连；心跳 30 秒。配对失败限流由主机执行（IP 与设备各 5 次、冷却 15 分钟、全局 30 次/分钟）。
+- 已知怪癖：Windows 完成态只有 `status` 字段，安卓回填 `completedAtMillis=updatedAt`，完成时间精度会丢失；当前 Windows 基线仍是 v1（`/pair`、`/notify`，无 SSE/`storeId`/`fullSync`），需升级到 v2 才能联调；明文 HTTP 仅适用于可信局域网。
+- 降级方案：主机不可达时保留本地任务并显示离线；鉴权失败停止自动重连并提示重新配对；首次连接本地已有任务时要求用户选择以主机为准或合并本地；主机数据空间变化或超过 30 天未同步时全量对账。
+- 对接的功能：[features/局域网同步.md](features/局域网同步.md)
+- 变更记录：2026-12-02 安卓客户端按 v2 协议接入发现、六位 PIN 配对、SSE 与增量/全量对账端点；登记任务字段映射与明文 HTTP 限制。

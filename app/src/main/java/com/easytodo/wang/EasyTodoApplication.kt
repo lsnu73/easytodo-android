@@ -20,6 +20,8 @@ import com.easytodo.wang.notifications.ReminderWorker
 import com.easytodo.wang.notifications.SystemNotificationDispatcher
 import com.easytodo.wang.notifications.SystemNotificationPresenter
 import com.easytodo.wang.notifications.staleTaskNotifications
+import com.easytodo.wang.sync.JsonSyncStateStore
+import com.easytodo.wang.sync.SyncClientController
 import com.easytodo.wang.ui.scanTaskNotifications
 import java.io.File
 import java.time.ZoneId
@@ -59,6 +61,14 @@ class EasyTodoApplication : Application() {
 
     internal val reminderScheduler: ReminderScheduler by lazy {
         ReminderScheduler(this)
+    }
+
+    val syncController: SyncClientController by lazy {
+        SyncClientController(
+            context = this,
+            taskRepository = taskRepository,
+            stateStore = JsonSyncStateStore(File(filesDir, "sync-state.json")),
+        )
     }
 
     internal val notificationDispatcher: SystemNotificationDispatcher by lazy {

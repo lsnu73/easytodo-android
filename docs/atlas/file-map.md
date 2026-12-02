@@ -18,8 +18,8 @@ app/
                 └── easytodo/
                     └── wang/
                         ├── AppForeground.kt — [通知中心] 保存当前进程是否有可见 Activity
-                        ├── EasyTodoApplication.kt — [通知中心] 装配通知渠道、Worker、调度器、投递器、失效提醒清理和各 Repository（次：本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷）
-                        ├── MainActivity.kt — [通知中心] 创建 ViewModel、处理系统通知意图、根页面、前后台状态和任务变化刷新小组件（次：手机端任务列表与编辑、日历视图、AI任务生成、桌面小组件）
+                        ├── EasyTodoApplication.kt — [通知中心] 装配通知渠道、Worker、调度器、投递器、失效提醒清理、同步控制器和各 Repository（次：本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷、局域网同步）
+                        ├── MainActivity.kt — [通知中心] 创建 ViewModel、处理系统通知意图、根页面、前后台状态、任务变化刷新小组件和已启用时启动同步前台服务（次：手机端任务列表与编辑、日历视图、AI任务生成、桌面小组件、局域网同步）
                         ├── data/
                         │   ├── AiTaskDraft.kt — [AI任务生成] AI 主任务与一层步骤的写入草稿（次：本地任务管理）
                         │   ├── AppNotification.kt — [通知中心] 通知类型、动作、dismissal、系统投递状态、前台抑制和到期时间字段
@@ -35,7 +35,7 @@ app/
                         │   ├── TaskListPresentation.kt — [本地任务管理] 列表分组、阻塞过滤和状态标签（次：手机端任务列表与编辑）
                         │   ├── TaskQueries.kt — [本地任务管理] 筛选、搜索、排序和重复实例展开（次：日历视图）
                         │   ├── TaskRelations.kt — [分步任务与依赖] 阻塞判断、步骤族、循环、连线与修改时间冲突校验（次：本地任务管理、画布视图）
-                        │   ├── TaskRepository.kt — [本地任务管理] 串行写入、重复推进、条件完成/延期、前置增量更新、关系校验、级联删除/恢复和 AI 批量写入（次：分步任务与依赖、AI任务生成、通知中心）
+                        │   ├── TaskRepository.kt — [本地任务管理] 串行写入、重复推进、条件完成/延期、前置增量更新、关系校验、级联删除/恢复、AI 批量写入和同步结果应用（次：分步任务与依赖、AI任务生成、通知中心、局域网同步）
                         │   ├── TaskStorage.kt — [本地任务管理] JSON 文件持久化与损坏备份
                         │   ├── TodoTask.kt — [本地任务管理] 任务字段、提醒、延期、重复、父子与前置关系（次：分步任务与依赖、通知中心）
                         │   ├── ai/
@@ -66,6 +66,14 @@ app/
                         │   ├── ReminderWorker.kt — [通知中心] 15 分钟补救扫描和一次性重排
                         │   ├── SystemNotificationDispatcher.kt — [通知中心] 最新通知读取、按类型分流、有效性校验、渠道选择和补投
                         │   └── SystemNotificationPresenter.kt — [通知中心] 系统通知渠道、内容、自定义提醒布局、打开和动作
+                        ├── sync/
+                        │   ├── SyncApi.kt — [局域网同步] 同步端点、Bearer 鉴权、SSE 请求、超时与错误解析
+                        │   ├── SyncClientController.kt — [局域网同步] 配对、连接、SSE、心跳、30 秒防抖、增量/全量对账与重连（次：本地任务管理）
+                        │   ├── SyncCrypto.kt — [局域网同步] 六位 PIN 的 HMAC-SHA256 配对证明
+                        │   ├── SyncDiscovery.kt — [局域网同步] UDP 广播、mDNS 扫描、组播锁与候选生成
+                        │   ├── SyncModels.kt — [局域网同步] 协议 DTO、本地状态、运行时状态与任务字段映射（次：本地任务管理）
+                        │   ├── SyncService.kt — [局域网同步] `dataSync` 前台服务与持续通知
+                        │   └── SyncStateStore.kt — [局域网同步] 同步状态 JSON 原子读写
                         ├── ui/
                         │   ├── AiSettingsViewModel.kt — [AI任务生成] 配置编辑、连接测试和模型列表状态（次：设置资料卷）
                         │   ├── CalendarPaper.kt — [日历视图] 单字标题、台历月视图、非中央台历预览、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标（次：纸堆舞台与窄屏排列、木纹桌面与活页纸外观）
@@ -77,10 +85,12 @@ app/
                         │   ├── PaperPileScreen.kt — [纸堆舞台与窄屏排列] 七纸槽位、移动动画、连续搜索、单字标题、任务行、当日纸、草稿保存、三级级联、右滑返回、Snackbar 和画布入口（次：手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观）
                         │   ├── PaperView.kt — [纸堆舞台与窄屏排列] 七纸顺序、单字标题和筛选映射（次：木纹桌面与活页纸外观）
                         │   ├── SettingsAiDocument.kt — [AI任务生成] 厂商卡片、模型列表、高级设置和模型纸内容（次：设置资料卷）
-                        │   ├── SettingsScreen.kt — [设置资料卷] 三卷档案纸、槽位、表单、搜索、通知与后台权限、测试通知、预览标签/四孔和模型级联纸（次：AI任务生成、通知中心）
+                        │   ├── SettingsScreen.kt — [设置资料卷] 四卷档案纸（AI、权限、同步、关于）、槽位、表单、搜索、通知与后台权限、测试通知、预览标签/四孔和模型级联纸（次：AI任务生成、通知中心、局域网同步）
                         │   ├── SettingsViewModel.kt — [设置资料卷] 设置加载、更新和发布
+                        │   ├── SyncSettingsScreen.kt — [局域网同步] 同步资料页内容（次：设置资料卷）
+                        │   ├── SyncViewModel.kt — [局域网同步] 同步运行时状态与用户动作
                         │   ├── TaskEditorScreen.kt — [手机端任务列表与编辑] 作文纸详情、时间/提醒/重复、草稿上提、编辑任务时的步骤、AI 拆解、完成和删除（次：中文时间解析、AI任务生成、分步任务与依赖）
-                        │   ├── TaskScreens.kt — [纸堆舞台与窄屏排列] 管理纸堆、设置、通知、时间线、编辑纸、时间冲突和前置增量关系回调（次：手机端任务列表与编辑、日历视图、AI任务生成、画布视图）
+                        │   ├── TaskScreens.kt — [纸堆舞台与窄屏排列] 管理纸堆、设置、通知、时间线、编辑纸、时间冲突、前置增量关系回调与同步资料页接线（次：手机端任务列表与编辑、日历视图、AI任务生成、画布视图、局域网同步）
                         │   ├── TaskTimelineScreen.kt — [分步任务与依赖] RailLayout 时间线、步骤族画布、完成状态和节点详情入口（次：纸堆舞台与窄屏排列、手机端任务列表与编辑）
                         │   ├── TaskViewModel.kt — [纸堆舞台与窄屏排列] 合并纸张、任务、数量、搜索、AI 生成和前置增量关系修改状态（次：本地任务管理、AI任务生成、分步任务与依赖）
                         │   └── theme/
@@ -102,7 +112,7 @@ app/
 | 文件 | 主归属功能 | 次要归属 | 说明 |
 |---|---|---|---|
 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt` | [本地任务管理](features/本地任务管理.md) | 分步任务与依赖、通知中心 | 任务字段、提醒、延期、重复、父子与前置关系 |
-| `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt` | [本地任务管理](features/本地任务管理.md) | 分步任务与依赖、AI任务生成、通知中心 | 串行写入、重复推进、条件完成/延期、前置增量更新、关系校验、级联删除/恢复和 AI 批量写入 |
+| `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt` | [本地任务管理](features/本地任务管理.md) | 分步任务与依赖、AI任务生成、通知中心、局域网同步 | 串行写入、重复推进、条件完成/延期、前置增量更新、关系校验、级联删除/恢复、AI 批量写入和同步结果应用 |
 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt` | [分步任务与依赖](features/分步任务与依赖.md) | 本地任务管理、画布视图 | 阻塞判断、步骤族、循环、连线与修改时间冲突校验 |
 | `app/src/main/java/com/easytodo/wang/data/RailLayout.kt` | [分步任务与依赖](features/分步任务与依赖.md) | — | 时间线正向边车道分配、交叉计数、3 轨道上限和超限降级 |
 | `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt` | [本地任务管理](features/本地任务管理.md) | 手机端任务列表与编辑 | 列表分组、阻塞过滤和状态标签 |
@@ -137,8 +147,8 @@ app/
 | `app/src/main/java/com/easytodo/wang/data/ai/AiModelListClient.kt` | [AI任务生成](features/AI任务生成.md) | — | 模型列表、连接测试和鉴权 |
 | `app/src/main/java/com/easytodo/wang/data/ai/AiRequestBodyComposer.kt` | [AI任务生成](features/AI任务生成.md) | — | 请求分层合并、传输字段保护和提示词 |
 | `app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt` | [AI任务生成](features/AI任务生成.md) | 本地任务管理 | 生成请求、格式降级、结果解析和本地降级 |
-| `app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt` | [通知中心](features/通知中心.md) | 本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷 | 装配通知渠道、Worker、调度器、投递器、失效提醒清理和各 Repository |
-| `app/src/main/java/com/easytodo/wang/MainActivity.kt` | [通知中心](features/通知中心.md) | 手机端任务列表与编辑、日历视图、AI任务生成、桌面小组件 | 创建 ViewModel、处理系统通知意图、根页面、前后台状态和任务变化刷新小组件 |
+| `app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt` | [通知中心](features/通知中心.md) | 本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷、局域网同步 | 装配通知渠道、Worker、调度器、投递器、失效提醒清理、同步控制器和各 Repository |
+| `app/src/main/java/com/easytodo/wang/MainActivity.kt` | [通知中心](features/通知中心.md) | 手机端任务列表与编辑、日历视图、AI任务生成、桌面小组件、局域网同步 | 创建 ViewModel、处理系统通知意图、根页面、前后台状态、任务变化刷新小组件和已启用时启动同步前台服务 |
 | `app/src/main/java/com/easytodo/wang/AppForeground.kt` | [通知中心](features/通知中心.md) | — | 保存当前进程是否有可见 Activity |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt` | [桌面小组件](features/桌面小组件.md) | — | 今日与一周 AppWidgetProvider、统一异步刷新 |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt` | [桌面小组件](features/桌面小组件.md) | 本地任务管理 | RemoteViews 构建、PendingIntent 和全局刷新入口 |
@@ -146,11 +156,11 @@ app/
 | `app/src/main/java/com/easytodo/wang/widget/WidgetAddTaskActivity.kt` | [桌面小组件](features/桌面小组件.md) | 本地任务管理 | 透明弹窗宿主、保存任务并重排提醒 |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetAddTaskDialog.kt` | [桌面小组件](features/桌面小组件.md) | 中文时间解析、本地任务管理 | 标题、细节、时间、提醒和重复表单 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 本地任务管理、AI任务生成、分步任务与依赖 | 合并纸张、任务、数量、搜索、AI 生成和前置增量关系修改状态 |
-| `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、AI任务生成、画布视图 | 管理纸堆、设置、通知、时间线、编辑纸、时间冲突和前置增量关系回调 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、AI任务生成、画布视图、局域网同步 | 管理纸堆、设置、通知、时间线、编辑纸、时间冲突、前置增量关系回调与同步资料页接线 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskTimelineScreen.kt` | [分步任务与依赖](features/分步任务与依赖.md) | 纸堆舞台与窄屏排列、手机端任务列表与编辑 | RailLayout 时间线、步骤族画布、完成状态和节点详情入口 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperView.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 木纹桌面与活页纸外观 | 七纸顺序、单字标题和筛选映射 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsViewModel.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置加载、更新和发布 |
-| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷.md) | AI任务生成、通知中心 | 三卷档案纸、槽位、表单、搜索、通知与后台权限、测试通知、预览标签/四孔和模型级联纸 |
+| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷.md) | AI任务生成、通知中心、局域网同步 | 四卷档案纸（AI、权限、同步、关于）、槽位、表单、搜索、通知与后台权限、测试通知、预览标签/四孔和模型级联纸 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsAiDocument.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 厂商卡片、模型列表、高级设置和模型纸内容 |
 | `app/src/main/java/com/easytodo/wang/ui/AiSettingsViewModel.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 配置编辑、连接测试和模型列表状态 |
 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt` | [画布视图](features/画布视图.md) | 纸堆舞台与窄屏排列、分步任务与依赖 | 卡片放置、选择、拖动、框选、关系连线、步骤族范围、新建任务即时连线和布局保存 |
@@ -169,3 +179,12 @@ app/
 | `app/src/main/java/com/easytodo/wang/ui/theme/PaperVisuals.kt` | [木纹桌面与活页纸外观](features/木纹桌面与活页纸外观.md) | 手机端任务列表与编辑 | 程序化木桌、活页纸、紧凑页眉和控件配色 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/ArchivePaper.kt` | [设置资料卷](features/设置资料卷.md) | 木纹桌面与活页纸外观 | 牛皮纸、四孔、档号、回形针、资料标签、条码、预览四孔和关于页印章 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/SettingsVisuals.kt` | [设置资料卷](features/设置资料卷.md) | 木纹桌面与活页纸外观 | 红色分块标记、延伸横线、方格表单和纸片按钮 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt` | [局域网同步](features/局域网同步.md) | 本地任务管理 | 配对、连接、SSE、心跳、30 秒防抖、增量/全量对账与重连 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncApi.kt` | [局域网同步](features/局域网同步.md) | — | 同步端点、Bearer 鉴权、SSE 请求、超时与错误解析 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt` | [局域网同步](features/局域网同步.md) | — | UDP 广播、mDNS 扫描、组播锁与候选生成 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncCrypto.kt` | [局域网同步](features/局域网同步.md) | — | 六位 PIN 的 HMAC-SHA256 配对证明 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncModels.kt` | [局域网同步](features/局域网同步.md) | 本地任务管理 | 协议 DTO、本地状态、运行时状态与任务字段映射 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncStateStore.kt` | [局域网同步](features/局域网同步.md) | — | 同步状态 JSON 原子读写 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncService.kt` | [局域网同步](features/局域网同步.md) | — | `dataSync` 前台服务与持续通知 |
+| `app/src/main/java/com/easytodo/wang/ui/SyncViewModel.kt` | [局域网同步](features/局域网同步.md) | — | 同步运行时状态与用户动作 |
+| `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt` | [局域网同步](features/局域网同步.md) | 设置资料卷 | 同步资料页内容 |

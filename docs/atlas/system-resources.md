@@ -31,6 +31,9 @@
 | /data/user/0/com.easytodo.wang/files/providers.corrupt-*.json | 损坏 AI 配置备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/canvas-layout.json | 画布卡片坐标、缩放和平移 | 首次保存画布布局时 | 是 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/files/canvas-layout.json.tmp | 画布布局写入临时文件 | 每次保存布局时 | 否 | 正常替换后删除 |
+| /data/user/0/com.easytodo.wang/files/sync-state.json | 同步设备 ID、设备名、主机地址、设备令牌、storeId、游标、快照与最近同步时间 | 首次初始化同步或成功配对时 | 是 | 卸载时由系统清除 |
+| /data/user/0/com.easytodo.wang/files/sync-state.json.tmp | 同步状态写入临时文件 | 每次保存同步状态时 | 否 | 正常替换后删除 |
+| /data/user/0/com.easytodo.wang/files/sync-state.corrupt-*.json | 损坏同步状态备份 | 检测到 JSON 损坏时 | 建议保留用于恢复 | 卸载时由系统清除 |
 | /data/user/0/com.easytodo.wang/shared_prefs/reminder_alarms.xml | 已登记的提醒任务 ID | 首次重排闹钟时 | 是 | 卸载时由系统清除 |
 
 ## 持久化数据
@@ -43,6 +46,7 @@
 | 节假日缓存 | 应用私有目录中的 holidays-cache.json | JSON 对象 | 无需手动备份；可重新拉取 | 忽略未知字段；损坏文件忽略并使用内置数据 |
 | AI 配置 | 应用私有目录中的 providers.json | JSON 对象 | 无导入导出；密钥密文依赖本机 Keystore | 忽略未知字段；损坏文件先备份，明文 Key 自动迁移为密文 |
 | 画布布局 | 应用私有目录中的 canvas-layout.json | JSON 对象 | 无导入导出 | 忽略未知字段；损坏文件回到默认布局 |
+| 同步状态 | 应用私有目录中的 sync-state.json | JSON 对象 | 无导入导出；令牌与主机绑定，换机需重新配对 | 忽略未知字段；损坏文件先备份，回到未配置状态 |
 | 已登记提醒 | SharedPreferences `reminder_alarms` | 字符串集合 | 随任务变化重写 | 仅保存当前需要调度的任务 ID |
 
 ## 缓存与日志
@@ -59,30 +63,36 @@
 - WorkManager：注册每 15 分钟的补救任务和一次性重排任务，用于重新扫描通知和重排闹钟。
 - BroadcastReceiver：`ReminderReceiver` 接收闹钟，`NotificationActionReceiver` 接收完成/推迟动作，`ReminderRescheduleReceiver` 在开机、时间修改、时区修改和应用更新后重排；`WidgetActionReceiver` 在小组件刷新、勾选完成、日期/时间/时区修改和应用更新后刷新桌面小组件。
 - 桌面小组件：`TodayWidgetProvider` 和 `WeekWidgetProvider` 注册为桌面 AppWidget，系统约每 30 分钟以及日期/时间/时区变化时触发刷新；小组件复用应用私有目录中的任务 JSON 文件，不新增数据文件。
-- NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道。
-- 系统权限：`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`；精确闹钟未授权时降级为近似闹钟。
+- NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道；启动同步前台服务时创建“同步”低优先级渠道。
+- 前台服务：`SyncService`（`dataSync` 类型）在启用局域网同步时显示“待办同步”持续通知并保持 SSE 长连接；断开同步时停止。
+- 组播与 UDP：同步发现阶段向 `255.255.255.255:58082` 发送广播并持有 `MulticastLock`，扫描结束或页面退出时释放。
+- 系统权限：`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`、`INTERNET`、`ACCESS_NETWORK_STATE`、`ACCESS_WIFI_STATE`、`CHANGE_WIFI_MULTICAST_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`；精确闹钟未授权时降级为近似闹钟；应用声明 `usesCleartextTraffic` 以访问局域网 HTTP。
 - 权限设置卷：提供通知权限、精确提醒、电池优化列表和厂商自启动管理页；电池优化与自启动不额外声明 Manifest 权限，自启动没有统一可查询状态。
 
 ## 网络监听与端口
 
-空 —— 应用不监听端口。Manifest 已声明 `INTERNET` 和 `ACCESS_NETWORK_STATE`，用于访问 apisbo 节假日 API 和用户配置的 OpenAI 兼容模型端点；契约见 [interfaces.md](interfaces.md)。
+- 应用不监听入站端口。
+- 出站网络：`INTERNET` 和 `ACCESS_NETWORK_STATE` 用于访问 apisbo 节假日 API、用户配置的 OpenAI 兼容模型端点和局域网同步主机；契约见 [interfaces.md](interfaces.md)。
+- 局域网同步：向 `255.255.255.255:58082` 发送 UDP 发现广播，使用 NsdManager 进行 mDNS 扫描；连接主机默认 `http://<主机>:58080`，明文 HTTP 依赖应用级 `usesCleartextTraffic` 开关。
+- 组播锁：mDNS/UDP 扫描期间持有 `MulticastLock`，结束时释放。
 
 ## 凭据与密钥
 
 | 资源 | 标识 | 何时创建 | 是否必须保留 | 卸载 / 退出时是否清除 |
 |---|---|---|---|---|
 | Android Keystore | 别名 `easytodo_ai_api_key` | 首次加密 API Key 时生成 | 是 | 应用卸载时由系统清除；不可导出 |
+| 同步设备令牌 | /data/user/0/com.easytodo.wang/files/sync-state.json 的 `token` | 配对成功时写入 | 是 | 卸载时由系统清除；清除配对时立即删除 |
 
 ## 卸载与残留清单
 
-- 卸载时应当删除：应用私有目录中的任务、设置、通知、节假日缓存、AI 配置和画布布局文件，SharedPreferences `reminder_alarms`，以及临时文件和损坏备份。
+- 卸载时应当删除：应用私有目录中的任务、设置、通知、节假日缓存、AI 配置、画布布局和同步状态文件，SharedPreferences `reminder_alarms`，以及临时文件和损坏备份。
 - 按设计保留：空 —— 当前没有应用卸载后仍保留的数据。
 - 已知残留：暂无。
 
 ## 已知限制
 
-- 应用启动不会创建任务、设置或通知文件，首次保存或修改时创建；节假日缓存只在成功拉取或手动刷新时创建；AI 配置和画布布局在首次保存时创建。
-- 没有云端备份；卸载或清除应用数据会丢失本地任务、设置、通知、节假日缓存、AI 配置和画布布局。
+- 应用启动不会创建任务、设置、通知或同步状态文件，首次保存或修改时创建；节假日缓存只在成功拉取或手动刷新时创建；AI 配置和画布布局在首次保存时创建。
+- 没有云端备份；卸载或清除应用数据会丢失本地任务、设置、通知、节假日缓存、AI 配置、画布布局和同步设备令牌，需要重新配对。
 - AI Key 密文依赖本机 Keystore；把应用数据恢复到其他设备后需要重新录入 API Key。
 - 节假日 API 不可用时会使用内置 2026/2027 数据或周末降级，不影响任务数据。
 - 精确闹钟权限被拒绝时使用近似闹钟；WorkManager 周期间隔受系统后台策略影响，不保证固定时刻执行。
