@@ -650,6 +650,7 @@ class SyncClientController internal constructor(
                 deviceId = state.deviceId,
                 deviceName = state.deviceName,
                 hostUrl = state.hostUrl,
+                hostName = state.hostName,
                 storeId = state.storeId,
                 token = state.token,
                 cursor = state.cursor,

@@ -18,7 +18,8 @@
 | 节假日日历 | 「WiFi 图标」「节假日刷新」「假/班角标」 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCalendar.kt:75` 的 `HolidayCalendar` | 官方放假/调休数据、缓存、刷新额度与日格角标 | 普通月历；WiFi 按钮不是装饰 |
 | 提醒规则 | 「提醒」「提前 5 分钟」「自定义提醒」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:23` 的 `ReminderRule` | 任务截止时间前的提醒偏移配置 | 延期提醒使用独立时间字段 |
 | 重复规则 | 「重复」「每天/每周」「只工作日/只节假日」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:67` 的 `RecurrenceRule` | 任务完成滚动到下一实例的规则 | 日历未来虚拟实例不落库 |
-| 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:113` 的 `SettingsScreen` | AI、权限、同步、关于四卷完整档案纸组成的应用内设置层 | 已删除快捷键与桌面组件卷 |
+| 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:117` 的 `SettingsScreen` | AI、权限、同步、关于四卷完整档案纸组成的应用内设置层 | 已删除快捷键与桌面组件卷 |
+| 最近任务开关 | 「隐藏最近任务」「最近任务隐藏」 | `app/src/main/java/com/easytodo/wang/data/AppSettings.kt:14` 的 `hideFromRecents` | 控制主界面是否出现在系统最近任务列表的设置项，默认开启 | 电池优化、自启动 |
 | 关系画布 | 「画布」「白板」「连线」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:222` 的 `CanvasPaper` | 可放置、拖动、缩放和连接任务关系的持久化画布 | 普通任务列表、步骤族画布 |
 | 任务卡片 | 「画布里的待办项」「画布卡片」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:759` 的卡片绘制 | 画布上代表一条待办的可拖动卡片 | 列表中的任务行 |
 | 框选 | 「长按空白多选」「拖框选择」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:532` 的 `CanvasBoard` | 在画布空白区域拖动矩形，选择相交的卡片 | 单击选择单张卡片 |
@@ -32,7 +33,7 @@
 | 标题搜索 | 「搜索框」「顶部搜索」「搜设置」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:384` 的 `buildSearchResults` | 顶栏常驻的双模式搜索，普通模式搜任务，设置模式搜设置项 | 当前纸的关键词筛选 |
 | 应用前台 | 「软件页面内」「应用打开时」 | `app/src/main/java/com/easytodo/wang/AppForeground.kt:3` 的 `AppForeground` | 当前进程是否有可见 Activity 的状态，用于通知前后台分流 | 通知中心页面是否打开 |
 | 编辑草稿 | 「还没保存的内容」「自动保存」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:83` 的 `TaskEditorDraft` | 编辑纸当前字段的快照，关闭入口统一保存 | 已持久化任务 |
-| 系统通知 | 「系统通知栏」「通知横幅」 | `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:30` 的 `SystemNotificationPresenter` | Android 系统通知栏中的任务提醒和通知动作 | 应用内通知中心 |
+| 系统通知 | 「系统通知栏」「通知横幅」 | `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:33` 的 `SystemNotificationPresenter` | Android 系统通知栏中的任务提醒和通知动作，使用系统默认模板 | 应用内通知中心 |
 | 通知信封卡片 | 「通知卡片」「信封」「展开通知」 | `app/src/main/java/com/easytodo/wang/ui/NotificationCenterScreen.kt:287` 的 `NotificationEnvelope` | 通知中心里代表一条通知、可点击展开正文和操作的卡片 | 任务列表行、画布卡片 |
 | 展示映射 | 「通知颜色」「状态小字」 | `app/src/main/java/com/easytodo/wang/ui/NotificationPresentation.kt:14` 的 `notificationPresentation` | 通知类型到展示码、状态文案和色调的纯函数 | 通知类型 `NotificationKind` |
 | 系统弹窗分流 | 「只有提醒才弹通知」「哪些走系统通知」 | `app/src/main/java/com/easytodo/wang/notifications/NotificationRouting.kt:5` 的 `usesSystemPopup` | 判断某类通知是否发系统弹窗（仅“任务提醒”为真） | 应用前台抑制、通知渠道选择 |
@@ -44,7 +45,8 @@
 | 同步主机 | 「主机」「电脑端主机」「Windows 主机」 | `app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:31` 的 `SyncClientController` | 同一局域网内作为权威待办数据源的 Windows 电脑 | 安卓客户端；应用内通知中心 |
 | 配对码 | 「六位 PIN」「PIN 码」「配对数字」 | `app/src/main/java/com/easytodo/wang/sync/SyncCrypto.kt:8` 的 `pairProof` | 主机显示的一次性六位数字，用于换取设备令牌 | 设备令牌 |
 | 设备令牌 | 「令牌」「Token」 | `app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:20` 的 `SyncState.token` | 配对成功后主机签发的长期凭据，随请求头发送 | 配对码 |
-| 同步资料页 | 「待办同步」「同步设置」「同步那页」 | `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:54` 的 `SyncSettingsDocument` | 设置资料卷中资料 03 的“待办同步”纸 | 权限页、通知中心 |
+| 同步资料页 | 「待办同步」「同步设置」「同步那页」 | `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:61` 的 `SyncSettingsDocument` | 设置资料卷中资料 03 的“待办同步”纸 | 权限页、通知中心 |
+| 主机列表 | 「扫到的主机」「手动添加的主机」 | `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:36` 的 `syncHostEntries` | 待办同步页中已配对主机和扫描候选的合并列表，按地址去重 | 同步主机、配对码 |
 | 发件箱 | 「待发操作」「未确认操作」「操作队列」 | `app/src/main/java/com/easytodo/wang/data/TaskOutbox.kt:13` 的 `TaskOutboxOperation` | 本地任务变化先写入的操作队列，记录完整任务快照，主机确认后删除 | 任务表、同步快照 |
 | 同步前台通知 | 「常驻通知」「同步那一栏通知」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:99` 的 `buildNotification` | 前台服务必须保留的常驻通知，显示连接状态并提供取消/重试/设置入口 | 任务提醒系统弹窗 |
 | 同步离线通知 | 「同步断了的通知」「离线提醒」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:159` 的 `publishOfflineNotice` | SSE 停止自动重连后写入应用内通知中心的提醒，带同步设置入口 | 同步前台通知 |

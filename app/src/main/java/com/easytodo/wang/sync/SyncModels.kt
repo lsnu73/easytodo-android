@@ -179,6 +179,7 @@ data class SyncRuntimeState(
     val deviceId: String = "",
     val deviceName: String = "",
     val hostUrl: String = "",
+    val hostName: String = "",
     val storeId: String = "",
     val token: String = "",
     val cursor: Long = 0,

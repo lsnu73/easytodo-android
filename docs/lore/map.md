@@ -52,7 +52,7 @@
 - 对外暴露：`NotificationRepository.notifications` 与发布、已读、清理操作；`ReminderScheduler` 负责任务闹钟重排。
 - 关键依赖：`NotificationViewModel` 同时读取 `TaskRepository.tasks` 和 `NotificationRepository.notifications`；任务完成、修改或删除后必须重排闹钟并取消失效系统通知；`SyncService` 在同步停止重连或通知不可用时写入应用内通知。
 - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
-- 易错点：修改来源键规则时必须同步检查 INV-004；系统通知动作必须遵守 INV-011，清空和补投必须遵守 INV-012；只改通知列表而不更新铃铛未读统计会造成入口状态不一致；Android 12+ 自定义通知仍带系统应用名和图标，不能承诺完全隐藏。
+- 易错点：修改来源键规则时必须同步检查 INV-004；系统通知动作必须遵守 INV-011，清空和补投必须遵守 INV-012；当天到期通知必须等到截止时间才发布（INV-025）；通知小图标必须使用单色剪影资源（INV-026）；只改通知列表而不更新铃铛未读统计会造成入口状态不一致；Android 12+ 系统模板固定显示应用名，不能承诺完全隐藏。
 - 投递依赖：`SystemNotificationDispatcher` 必须先按 ID 读取仓库最新通知，再检查前台抑制和任务有效性；发布函数返回的对象是旧快照，不能直接用于后续状态判断。
 - 状态依赖：`MainActivity.onStart/onStop` 维护 `AppForeground`，前后台分流、前台未读角标和后台补投都依赖该状态；新增 Activity 或进程入口时要检查可见性是否完整。
 
@@ -74,6 +74,7 @@
 - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
 - 决策依据：见 [decisions/2026-12-03-安卓同步改为发件箱确认模型.md](decisions/2026-12-03-安卓同步改为发件箱确认模型.md)、[decisions/2026-12-03-同步前台通知保留常驻并提供状态.md](decisions/2026-12-03-同步前台通知保留常驻并提供状态.md)
 - 易错点：只允许同步 `TodoTask` 字段（INV-017）；应用远端任务必须保留其 `updatedAt`（INV-018）；不得记录 PIN、令牌或任务内容（INV-019）；手动断开后不得自动重连（INV-020）；本地写必须先发件箱后任务表（INV-021）；只能确认本次发送的操作（INV-022）；远端应用不得写发件箱（INV-023）；协议只接受 3（INV-024）；`targetSdk >= 28` 默认拦截明文 HTTP，同步依赖 Manifest 的 `usesCleartextTraffic`。
+- 主机列表依赖：待办同步页的主机行由 `syncHostEntries` 合并已配对主机、发现候选和手动添加地址；新增主机展示字段时必须同时更新 `SyncRuntimeState`、`refreshRuntime` 和该合并函数，否则已配对主机与扫描结果会显示不一致。
 - 任务下游依赖：同步写入通过 `TaskRepository` 发布到 `tasks`，界面、通知和桌面小组件仍依赖 `MainActivity` 的收集器刷新；后台应用远端任务后不会立即重排提醒或刷新小组件，这是已知限制。
 - 协议依赖：任务 DTO 与 Windows `TodoTask` 契约绑定；协议版本 3 的请求/响应语义见 [atlas/interfaces.md](../../atlas/interfaces.md#局域网同步主机windows)。
-- 通知依赖：前台服务通知不可移除；Android 12+ 系统模板的应用名和图标不可由应用关闭；通知被移除或权限关闭时只能写应用内提醒。
+- 通知依赖：前台服务通知不可移除；Android 12+ 系统模板的应用名不可由应用关闭，通知只能使用系统默认内容；通知被移除或权限关闭时只能写应用内提醒。最近任务隐藏由权限页设置控制（见 [decisions/2026-12-03-最近任务隐藏改为可配置.md](decisions/2026-12-03-最近任务隐藏改为可配置.md)）。
