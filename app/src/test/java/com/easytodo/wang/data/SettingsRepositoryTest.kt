@@ -24,4 +24,18 @@ class SettingsRepositoryTest {
         assertEquals(AnimationMode.FAST, restored.settings.value.animationMode)
         assertTrue(storage.read().instantNotifications.not())
     }
+
+    @Test
+    fun hideFromRecentsDefaultsOnAndPersists() = runBlocking {
+        val storage = InMemorySettingsStorage()
+        val repository = SettingsRepository(storage)
+
+        assertTrue(repository.settings.value.hideFromRecents)
+        repository.setHideFromRecents(false)
+        assertFalse(repository.settings.value.hideFromRecents)
+
+        val restored = SettingsRepository(storage)
+        restored.load()
+        assertFalse(restored.settings.value.hideFromRecents)
+    }
 }

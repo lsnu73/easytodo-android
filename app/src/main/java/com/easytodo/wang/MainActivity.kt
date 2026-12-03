@@ -1,5 +1,6 @@
 package com.easytodo.wang
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -26,6 +27,8 @@ import com.easytodo.wang.ui.theme.deskBackground
 import com.easytodo.wang.sync.SyncService
 import com.easytodo.wang.widget.WidgetUpdater
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -80,6 +83,13 @@ class MainActivity : ComponentActivity() {
             WidgetUpdater.updateAll(this@MainActivity, repository.tasks.value)
             repository.tasks.collect { tasks -> WidgetUpdater.updateAll(this@MainActivity, tasks) }
         }
+        lifecycleScope.launch {
+            application.settingsRepository.load()
+            application.settingsRepository.settings
+                .map { it.hideFromRecents }
+                .distinctUntilChanged()
+                .collect { hidden -> applyRecentsVisibility(hidden) }
+        }
         handleIntent(intent)
         pendingNotificationReadId?.let { id -> notificationViewModel.markRead(id) }
         pendingNotificationReadId = null
@@ -118,7 +128,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppForeground.isForeground = true
-        val syncState = (application as EasyTodoApplication).syncController.runtime.value
+        val application = application as EasyTodoApplication
+        applyRecentsVisibility(application.settingsRepository.settings.value.hideFromRecents)
+        val syncState = application.syncController.runtime.value
         if (syncState.enabled && syncState.token.isNotBlank()) {
             SyncService.start(this)
         }
@@ -135,6 +147,16 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         pendingNotificationReadId?.let { id -> notificationViewModel?.markRead(id) }
         pendingNotificationReadId = null
+    }
+
+    private fun applyRecentsVisibility(hidden: Boolean) {
+        val currentTaskId = taskId
+        runCatching {
+            getSystemService(ActivityManager::class.java)
+                .appTasks
+                .firstOrNull { it.taskInfo?.taskId == currentTaskId }
+                ?.setExcludeFromRecents(hidden)
+        }
     }
 
     private fun clearNotificationIntent() {

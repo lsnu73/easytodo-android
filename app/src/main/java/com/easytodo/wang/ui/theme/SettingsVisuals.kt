@@ -3,6 +3,7 @@ package com.easytodo.wang.ui.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.drawBehind
@@ -62,9 +63,14 @@ internal fun SettingsSectionHeading(text: String, modifier: Modifier = Modifier)
 }
 
 @Composable
-internal fun SettingsFormRow(label: String, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
+internal fun SettingsFormRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
+    value: @Composable () -> Unit,
+) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 42.dp)
+        modifier = modifier.fillMaxWidth().padding(top = 6.dp).height(IntrinsicSize.Min).heightIn(min = 42.dp)
             .background(SettingsPaper)
             .border(1.dp, SettingsBrown)
             .drawBehind {
@@ -81,11 +87,25 @@ internal fun SettingsFormRow(label: String, modifier: Modifier = Modifier, value
     ) {
         Box(
             modifier = Modifier.width(82.dp).fillMaxHeight().padding(horizontal = 8.dp, vertical = 6.dp).testTag("settings-form-key"),
+            contentAlignment = Alignment.CenterStart,
         ) {
             Text(label, fontFamily = FontFamily.Serif, style = MaterialTheme.typography.labelSmall, color = SettingsInk)
         }
-        Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 4.dp).testTag("settings-form-value")) {
+        Box(
+            modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 6.dp, vertical = 4.dp).testTag("settings-form-value"),
+            contentAlignment = Alignment.CenterStart,
+        ) {
             value()
+        }
+        if (action != null) {
+            Box(Modifier.fillMaxHeight().width(1.dp).background(SettingsBrown))
+            // 按钮高度固定，并与表单行上下边框保持间距。
+            Box(
+                modifier = Modifier.fillMaxHeight().padding(horizontal = 8.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                action()
+            }
         }
     }
 }

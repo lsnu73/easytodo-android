@@ -244,6 +244,7 @@ fun SettingsScreen(
                             settings = settings,
                             versionName = versionName,
                             onInstantNotifications = viewModel::setInstantNotifications,
+                            onHideFromRecents = viewModel::setHideFromRecents,
                             onAnimationMode = viewModel::setAnimationMode,
                             syncViewModel = syncViewModel,
                             aiViewModel = aiViewModel,
@@ -284,6 +285,7 @@ private fun SettingsDocument(
     settings: com.easytodo.wang.data.AppSettings,
     versionName: String,
     onInstantNotifications: (Boolean) -> Unit,
+    onHideFromRecents: (Boolean) -> Unit,
     onAnimationMode: (AnimationMode) -> Unit,
     syncViewModel: SyncViewModel,
     aiViewModel: AiSettingsViewModel,
@@ -327,25 +329,42 @@ private fun SettingsDocument(
                 SettingsSection.PERMISSIONS -> {
                     item { SettingsSectionHeading("通知") }
                     item {
-                        SettingsFormRow("即时弹出") {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "应用在前台时只显示未读角标；后台才发送系统通知",
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ArchiveMuted,
-                                )
+                        SettingsFormRow(
+                            label = "即时弹出",
+                            action = {
                                 SettingsPaperButton(if (settings.instantNotifications) "已启用" else "启用", settings.instantNotifications) {
                                     onInstantNotifications(!settings.instantNotifications)
                                 }
-                            }
+                            },
+                        ) {
+                            Text(
+                                text = "应用在前台时只显示未读角标；后台才发送系统通知",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ArchiveMuted,
+                            )
                         }
                     }
-                    item { SettingsFormRow("通知权限") { NotificationPermissionControl() } }
-                    item { SettingsFormRow("精确提醒") { ExactAlarmControl() } }
+                    item { NotificationPermissionControl() }
+                    item { ExactAlarmControl() }
                     item { SettingsSectionHeading("后台运行") }
-                    item { SettingsFormRow("电池优化") { BatteryOptimizationControl() } }
-                    item { SettingsFormRow("自启动") { AutoStartControl() } }
+                    item {
+                        SettingsFormRow(
+                            label = "最近任务",
+                            action = {
+                                SettingsPaperButton(if (settings.hideFromRecents) "已启用" else "启用", settings.hideFromRecents) {
+                                    onHideFromRecents(!settings.hideFromRecents)
+                                }
+                            },
+                        ) {
+                            Text(
+                                text = "从最近任务列表隐藏，减少被系统清理的风险",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ArchiveMuted,
+                            )
+                        }
+                    }
+                    item { BatteryOptimizationControl() }
+                    item { AutoStartControl() }
                 }
                 SettingsSection.SYNC -> {
                     item { SyncSettingsDocument(syncViewModel) }
@@ -395,20 +414,23 @@ private fun NotificationPermissionControl() {
     LaunchedEffect(allowed) {
         if (allowed) ReminderWorker.enqueueNow(context)
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    SettingsFormRow(
+        label = "通知权限",
+        action = {
+            SettingsPaperButton(if (allowed) "已允许" else "去设置", allowed, enabled = !allowed) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission(context)) {
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    openNotificationChannelSettings(context)
+                }
+            }
+        },
+    ) {
         Text(
             text = "接收待办到期、提醒与通知中心的系统通知",
-            modifier = Modifier.weight(1f).padding(end = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = ArchiveMuted,
         )
-        SettingsPaperButton(if (allowed) "已允许" else "去设置", allowed, enabled = !allowed) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission(context)) {
-                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                openNotificationChannelSettings(context)
-            }
-        }
     }
 }
 
@@ -427,20 +449,23 @@ private fun ExactAlarmControl() {
     LaunchedEffect(allowed) {
         if (allowed) ReminderWorker.enqueueNow(context)
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    SettingsFormRow(
+        label = "精确提醒",
+        action = {
+            SettingsPaperButton(if (allowed) "已允许" else "去设置", allowed, enabled = !allowed) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    openExactAlarmSettings(context)
+                } else {
+                    startSettings(context, appDetailsIntent(context))
+                }
+            }
+        },
+    ) {
         Text(
             text = "允许在准确时间发送提醒；未允许时系统可能延后",
-            modifier = Modifier.weight(1f).padding(end = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = ArchiveMuted,
         )
-        SettingsPaperButton(if (allowed) "已允许" else "去设置", allowed, enabled = !allowed) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                openExactAlarmSettings(context)
-            } else {
-                startSettings(context, appDetailsIntent(context))
-            }
-        }
     }
 }
 
@@ -456,16 +481,19 @@ private fun BatteryOptimizationControl() {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    SettingsFormRow(
+        label = "电池优化",
+        action = {
+            SettingsPaperButton(if (ignored) "已允许" else "去设置", ignored, enabled = !ignored) {
+                startSettings(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+        },
+    ) {
         Text(
             text = "关闭省电限制，提高后台提醒的及时性",
-            modifier = Modifier.weight(1f).padding(end = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = ArchiveMuted,
         )
-        SettingsPaperButton(if (ignored) "已允许" else "去设置", ignored, enabled = !ignored) {
-            startSettings(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-        }
     }
 }
 
@@ -475,14 +503,17 @@ private fun isBatteryOptimizationIgnored(context: Context): Boolean =
 @Composable
 private fun AutoStartControl() {
     val context = LocalContext.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    SettingsFormRow(
+        label = "自启动",
+        action = {
+            SettingsPaperButton("去设置", false) { openAutoStartSettings(context) }
+        },
+    ) {
         Text(
             text = "部分厂商系统需要允许自启动，后台提醒才可靠",
-            modifier = Modifier.weight(1f).padding(end = 8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = ArchiveMuted,
         )
-        SettingsPaperButton("去设置", false) { openAutoStartSettings(context) }
     }
 }
 

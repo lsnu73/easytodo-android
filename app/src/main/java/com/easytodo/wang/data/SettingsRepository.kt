@@ -23,6 +23,8 @@ class SettingsRepository(
 
     suspend fun setInstantNotifications(enabled: Boolean) = update { it.copy(instantNotifications = enabled) }
 
+    suspend fun setHideFromRecents(hidden: Boolean) = update { it.copy(hideFromRecents = hidden) }
+
     suspend fun setAnimationMode(mode: AnimationMode) = update { it.copy(animationMode = mode) }
 
     suspend fun confirmAiPrivacy() = update { it.copy(aiPrivacyConfirmed = true) }

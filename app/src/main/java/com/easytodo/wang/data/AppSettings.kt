@@ -11,6 +11,7 @@ enum class AnimationMode {
 @Serializable
 data class AppSettings(
     val instantNotifications: Boolean = true,
+    val hideFromRecents: Boolean = true,
     val animationMode: AnimationMode = AnimationMode.FULL,
     val aiPrivacyConfirmed: Boolean = false,
 )

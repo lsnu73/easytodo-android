@@ -69,10 +69,10 @@
 - 桌面小组件：`TodayWidgetProvider` 和 `WeekWidgetProvider` 注册为桌面 AppWidget，系统约每 30 分钟以及日期/时间/时区变化时触发刷新；小组件复用应用私有目录中的任务 JSON 文件，不新增数据文件。
 - NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道；启动同步前台服务时创建最低重要度的“同步前台”渠道（`sync_foreground_v2`），并删除旧“同步”渠道。
 - 前台服务：`SyncService`（`dataSync` 类型）在启用局域网同步时显示“待办同步”常驻通知，正文显示连接状态，提供“取消连接/重新尝试”和“同步设置”动作；通知被移除或通知权限关闭时写入应用内提醒；SSE 停止重连时写入“同步离线”应用内通知。断开同步时停止。
-- 最近任务：`MainActivity` 声明 `android:excludeFromRecents="true"`，应用不出现在最近任务列表，用户只能从桌面图标或通知返回。
+- 最近任务：应用默认不出现在最近任务列表，`MainActivity` 按设置 `hideFromRecents` 调用 `ActivityManager.AppTask.setExcludeFromRecents`；权限页关闭该设置后应用会出现在最近任务列表。
 - 组播与 UDP：同步发现阶段向 `255.255.255.255:58082` 发送广播并持有 `MulticastLock`，扫描结束或页面退出时释放。
 - 系统权限：`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`、`INTERNET`、`ACCESS_NETWORK_STATE`、`ACCESS_WIFI_STATE`、`CHANGE_WIFI_MULTICAST_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_DATA_SYNC`；精确闹钟未授权时降级为近似闹钟；应用声明 `usesCleartextTraffic` 以访问局域网 HTTP。
-- 权限设置卷：提供通知权限、精确提醒、电池优化列表和厂商自启动管理页；电池优化与自启动不额外声明 Manifest 权限，自启动没有统一可查询状态。权限项说明只描述设置本身，授权状态由“已允许/去设置”按钮文字表示。
+- 权限设置卷：提供通知权限、精确提醒、最近任务隐藏、电池优化列表和厂商自启动管理页；电池优化、最近任务与自启动不额外声明 Manifest 权限，自启动没有统一可查询状态。权限项说明只描述设置本身，授权状态由“已允许/去设置”或“已启用/启用”按钮文字表示。
 
 ## 网络监听与端口
 

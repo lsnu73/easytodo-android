@@ -199,27 +199,28 @@ private fun ProviderEditor(
         }
     }
     if (provider.authType != "none") {
-        AiFormRow("API Key") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it },
-                    placeholder = { if (provider.apiKeyCipher != null) Text("********") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    shape = RectangleShape,
-                    colors = settingsTextFieldColors(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    textStyle = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f).onFocusChanged { focus ->
-                        if (!focus.isFocused && key.isNotBlank()) {
-                            viewModel.saveProvider(provider, key)
-                            key = ""
-                        }
-                    }.testTag("ai-api-key-${provider.id}"),
-                )
-                Box(Modifier.width(5.dp))
+        AiFormRow(
+            label = "API Key",
+            action = {
                 AiButton(if (state.busyProviderId == provider.id) "连接中…" else "测试连接", false) { viewModel.testConnection(provider, key) }
-            }
+            },
+        ) {
+            OutlinedTextField(
+                value = key,
+                onValueChange = { key = it },
+                placeholder = { if (provider.apiKeyCipher != null) Text("********") },
+                visualTransformation = PasswordVisualTransformation(),
+                shape = RectangleShape,
+                colors = settingsTextFieldColors(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                textStyle = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
+                    if (!focus.isFocused && key.isNotBlank()) {
+                        viewModel.saveProvider(provider, key)
+                        key = ""
+                    }
+                }.testTag("ai-api-key-${provider.id}"),
+            )
         }
     } else {
         AiFormRow("连接") {
@@ -420,8 +421,12 @@ private fun ThinkingEditor(
 }
 
 @Composable
-private fun AiFormRow(label: String, content: @Composable () -> Unit) {
-    SettingsFormRow(label, value = content)
+private fun AiFormRow(
+    label: String,
+    action: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    SettingsFormRow(label, action = action, value = content)
 }
 
 @Composable

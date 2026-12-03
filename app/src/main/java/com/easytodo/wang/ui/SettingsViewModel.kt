@@ -27,6 +27,10 @@ class SettingsViewModel(private val repository: SettingsRepository) : ViewModel(
         viewModelScope.launch { repository.setInstantNotifications(enabled) }
     }
 
+    fun setHideFromRecents(hidden: Boolean) {
+        viewModelScope.launch { repository.setHideFromRecents(hidden) }
+    }
+
     fun setAnimationMode(mode: AnimationMode) {
         viewModelScope.launch { repository.setAnimationMode(mode) }
     }
