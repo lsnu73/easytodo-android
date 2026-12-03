@@ -250,6 +250,44 @@ class TaskRepository(
         }
     }
 
+    /** 仅跳过当前实例：推进到下一次发生；推导不出下一次时退化为整条删除。 */
+    suspend fun skipOccurrence(id: String) = mutate { tasks ->
+        val now = nowMillis()
+        tasks.map { task ->
+            if (task.id == id && !task.isDeleted && !task.isCompleted && task.recurrence != RecurrenceRule.NONE) {
+                val next = RecurrenceCalculator.nextOccurrence(
+                    baseTimeMillis = task.dueAtMillis ?: now,
+                    rule = task.recurrence,
+                    zoneId = zoneId,
+                    holidayCalendar = holidayCalendar,
+                )
+                if (next != null) {
+                    task.copy(
+                        dueAtMillis = next,
+                        snoozedReminderAtMillis = null,
+                        updatedAtMillis = now,
+                    )
+                } else {
+                    task.copy(deletedAtMillis = now, updatedAtMillis = now)
+                }
+            } else {
+                task
+            }
+        }
+    }
+
+    /** 终止重复：保留当前待办并清除重复规则。 */
+    suspend fun stopRecurrence(id: String) = mutate { tasks ->
+        val now = nowMillis()
+        tasks.map { task ->
+            if (task.id == id && !task.isDeleted) {
+                task.copy(recurrence = RecurrenceRule.NONE, updatedAtMillis = now)
+            } else {
+                task
+            }
+        }
+    }
+
     suspend fun deleteTask(id: String) = mutate { tasks ->
         val now = nowMillis()
         val ids = mutableSetOf(id)

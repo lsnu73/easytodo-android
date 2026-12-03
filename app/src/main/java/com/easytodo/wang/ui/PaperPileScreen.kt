@@ -128,6 +128,7 @@ fun PaperPileScreen(
     onQuery: (String) -> Unit,
     onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
+    onDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onRestore: (TodoTask) -> Unit,
     onEmptyTrash: () -> Unit,
     onEdit: (TodoTask) -> Unit,
@@ -138,6 +139,7 @@ fun PaperPileScreen(
     onAdd: () -> Unit,
     onEditorSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onEditorDelete: (TodoTask) -> Unit,
+    onEditorDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onEditorDismiss: () -> Unit,
     onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
     onSettings: () -> Unit,
@@ -294,11 +296,13 @@ fun PaperPileScreen(
                     onView = onView,
                     onToggle = onToggle,
                     onDelete = onDelete,
+                    onDeleteScoped = onDeleteScoped,
                     onRestore = onRestore,
                     onEdit = onEdit,
                     onAdd = onAdd,
                     onEditorSave = onEditorSave,
                     onEditorDelete = onEditorDelete,
+                    onEditorDeleteScoped = onEditorDeleteScoped,
                     onEditorDismiss = onEditorDismiss,
                     onStepTimeChange = onStepTimeChange,
                     onUndoDelete = { task ->
@@ -497,11 +501,13 @@ private fun PaperPileStage(
     onView: (PaperView) -> Unit,
     onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
+    onDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onRestore: (TodoTask) -> Unit,
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
     onEditorSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onEditorDelete: (TodoTask) -> Unit,
+    onEditorDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onEditorDismiss: () -> Unit,
     onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
     onUndoDelete: (TodoTask) -> Unit,
@@ -545,6 +551,18 @@ private fun PaperPileStage(
     val currentEditorTask by rememberUpdatedState(editorTask)
     val currentTimelineTask by rememberUpdatedState(timelineTask)
     var editorDraft by remember { mutableStateOf<TaskEditorDraft?>(null) }
+    var recurringDeleteTask by remember { mutableStateOf<TodoTask?>(null) }
+    var recurringDeleteWithUndo by remember { mutableStateOf(false) }
+
+    fun requestRowDelete(task: TodoTask, withUndo: Boolean) {
+        if (!task.isCompleted && task.recurrence != RecurrenceRule.NONE) {
+            recurringDeleteTask = task
+            recurringDeleteWithUndo = withUndo
+        } else {
+            onDelete(task)
+            if (withUndo) onUndoDelete(task)
+        }
+    }
 
     fun saveAndDismissEditor() {
         val draft = editorDraft
@@ -656,11 +674,10 @@ private fun PaperPileStage(
                         selectedDate = selectedDate,
                         onDateSelected = ::selectDate,
                         onToggle = onToggle,
-                        onDelete = onDelete,
+                        onDelete = { task -> requestRowDelete(task, true) },
                         onRestore = onRestore,
                         onEdit = ::selectTask,
                         onAdd = onAdd,
-                        onUndoDelete = onUndoDelete,
                         onMessage = onMessage,
                         holidayCalendar = holidayCalendar,
                         canvasLayoutStore = canvasLayoutStore,
@@ -723,7 +740,7 @@ private fun PaperPileStage(
                     tasks = dayTasks,
                     allTasks = state.allTasks,
                     onToggle = onToggle,
-                    onDelete = onDelete,
+                    onDelete = { task -> requestRowDelete(task, false) },
                     onRestore = onRestore,
                     onEdit = ::selectTask,
                     onDismiss = ::closeRightPapers,
@@ -793,11 +810,27 @@ private fun PaperPileStage(
                     onSave = onEditorSave,
                     onToggle = onToggle,
                     onDelete = onEditorDelete,
+                    onDeleteScoped = onEditorDeleteScoped,
                     onStepTimeChange = onStepTimeChange,
                     onDismiss = ::saveAndDismissEditor,
                     onDraftChange = { editorDraft = it },
                 )
             }
+        }
+        recurringDeleteTask?.let { task ->
+            RecurringDeleteDialog(
+                title = task.title,
+                onDismiss = { recurringDeleteTask = null },
+                onSelect = { scope ->
+                    recurringDeleteTask = null
+                    if (scope == RecurrenceDeleteScope.ALL) {
+                        onDelete(task)
+                        if (recurringDeleteWithUndo) onUndoDelete(task)
+                    } else {
+                        onDeleteScoped(task, scope)
+                    }
+                },
+            )
         }
         }
     }
@@ -899,7 +932,6 @@ private fun TaskPaperContent(
     onRestore: (TodoTask) -> Unit,
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
-    onUndoDelete: (TodoTask) -> Unit,
     onMessage: (String) -> Unit,
     holidayCalendar: HolidayCalendar?,
     canvasLayoutStore: CanvasLayoutStore?,
@@ -938,7 +970,7 @@ private fun TaskPaperContent(
             onCardCountChange = onCanvasCardCountChange,
         )
         else -> Box(modifier = Modifier.fillMaxSize()) {
-            TaskListPaper(state, onToggle, onDelete, onRestore, onEdit, onAdd, onUndoDelete, editorTask?.id)
+            TaskListPaper(state, onToggle, onDelete, onRestore, onEdit, onAdd, editorTask?.id)
             if (state.view == PaperView.TRASH && state.tasks.isNotEmpty()) {
                 IconButton(
                     onClick = onRequestEmptyTrash,
@@ -1026,7 +1058,6 @@ private fun TaskListPaper(
     onRestore: (TodoTask) -> Unit,
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
-    onUndoDelete: (TodoTask) -> Unit,
     selectedTaskId: String?,
 ) {
     val presentation = remember(state.tasks, state.allTasks, state.filter, state.query) {
@@ -1069,7 +1100,7 @@ private fun TaskListPaper(
                         selected = item.task.id == selectedTaskId,
                         showRestore = state.view == PaperView.TRASH,
                         onToggle = { onToggle(item.task) },
-                        onDelete = { onDelete(item.task); onUndoDelete(item.task) },
+                        onDelete = { onDelete(item.task) },
                         onRestore = { onRestore(item.task) },
                         onEdit = { onEdit(item.task) },
                     )

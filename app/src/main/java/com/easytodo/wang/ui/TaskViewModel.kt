@@ -166,6 +166,14 @@ class TaskViewModel(
         viewModelScope.launch { repository.deleteTask(id) }
     }
 
+    fun skipOccurrence(id: String) {
+        viewModelScope.launch { repository.skipOccurrence(id) }
+    }
+
+    fun stopRecurrence(id: String) {
+        viewModelScope.launch { repository.stopRecurrence(id) }
+    }
+
     fun restoreTask(id: String) {
         viewModelScope.launch { repository.restoreTask(id) }
     }

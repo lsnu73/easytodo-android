@@ -190,6 +190,13 @@ fun EasyTodoApp(
                 onQuery = viewModel::setQuery,
                 onToggle = { task -> viewModel.setCompleted(task.id, !task.isCompleted) },
                 onDelete = { task -> viewModel.deleteTask(task.id) },
+                onDeleteScoped = { task, scope ->
+                    when (scope) {
+                        RecurrenceDeleteScope.CURRENT -> viewModel.skipOccurrence(task.id)
+                        RecurrenceDeleteScope.FUTURE -> viewModel.stopRecurrence(task.id)
+                        RecurrenceDeleteScope.ALL -> viewModel.deleteTask(task.id)
+                    }
+                },
                 onRestore = { task -> viewModel.restoreTask(task.id) },
                 onEmptyTrash = viewModel::emptyTrash,
                 onEdit = ::openTask,
@@ -205,6 +212,14 @@ fun EasyTodoApp(
                 },
                 onEditorDelete = { task ->
                     viewModel.deleteTask(task.id)
+                    dismissEditor()
+                },
+                onEditorDeleteScoped = { task, scope ->
+                    when (scope) {
+                        RecurrenceDeleteScope.CURRENT -> viewModel.skipOccurrence(task.id)
+                        RecurrenceDeleteScope.FUTURE -> viewModel.stopRecurrence(task.id)
+                        RecurrenceDeleteScope.ALL -> viewModel.deleteTask(task.id)
+                    }
                     dismissEditor()
                 },
                 onEditorDismiss = ::dismissEditor,

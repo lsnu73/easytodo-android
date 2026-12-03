@@ -147,6 +147,51 @@ class TaskRepositoryTest {
     }
 
     @Test
+    fun skipOccurrenceAdvancesWithoutEndingRecurrence() = runBlocking {
+        val repository = TaskRepository(
+            storage = InMemoryTaskStorage(),
+            nowMillis = { 1_000L },
+            zoneId = ZoneId.of("UTC"),
+        )
+        val task = repository.addTask(
+            title = "每日回顾",
+            dueAtMillis = 2_000L,
+            reminder = ReminderRule(ReminderMode.ON_TIME),
+            recurrence = RecurrenceRule.DAILY,
+        )
+        repository.snoozeReminder(task.id, 15)
+
+        repository.skipOccurrence(task.id)
+
+        val skipped = repository.tasks.value.single()
+        assertEquals(2_000L + 24L * 60L * 60L * 1000L, skipped.dueAtMillis)
+        assertEquals(RecurrenceRule.DAILY, skipped.recurrence)
+        assertNull(skipped.snoozedReminderAtMillis)
+        assertFalse(skipped.isDeleted)
+    }
+
+    @Test
+    fun stopRecurrenceKeepsCurrentTaskAndClearsRule() = runBlocking {
+        val repository = TaskRepository(
+            storage = InMemoryTaskStorage(),
+            nowMillis = { 1_000L },
+            zoneId = ZoneId.of("UTC"),
+        )
+        val task = repository.addTask(
+            title = "每日回顾",
+            dueAtMillis = 2_000L,
+            recurrence = RecurrenceRule.DAILY,
+        )
+
+        repository.stopRecurrence(task.id)
+
+        val stopped = repository.tasks.value.single()
+        assertEquals(RecurrenceRule.NONE, stopped.recurrence)
+        assertEquals(2_000L, stopped.dueAtMillis)
+        assertFalse(stopped.isDeleted)
+    }
+
+    @Test
     fun snoozeReminderChangesOnlyTheNextReminderAndPersists() = runBlocking {
         val now = 1_000L
         val storage = InMemoryTaskStorage()
