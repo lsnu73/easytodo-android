@@ -66,6 +66,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import com.easytodo.wang.data.AnimationMode
 import com.easytodo.wang.notifications.ReminderWorker
 import com.easytodo.wang.notifications.SystemNotificationPresenter
@@ -113,6 +114,8 @@ private val ArchiveBrown = SettingsBrown
 private val ArchiveBody = SettingsInk
 private val ArchiveMuted = SettingsMuted
 
+private const val SETTINGS_TOAST_MILLIS = 3_000L
+
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -146,6 +149,12 @@ fun SettingsScreen(
     BackHandler(onBack = onDismiss)
     BackHandler(enabled = editingModel != null) { closeModelEditor() }
     androidx.compose.runtime.LaunchedEffect(Unit) { appeared = true }
+    LaunchedEffect(aiState.message) {
+        if (aiState.message != null) {
+            delay(SETTINGS_TOAST_MILLIS)
+            aiViewModel.consumeMessage()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -275,6 +284,25 @@ fun SettingsScreen(
                 }
             }
         }
+
+        aiState.message?.let { message -> SettingsToast(message) }
+    }
+}
+
+/** 设置页提示：固定在屏幕下方，不消费指针事件，点击可穿透到后面的控件。 */
+@Composable
+private fun SettingsToast(message: String) {
+    Box(modifier = Modifier.fillMaxSize().padding(bottom = 36.dp), contentAlignment = Alignment.BottomCenter) {
+        Text(
+            text = message,
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .background(Color(0xE62B2723), RoundedCornerShape(4.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .testTag("settings-toast"),
+            color = Color(0xFFF5F2EC),
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 

@@ -177,7 +177,7 @@ class PaperInteractionTest {
         clickTag("ai-advanced-deepseek")
         composeRule.onNodeWithText("自定义参数", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("厂商默认思考强度", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("全部模型高级设置", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("全部模型高级设置", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("参数路径", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithText("档位 ID", useUnmergedTree = true).assertDoesNotExist()
         clickText("添加档位")
@@ -185,9 +185,9 @@ class PaperInteractionTest {
             composeRule.onAllNodesWithText("参数路径", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("档位 ID", useUnmergedTree = true).assertExists()
-        composeRule.onAllNodesWithTag("settings-section-label").assertCountEquals(4)
-        composeRule.onAllNodesWithTag("settings-section-marker").assertCountEquals(4)
-        composeRule.onAllNodesWithTag("settings-section-line").assertCountEquals(4)
+        composeRule.onAllNodesWithTag("settings-section-label").assertCountEquals(3)
+        composeRule.onAllNodesWithTag("settings-section-marker").assertCountEquals(3)
+        composeRule.onAllNodesWithTag("settings-section-line").assertCountEquals(3)
     }
 
     @Test

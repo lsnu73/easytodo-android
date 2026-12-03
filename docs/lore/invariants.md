@@ -132,3 +132,13 @@
   - 违反代价：部分设备无法渲染该资源，状态栏和通知栏回退到安卓默认机器人图标，用户无法识别通知来源。
   - 强制点：`app/src/main/res/drawable/ic_stat_easytodo.xml`；`app/src/main/java/com/easytodo/wang/sync/SyncService.kt:109` 与 `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:53` 的 `setSmallIcon`。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)；根因见 [pitfalls/2026-12-03-通知小图标显示系统默认图标.md](pitfalls/2026-12-03-通知小图标显示系统默认图标.md)
+
+- **INV-027** 用户配置的 AI 自定义参数必须原样发送，不得因厂商兼容性删除用户参数；厂商要求结构化字段时只能补齐必填子字段（如 `thinking.type`）。
+  - 违反代价：思考强度、预算等配置被静默丢弃，手机端生成结果与电脑端不一致，用户无法从界面判断参数是否生效。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/ai/AiRequestBodyComposer.kt:67` 的 `applyAtPath` 与 `:77` 的 `setAtPath` 逐层写入多级路径，`:43` 的 `completeThinkingShape` 补齐 `thinking.type`；`app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt:41` 的 `generate` 不删除请求字段。
+  - 代码索引：见 [atlas/features/AI任务生成.md](../../atlas/features/AI任务生成.md)；根因见 [pitfalls/2026-12-03-多级参数路径写入丢失导致thinking缺少type.md](pitfalls/2026-12-03-多级参数路径写入丢失导致thinking缺少type.md)
+
+- **INV-028** 未完成的重复任务删除必须先选择范围：仅删本次、仅删未来、全部删除；已完成任务直接删除。仅删本次保留重复规则并推进截止时间，仅删未来保留当前任务并清除重复规则，全部删除软删除整条任务。
+  - 违反代价：用户无法区分删除单次和终止系列，可能误删未来待办，或删掉当前条后仍继续收到重复提醒。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:94` 的 `RecurrenceDeleteScope` 与 `:762` 的 `RecurringDeleteDialog`；`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:557` 的 `requestRowDelete`；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:254` 的 `skipOccurrence`、`:280` 的 `stopRecurrence` 和 `:291` 的 `deleteTask`。
+  - 代码索引：见 [atlas/features/本地任务管理.md](../../atlas/features/本地任务管理.md)、[atlas/features/手机端任务列表与编辑.md](../../atlas/features/手机端任务列表与编辑.md)

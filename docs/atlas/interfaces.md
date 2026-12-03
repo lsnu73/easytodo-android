@@ -37,14 +37,14 @@
 - 认证与密钥管理：支持 `Authorization: Bearer <key>`、自定义 `x-api-key` 请求头和无鉴权。API Key 使用 Android Keystore 中的 AES-GCM 密钥加密，providers.json 只保存密文；文档和日志不记录密钥值。
 - 路由 / 方法：`GET {baseUrl}/models`；`POST {baseUrl}/chat/completions`。`baseUrl` 由用户配置，只接受 http/https。
 - 模型列表关键字段：响应 `data` 为数组，条目 `id` 为模型 ID；重复 ID 去重后按名称排序。
-- 生成关键请求字段：`model`、`messages`、`stream=false`、`response_format`；消息包含系统提示词和用户标题/细节，系统时间固定为东八区。厂商参数、模型参数和思考档位在此基础上合并，`model`、`messages`、`stream`、`response_format` 等传输字段不可被用户参数覆盖。
-- 生成关键响应字段：`choices[0].message.content` 为 JSON 字符串，可包 Markdown 代码围栏；内容包含 `tasks[].title/details/dueAt/steps`。
-- 错误码约定：模型列表 404 表示端点不提供列表，可手工填写模型 ID；401/403 表示鉴权失败；其他非 2xx 显示 HTTP 错误。生成 HTTP 400 且错误文本明确包含 `response_format` 或 `json_schema` 时，按 `json_schema → json_object → 移除 response_format` 降级。
+- 生成关键请求字段：`model`、`messages`、`stream=false`、`response_format`；系统提示词和输出 Schema 与电脑端 PromptBuilder.cs 一致，用户消息包含东八区当前时间和任务标题，可选任务细节。厂商参数、模型参数和思考档位在此基础上合并，多级路径逐层写入；`model`、`messages`、`stream`、`response_format` 等传输字段不可被用户参数覆盖，用户自定义参数不得删除。厂商要求 `thinking.type` 时，若用户只配置了 `thinking` 子字段，应用补齐 `type=enabled`。
+- 生成关键响应字段：`choices[0].message.content`（兼容 `choices[0].text`）为 JSON 字符串，可包 Markdown 代码围栏或前后说明文字；内容包含 `tasks[].title/details/dueAt/recurrence/steps`，`recurrence` 取 `none/daily/weekly/monthly/yearly/workdays/holidays`。
+- 错误码约定：模型列表 404 表示端点不提供列表，可手工填写模型 ID；401/403 表示鉴权失败；其他非 2xx 显示 HTTP 错误，并附厂商错误摘要。生成 HTTP 400/422 且错误文本明确包含 `response_format` 或 `json_schema` 时，按 `json_schema → json_object → 移除 response_format` 降级。
 - 超时 / 重试 / 限流约定：模型列表和连接测试整次调用 15 秒；任务生成 30 秒。只做上述格式降级，不自动重试其他网络错误，不跨厂商切换。服务端限流策略?，以厂商实际返回为准。
 - 已知怪癖：部分端点不支持 JSON Schema 或 `/models`；思考参数和认证头因厂商而异。安卓明文流量策略可能拦截 http 端点。
 - 降级方案：模型列表失败时保留手工模型编辑；生成配置缺失、网络失败或内容不合格时，使用本地中文时间规则创建单条任务。
 - 对接的功能：[features/AI任务生成.md](features/AI任务生成.md)、[features/设置资料卷.md](features/设置资料卷.md)
-- 变更记录：2026-11-29 新增 OpenAI 兼容模型列表、连接测试和任务生成契约，登记密钥管理与格式降级规则。
+- 变更记录：2026-11-29 新增 OpenAI 兼容模型列表、连接测试和任务生成契约，登记密钥管理与格式降级规则；2026-12-03 提示词与 Schema 对齐电脑端，补充 `recurrence` 解析、多级参数路径和 `thinking.type` 补齐，错误码范围扩展到 422。
 
 ### 局域网同步主机（Windows）
 

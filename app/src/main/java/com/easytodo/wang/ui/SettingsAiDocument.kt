@@ -55,14 +55,12 @@ import com.easytodo.wang.ui.theme.SettingsActive
 import com.easytodo.wang.ui.theme.SettingsBrown
 import com.easytodo.wang.ui.theme.SettingsFormRow
 import com.easytodo.wang.ui.theme.SettingsInk
-import com.easytodo.wang.ui.theme.SettingsMuted
 import com.easytodo.wang.ui.theme.SettingsPaperButton
 import com.easytodo.wang.ui.theme.SettingsSectionHeading
 import com.easytodo.wang.ui.theme.settingsTextFieldColors
 import kotlinx.serialization.json.JsonNull
 
 private val AiInk = SettingsInk
-private val AiMuted = SettingsMuted
 private val AiLine = SettingsBrown
 private val AiActive = SettingsActive
 
@@ -78,9 +76,6 @@ internal fun SettingsAiDocument(viewModel: AiSettingsViewModel, armed: MutableMa
             ProviderCard(provider, state, expanded, advancedExpanded, armed, viewModel)
         }
         AiButton("＋ 添加模型厂商   ▾", false, Modifier.fillMaxWidth().testTag("ai-add-provider")) { showTemplates = true }
-        state.message?.let { message ->
-            Text(message, style = MaterialTheme.typography.labelSmall, color = AiMuted, modifier = Modifier.testTag("ai-status-message"))
-        }
     }
 
     if (showTemplates) {
@@ -214,6 +209,8 @@ private fun ProviderEditor(
                 colors = settingsTextFieldColors(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 textStyle = MaterialTheme.typography.bodySmall,
+                singleLine = true,
+                maxLines = 1,
                 modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
                     if (!focus.isFocused && key.isNotBlank()) {
                         viewModel.saveProvider(provider, key)
@@ -235,20 +232,27 @@ private fun ProviderEditor(
     }
 
     val fetchedModels = state.availableModels[provider.id].orEmpty()
-    if (fetchedModels.isNotEmpty() || provider.models.isNotEmpty()) {
-        AiSectionLabel("可用模型")
+    if (fetchedModels.isNotEmpty()) {
+        AiSectionLabel("可获取模型")
         fetchedModels.forEach { modelId ->
             val added = provider.models.any { it.id == modelId }
-            Row(modifier = Modifier.fillMaxWidth().border(1.dp, AiLine), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(modelId, modifier = Modifier.weight(1f).padding(8.dp), style = MaterialTheme.typography.labelSmall, color = AiInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!added) AiButton("添加", false) { viewModel.addFetchedModel(provider.id, modelId) }
+                if (added) {
+                    AiButton("已添加", true, enabled = false) {}
+                } else {
+                    AiButton("添加", false) { viewModel.addFetchedModel(provider.id, modelId) }
+                }
             }
         }
     }
 
+    if (provider.models.isNotEmpty()) {
+        AiSectionLabel("可用模型")
+    }
     provider.models.forEach { model ->
         val active = provider.defaultModelId == model.id
-        Row(modifier = Modifier.fillMaxWidth().border(1.dp, AiLine), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${if (model.id.startsWith("new-")) "新模型" else model.id}${if (model.label.isNotBlank() && model.label != model.id) " · ${model.label}" else ""}",
                 modifier = Modifier.weight(1f).padding(8.dp),
@@ -289,14 +293,6 @@ private fun ProviderEditor(
         ParamEditor(provider.staticParams, viewModel::saveParam, viewModel::toggleParam, viewModel::addParam, viewModel::deleteParam, provider.id, null, armed)
         AiSectionLabel("厂商默认思考强度")
         ThinkingEditor(provider.ladder, provider.activeLevelId, viewModel::saveLevel, viewModel::addLevel, viewModel::deleteLevel, viewModel::selectLevel, viewModel::saveLadderPath, provider.id, null, armed)
-        AiSectionLabel("全部模型高级设置")
-        provider.models.forEach { model ->
-            val summary = "${model.label.ifBlank { model.id }} · 参数 ${model.staticParams.size} · ${model.ladder?.let { "思考 ${it.path}" } ?: "无思考阶梯"}"
-            Row(modifier = Modifier.fillMaxWidth().border(1.dp, AiLine), verticalAlignment = Alignment.CenterVertically) {
-                Text(summary, modifier = Modifier.weight(1f).padding(8.dp), style = MaterialTheme.typography.labelSmall, color = AiInk)
-                AiButton("修改模型", false) { viewModel.editModel(model.id) }
-            }
-        }
     }
 }
 

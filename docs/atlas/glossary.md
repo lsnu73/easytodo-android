@@ -18,6 +18,7 @@
 | 节假日日历 | 「WiFi 图标」「节假日刷新」「假/班角标」 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCalendar.kt:75` 的 `HolidayCalendar` | 官方放假/调休数据、缓存、刷新额度与日格角标 | 普通月历；WiFi 按钮不是装饰 |
 | 提醒规则 | 「提醒」「提前 5 分钟」「自定义提醒」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:23` 的 `ReminderRule` | 任务截止时间前的提醒偏移配置 | 延期提醒使用独立时间字段 |
 | 重复规则 | 「重复」「每天/每周」「只工作日/只节假日」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:67` 的 `RecurrenceRule` | 任务完成滚动到下一实例的规则 | 日历未来虚拟实例不落库 |
+| 重复任务删除范围 | 「仅删本次」「仅删未来」「全部删除」「删除该条/未来所有/已完成全部」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:94` 的 `RecurrenceDeleteScope` | 未完成重复任务删除时的三种范围：跳过当前实例、终止重复、整条删除 | 普通任务删除；回收站恢复 |
 | 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:117` 的 `SettingsScreen` | AI、权限、同步、关于四卷完整档案纸组成的应用内设置层 | 已删除快捷键与桌面组件卷 |
 | 最近任务开关 | 「隐藏最近任务」「最近任务隐藏」 | `app/src/main/java/com/easytodo/wang/data/AppSettings.kt:14` 的 `hideFromRecents` | 控制主界面是否出现在系统最近任务列表的设置项，默认开启 | 电池优化、自启动 |
 | 关系画布 | 「画布」「白板」「连线」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:222` 的 `CanvasPaper` | 可放置、拖动、缩放和连接任务关系的持久化画布 | 普通任务列表、步骤族画布 |

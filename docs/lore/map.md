@@ -9,6 +9,7 @@
 - 关键依赖：界面 → `TaskRepository` → `TaskStorage`；启用同步时 `TaskRepository` 先写 `TaskOutbox` 再写任务表；`TaskQueries` 依赖 `TodoTask` 的完成与删除时间戳。
 - 代码索引：见 [atlas/features/本地任务管理.md](../../atlas/features/本地任务管理.md)
 - 易错点：修改 `TodoTask` 字段时必须同时检查 JSON 兼容性和查询排序；只改界面状态不经过 Repository 会绕过持久化和发件箱；远端写入不得走本地写路径，否则会形成回声（INV-021、INV-023）。
+- 重复删除依赖：滚动实例模型下，仅删本次调用 `skipOccurrence`，仅删未来调用 `stopRecurrence`，全部删除调用 `deleteTask`（INV-028）；界面不能把三种范围都接到整条删除。
 
 ## 任务界面模块  `app/src/main/java/com/easytodo/wang/ui/`
 
@@ -32,7 +33,8 @@
 - 对外暴露：`AiConfigRepository.config` 与 `AiTaskGenerator.generate`。
 - 关键依赖：设置页和生成器共用同一份配置；生成结果必须通过 `TaskRepository` 写入，本地降级也不能绕过。
 - 代码索引：见 [atlas/features/AI任务生成.md](../../atlas/features/AI任务生成.md)
-- 易错点：修改请求字段时必须同步检查传输专属字段保护和 `response_format` 降级；修改密钥存储方式时必须检查明文迁移和跨设备恢复限制。
+- 易错点：修改请求字段时必须同步检查传输专属字段保护和 `response_format` 降级；修改密钥存储方式时必须检查明文迁移和跨设备恢复限制；自定义参数必须原样发送（INV-027），多级路径写入不得丢失子字段。
+- 提示词依赖：系统提示词与结构化 Schema 以电脑端 PromptBuilder.cs 为准，两端必须同步修改；否则同一模型在手机和电脑上会返回不同字段结构。见 [decisions/2026-12-03-AI提示词与电脑端保持一致.md](decisions/2026-12-03-AI提示词与电脑端保持一致.md)。
 
 ## 画布与任务关系模块  `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt`
 

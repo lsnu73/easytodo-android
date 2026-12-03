@@ -31,7 +31,20 @@ class AiTaskGeneratorTest {
         )
         assertEquals(2, drafts.size)
         assertEquals("输入细节", drafts[0].note)
-        assertEquals("", drafts[1].note)
+        assertEquals("输入细节", drafts[1].note)
+    }
+
+    @Test
+    fun parsesRecurrenceAndToleratesTextAroundJson() {
+        val drafts = AiTaskGenerator.parseTasks(
+            """好的，结果如下：
+                {"tasks":[{"title":"晨跑","details":"原文依据：每天晨跑","recurrence":"daily"}]}
+            """.trimIndent(),
+            null,
+        )
+
+        assertEquals(1, drafts.size)
+        assertEquals(com.easytodo.wang.data.RecurrenceRule.DAILY, drafts[0].recurrence)
     }
 
     @Test

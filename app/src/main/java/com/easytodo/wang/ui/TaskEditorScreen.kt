@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,6 +91,12 @@ data class TaskEditorDraft(
     val canSave: Boolean,
 )
 
+enum class RecurrenceDeleteScope {
+    CURRENT,
+    FUTURE,
+    ALL,
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskEditorScreen(
@@ -102,6 +110,7 @@ fun TaskEditorScreen(
     onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
     onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
+    onDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
     onDraftChange: (TaskEditorDraft) -> Unit = {},
 ) {
@@ -132,6 +141,7 @@ fun TaskEditorScreen(
     var deleting by remember(task?.id, task?.dueAtMillis) { mutableStateOf(false) }
     var completed by remember(task?.id, task?.dueAtMillis) { mutableStateOf(task?.isCompleted == true) }
     var showAiPrivacy by remember { mutableStateOf(false) }
+    var showRecurringDelete by remember(task?.id) { mutableStateOf(false) }
     var stepTimeTarget by remember { mutableStateOf<TodoTask?>(null) }
 
     val initialDate = dueAtMillis?.let {
@@ -154,8 +164,9 @@ fun TaskEditorScreen(
     val saveTitle = recognized?.cleanedText ?: title
     val canSave = saveTitle.isNotBlank() && (!parsedPast || pastConfirmed) && !deleting
 
+    // 标题或细节任一有内容即可拆解，允许用户把自然语言全部写在细节里。
     fun generateWithAi() {
-        if (saveTitle.isBlank() || aiGenerating) return
+        if ((saveTitle.isBlank() && note.isBlank()) || aiGenerating) return
         if (aiPrivacyConfirmed) onAiGenerate(saveTitle.trim(), note.trim()) else showAiPrivacy = true
     }
 
@@ -518,6 +529,7 @@ fun TaskEditorScreen(
             completed = completed,
             deleting = deleting,
             canSave = canSave,
+            canAiGenerate = saveTitle.isNotBlank() || note.isNotBlank(),
             onSave = ::saveEditor,
             onComplete = {
                 if (task != null && canSave) {
@@ -527,7 +539,13 @@ fun TaskEditorScreen(
                 }
             },
             onDelete = {
-                if (task != null && !deleting) deleting = true
+                if (task != null && !deleting) {
+                    if (!task.isCompleted && task.recurrence != RecurrenceRule.NONE) {
+                        showRecurringDelete = true
+                    } else {
+                        deleting = true
+                    }
+                }
             },
             onAiGenerate = ::generateWithAi,
             aiGenerating = aiGenerating,
@@ -724,6 +742,60 @@ fun TaskEditorScreen(
             dismissButton = { TextButton(onClick = { showAiPrivacy = false }) { Text("取消") } },
         )
     }
+    if (showRecurringDelete && task != null) {
+        RecurringDeleteDialog(
+            title = task.title,
+            onDismiss = { showRecurringDelete = false },
+            onSelect = { scope ->
+                showRecurringDelete = false
+                if (scope == RecurrenceDeleteScope.ALL) {
+                    deleting = true
+                } else {
+                    onDeleteScoped(task, scope)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+internal fun RecurringDeleteDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    onSelect: (RecurrenceDeleteScope) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("删除重复任务") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = EasyTodoColors.Ink)
+                Text(
+                    "请选择删除范围",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = EasyTodoColors.Ink3,
+                )
+                RecurringDeleteOption("仅删本次") { onSelect(RecurrenceDeleteScope.CURRENT) }
+                RecurringDeleteOption("仅删未来（保留本次）") { onSelect(RecurrenceDeleteScope.FUTURE) }
+                RecurringDeleteOption("全部删除（含已完成）") { onSelect(RecurrenceDeleteScope.ALL) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+@Composable
+private fun RecurringDeleteOption(text: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = text,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Start,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
 }
 
 @Composable
@@ -853,6 +925,7 @@ private fun DetailSheetFooter(
     completed: Boolean,
     deleting: Boolean,
     canSave: Boolean,
+    canAiGenerate: Boolean,
     onSave: () -> Unit,
     onComplete: () -> Unit,
     onDelete: () -> Unit,
@@ -902,8 +975,9 @@ private fun DetailSheetFooter(
             if (task == null) {
                 AnnotationButton(
                     text = if (aiGenerating) "AI 处理中…" else "AI 拆解",
-                    enabled = canSave && !aiGenerating,
+                    enabled = canAiGenerate && !aiGenerating,
                     deleting = false,
+                    loading = aiGenerating,
                     onClick = onAiGenerate,
                     modifier = Modifier.testTag("ai-generate-button"),
                 )
@@ -938,6 +1012,7 @@ private fun AnnotationButton(
     text: String,
     enabled: Boolean,
     deleting: Boolean,
+    loading: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -947,6 +1022,14 @@ private fun AnnotationButton(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp),
         modifier = modifier.rotate(-2f),
     ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 2.dp,
+                color = EasyTodoColors.Red,
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+        }
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmall.copy(

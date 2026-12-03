@@ -19,7 +19,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -40,69 +39,112 @@ class AiTaskGenerator(
     private val now: () -> OffsetDateTime = { OffsetDateTime.now() },
 ) {
     suspend fun generate(title: String, details: String? = null): AiGenerationResult = withContext(Dispatchers.IO) {
-        require(title.isNotBlank())
+        val inputTitle = title.trim()
+        val inputDetails = details?.trim().orEmpty()
+        // 标题为空时允许直接用细节里的自然语言发起拆解。
+        val promptTitle = inputTitle.ifBlank { inputDetails }
+        require(promptTitle.isNotBlank()) { "请输入任务标题或细节" }
+        runCatching { configRepository.load() }
         val config = configRepository.config.value
         val provider = config.activeProvider
-            ?: return@withContext localFallback(title, details, "未配置 AI 厂商，已创建任务")
+            ?: return@withContext localFallback(promptTitle, inputDetails, "未配置 AI 厂商，已创建任务")
         val apiKey = configRepository.apiKey(provider)
-            ?: return@withContext localFallback(title, details, "AI 密钥不可用，已创建任务")
+            ?: return@withContext localFallback(
+                promptTitle,
+                inputDetails,
+                configRepository.error.value ?: "AI 密钥不可用，已创建任务",
+            )
         val model = config.defaultModel(provider)
-            ?: return@withContext localFallback(title, details, "AI 厂商未配置模型，已创建任务")
+            ?: return@withContext localFallback(promptTitle, inputDetails, "AI 厂商未配置模型，已创建任务")
         val base = provider.baseUrl.toHttpUrlOrNull()
-            ?: return@withContext localFallback(title, details, "AI Base URL 无效，已创建任务")
-        val (system, user) = AiPromptBuilder.build(title, details, now())
+            ?: return@withContext localFallback(promptTitle, inputDetails, "AI Base URL 无效，已创建任务")
+        val promptDetails = if (inputTitle.isBlank()) null else inputDetails.ifBlank { null }
+        val (system, user) = AiPromptBuilder.build(promptTitle, promptDetails, now())
         val transport = AiPromptBuilder.transportBody(model, system, user)
         val (body, _) = AiRequestBodyComposer.composeRequest(provider, model, transport)
         val url = base.newBuilder().encodedPath(base.encodedPath.trimEnd('/') + "/chat/completions").query(null).fragment(null).build()
 
         try {
-            var response = send(url, provider, apiKey, body)
-            if (response.code == 400 && rejectsResponseFormat(response.body?.string().orEmpty())) {
-                response.close()
-                response = send(url, provider, apiKey, JsonObject(body + ("response_format" to buildJsonObject { put("type", "json_object") })))
+            var result = exchange(url, provider, apiKey, body)
+            if (result.code in FALLBACK_CODES && rejectsResponseFormat(result.body)) {
+                result = exchange(url, provider, apiKey, body.withJsonObjectFormat())
             }
-            if (response.code == 400 && rejectsResponseFormat(response.body?.string().orEmpty())) {
-                response.close()
-                response = send(url, provider, apiKey, JsonObject(body - "response_format"))
+            if (result.code in FALLBACK_CODES && rejectsResponseFormat(result.body)) {
+                result = exchange(url, provider, apiKey, JsonObject(body - "response_format"))
             }
-            response.use {
-                val text = it.body?.string().orEmpty()
-                if (!it.isSuccessful) return@withContext localFallback(title, details, "AI 请求失败（HTTP ${it.code}），已创建任务")
-                val root = runCatching { AiJson.json.parseToJsonElement(text) as? JsonObject }.getOrNull()
-                val content = ((root?.get("choices") as? JsonArray)?.firstOrNull() as? JsonObject)
-                    ?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
-                    ?: return@withContext localFallback(title, details, "AI 返回结构异常，已创建任务")
-                val drafts = parseTasks(content, details)
-                if (drafts.isEmpty()) return@withContext localFallback(title, details, "AI 返回内容校验失败，已创建任务")
-                taskRepository.addGeneratedTasks(drafts)
-                return@withContext AiGenerationResult(true, drafts.count { it.kind == TaskKind.TASK }, "AI 已生成 ${drafts.count { it.kind == TaskKind.TASK }} 条任务")
+            if (result.code !in 200..299) {
+                return@withContext localFallback(
+                    promptTitle,
+                    inputDetails,
+                    "AI 请求失败（HTTP ${result.code}${providerErrorSuffix(result.body)}），已创建任务",
+                )
             }
+            val content = extractContent(result.body)
+                ?: return@withContext localFallback(
+                    promptTitle,
+                    inputDetails,
+                    "AI 返回结构异常${providerErrorSuffix(result.body)}，已创建任务",
+                )
+            val drafts = parseTasks(content, inputDetails)
+            if (drafts.isEmpty()) return@withContext localFallback(promptTitle, inputDetails, "AI 返回内容校验失败，已创建任务")
+            taskRepository.addGeneratedTasks(drafts)
+            return@withContext AiGenerationResult(true, drafts.count { it.kind == TaskKind.TASK }, "AI 已生成 ${drafts.count { it.kind == TaskKind.TASK }} 条任务")
         } catch (error: Exception) {
-            return@withContext localFallback(title, details, "AI 请求失败（${error.message ?: "网络异常"}），已创建任务")
+            localFallback(promptTitle, inputDetails, "AI 请求失败（${error.message ?: "网络异常"}），已创建任务")
         }
     }
+
+    private data class ExchangeResponse(val code: Int, val body: String)
+
+    private fun exchange(url: okhttp3.HttpUrl, provider: AiProviderConfig, apiKey: String, body: JsonObject): ExchangeResponse =
+        send(url, provider, apiKey, body).use { ExchangeResponse(it.code, it.body?.string().orEmpty()) }
 
     private fun send(url: okhttp3.HttpUrl, provider: AiProviderConfig, apiKey: String, body: JsonObject): okhttp3.Response {
         val request = Request.Builder().url(url).post(body.toString().toJsonRequestBody()).applyAuth(provider, apiKey).build()
         return http.newCall(request).execute()
     }
 
+    private fun JsonObject.withJsonObjectFormat(): JsonObject =
+        JsonObject(this + ("response_format" to buildJsonObject { put("type", "json_object") }))
+
     private fun rejectsResponseFormat(text: String): Boolean =
         text.contains("response_format", ignoreCase = true) || text.contains("json_schema", ignoreCase = true)
 
-    private suspend fun localFallback(title: String, details: String?, reason: String): AiGenerationResult {
+    private fun providerErrorSuffix(text: String): String {
+        val root = runCatching { AiJson.json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+        val message = ((root?.get("error") as? JsonObject)?.get("message") as? JsonPrimitive)?.contentOrNull
+            ?: (root?.get("message") as? JsonPrimitive)?.contentOrNull
+            ?: text
+        return message.trim().take(120).takeIf { it.isNotBlank() }?.let { "：$it" }.orEmpty()
+    }
+
+    private fun extractContent(text: String): String? {
+        val root = runCatching { AiJson.json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null
+        val choice = (root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
+        val content = (choice["message"] as? JsonObject)?.get("content")?.let { element ->
+            (element as? JsonPrimitive)?.contentOrNull
+        } ?: choice["text"]?.jsonPrimitive?.contentOrNull
+        return content?.takeIf { it.isNotBlank() }
+    }
+
+    private suspend fun localFallback(title: String, note: String, reason: String): AiGenerationResult {
         val parsed = NaturalTimeParser.parse(title, ZonedDateTime.now())
         val cleaned = parsed.cleanedText.ifBlank { title.trim() }
-        taskRepository.addTask(cleaned, details.orEmpty(), parsed.time?.toInstant()?.toEpochMilli(), parsed.reminder?.toRule() ?: ReminderRule(), parsed.recurrence.toRule())
+        taskRepository.addTask(cleaned, note, parsed.time?.toInstant()?.toEpochMilli(), parsed.reminder?.toRule() ?: ReminderRule(), parsed.recurrence.toRule())
         return AiGenerationResult(false, 1, reason)
     }
 
     companion object {
+        private val FALLBACK_CODES = setOf(400, 422)
+
         fun parseTasks(content: String, inputDetails: String?): List<AiTaskDraft> {
             val trimmed = content.trim()
-            val json = if (trimmed.startsWith("```")) {
-                trimmed.substringAfter('\n').substringBeforeLast("```")
+            val unwrapped = if (trimmed.startsWith("```")) {
+                trimmed.substringAfter('\n').substringBeforeLast("```").trim()
             } else trimmed
+            val start = unwrapped.indexOf('{')
+            val end = unwrapped.lastIndexOf('}')
+            val json = if (start >= 0 && end > start) unwrapped.substring(start, end + 1) else unwrapped
             val tasks = (runCatching { AiJson.json.parseToJsonElement(json) as? JsonObject }.getOrNull()?.get("tasks") as? JsonArray).orEmpty()
             val drafts = mutableListOf<AiTaskDraft>()
             tasks.forEachIndexed { index, node ->
@@ -114,13 +156,30 @@ class AiTaskGenerator(
                 val dueAt = (task["dueAt"] as? JsonPrimitive)?.contentOrNull
                     ?.takeIf { it.isNotBlank() && it != "null" }
                     ?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
-                drafts += AiTaskDraft(clientId, title = title, note = returnedDetails.ifBlank { inputDetails.orEmpty() }, dueAtMillis = dueAt)
+                val recurrence = (task["recurrence"] as? JsonPrimitive)?.contentOrNull?.toSyncRecurrence() ?: RecurrenceRule.NONE
+                drafts += AiTaskDraft(
+                    clientId,
+                    title = title,
+                    note = returnedDetails.ifBlank { inputDetails.orEmpty() },
+                    dueAtMillis = dueAt,
+                    recurrence = recurrence,
+                )
                 (task["steps"] as? JsonArray)?.forEach { step ->
                     val stepTitle = (step as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
                     if (stepTitle.isNotBlank()) drafts += AiTaskDraft(UUID.randomUUID().toString(), clientId, stepTitle, kind = TaskKind.STEP)
                 }
             }
             return drafts
+        }
+
+        private fun String.toSyncRecurrence(): RecurrenceRule = when (lowercase()) {
+            "daily" -> RecurrenceRule.DAILY
+            "weekly" -> RecurrenceRule.WEEKLY
+            "monthly" -> RecurrenceRule.MONTHLY
+            "yearly" -> RecurrenceRule.YEARLY
+            "workdays" -> RecurrenceRule.WORKDAYS
+            "holidays" -> RecurrenceRule.HOLIDAYS
+            else -> RecurrenceRule.NONE
         }
 
         private fun ReminderHint.toRule(): ReminderRule = when {
