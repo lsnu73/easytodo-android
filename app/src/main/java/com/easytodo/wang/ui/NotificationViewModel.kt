@@ -184,7 +184,7 @@ internal suspend fun scanTaskNotifications(
                     sourceKey = "overdue:${task.id}:$dueDate",
                     action = NotificationAction("完成任务", NotificationActionKind.COMPLETE_TASK, task.id),
                 )?.let(published::add)
-                dueDate == today -> notificationRepository.publish(
+                dueDate == today && dueAt <= now -> notificationRepository.publish(
                     kind = NotificationKind.TODO_DUE,
                     title = task.title,
                     message = "任务今天到期。",

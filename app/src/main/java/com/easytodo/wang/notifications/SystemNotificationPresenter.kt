@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -44,11 +43,17 @@ internal class SystemNotificationPresenter(private val context: Context) {
         if (!isChannelAllowed(channelId)) return false
 
         val systemNotificationId = systemNotificationId(notification)
+        val reminder = notification.kind == NotificationKind.REMINDER && task != null
+        val body = if (reminder) {
+            "计划时间 ${formatReminderTime(notification.occurredAtMillis)}"
+        } else {
+            notification.message
+        }
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_stat_easytodo)
             .setContentTitle(notification.title)
-            .setContentText(notification.message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(notification.message))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setColor(colorFor(notification.kind))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
@@ -63,34 +68,17 @@ internal class SystemNotificationPresenter(private val context: Context) {
 
         if (notification.taskId != null && task != null) {
             builder.addAction(
-                R.drawable.ic_notification,
+                0,
                 "完成任务",
                 actionIntent(notification, ACTION_COMPLETE_TASK, task),
             )
-            if (notification.kind == NotificationKind.REMINDER) {
+            if (reminder) {
                 builder.addAction(
-                    R.drawable.ic_notification,
+                    0,
                     "推迟15分钟",
                     actionIntent(notification, ACTION_SNOOZE_TASK, task),
                 )
             }
-        }
-
-        if (notification.kind == NotificationKind.REMINDER && task != null) {
-            val views = RemoteViews(context.packageName, R.layout.notification_reminder)
-            views.setTextViewText(R.id.reminder_task, notification.title)
-            views.setTextViewText(R.id.reminder_time, formatReminderTime(notification.occurredAtMillis))
-            views.setOnClickPendingIntent(
-                R.id.reminder_complete,
-                actionIntent(notification, ACTION_COMPLETE_TASK, task),
-            )
-            views.setOnClickPendingIntent(
-                R.id.reminder_snooze,
-                actionIntent(notification, ACTION_SNOOZE_TASK, task),
-            )
-            builder.setCustomContentView(views)
-                .setCustomBigContentView(views)
-                .setCustomHeadsUpContentView(views)
         }
 
         return try {

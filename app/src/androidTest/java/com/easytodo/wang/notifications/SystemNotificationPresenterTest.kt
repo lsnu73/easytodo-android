@@ -1,6 +1,7 @@
 package com.easytodo.wang.notifications
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -171,7 +172,7 @@ class SystemNotificationPresenterTest {
     }
 
     @Test
-    fun reminderNotificationUsesCustomPopupLayout() {
+    fun reminderNotificationUsesSystemDefaultStyle() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -213,8 +214,9 @@ class SystemNotificationPresenterTest {
         }
         val active = manager.activeNotifications.firstOrNull { it.id == systemNotificationId }
         assertTrue(active != null)
-        assertTrue(active!!.notification.contentView != null)
-        assertTrue(active.notification.headsUpContentView != null)
+        val postedNotification = active!!.notification
+        assertEquals(task.title, postedNotification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        assertEquals(listOf("完成任务", "推迟15分钟"), postedNotification.actions.map { it.title.toString() })
         manager.cancel(systemNotificationId)
     }
 }

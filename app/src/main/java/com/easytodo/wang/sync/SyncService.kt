@@ -106,7 +106,7 @@ internal class SyncService : Service() {
             else -> "正在尝试连接主机…"
         }
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_stat_easytodo)
             .setContentTitle("待办同步")
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_MIN)

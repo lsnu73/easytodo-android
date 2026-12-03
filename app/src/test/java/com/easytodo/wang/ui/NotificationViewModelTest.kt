@@ -35,6 +35,40 @@ class NotificationViewModelTest {
     }
 
     @Test
+    fun dueTodayNotificationWaitsForItsDueTime() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val dueLater = now + 2 * 60 * 60_000L
+        val task = task(dueLater, ReminderRule(mode = ReminderMode.NONE))
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.TODO_DUE })
+
+        scanTaskNotifications(listOf(task), dueLater, repository, zoneId)
+        assertEquals(1, repository.notifications.value.count { it.kind == NotificationKind.TODO_DUE })
+    }
+
+    @Test
+    fun tasksDueOnLaterDatesAreNotAnnouncedToday() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val dueTomorrow = now + 24 * 60 * 60_000L
+        val task = task(dueTomorrow, ReminderRule(mode = ReminderMode.NONE))
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.TODO_DUE })
+    }
+
+    @Test
+    fun overdueTasksAreAnnouncedImmediately() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(now - 24 * 60 * 60_000L, ReminderRule(mode = ReminderMode.NONE))
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+
+        assertEquals(1, repository.notifications.value.count { it.kind == NotificationKind.OVERDUE })
+    }
+
+    @Test
     fun repeatedScansDoNotDuplicateTheSameReminderInstance() = runBlocking {
         val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
         val task = task(

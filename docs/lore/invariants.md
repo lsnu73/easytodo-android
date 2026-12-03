@@ -72,10 +72,11 @@
   - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:536` 的 `currentEditorOpen`、`currentEditorTask`、`currentTimelineTask` 持有者；`:539` 无 key 的 `editorDraft`；`:509` 无 key 的 `selectedDate`；`:555` 的 `closeTopPaper` 只读持有者。
   - 代码索引：见 [atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)；根因见 [pitfalls/2026-12-01-手势回调持有过期状态导致右滑不保存.md](pitfalls/2026-12-01-手势回调持有过期状态导致右滑不保存.md)
 
-- **INV-015** 自定义通知布局只能使用 RemoteViews 允许的控件（`LinearLayout`、`TextView`、`ImageView` 等），不得使用裸 `View` 等非白名单控件。
+- **INV-015** 若使用自定义通知布局，只能使用 RemoteViews 允许的控件（`LinearLayout`、`TextView`、`ImageView` 等），不得使用裸 `View` 等非白名单控件；当前任务提醒和同步前台通知已改用系统默认模板，不再维护自定义布局。
   - 违反代价：SystemUI inflate 自定义视图失败并撤销整条通知，`systemNotificationPosted=true` 但桌面横幅和通知栏都不显示。
-  - 强制点：`app/src/main/res/layout/notification_reminder.xml`；`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:79`。
+  - 强制点：`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:36` 的 `post` 只构建系统默认内容；仓库内没有自定义通知布局文件。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)；根因见 [pitfalls/2026-12-02-自定义通知布局使用非白名单控件导致通知被撤销.md](pitfalls/2026-12-02-自定义通知布局使用非白名单控件导致通知被撤销.md)
+  > 修订于 2026-12-03：任务提醒从自定义布局改为系统默认模板，库存布局删除，本约束仅在重新引入自定义布局时适用。
 
 - **INV-016** 任务提醒通知被用户处理后必须从应用内通知中心移除；仅划掉系统横幅或未处理时保留。
   - 违反代价：已处理的提醒继续留在通知中心造成重复提示，或未处理/被划掉的提醒被误删，用户无法回看错过的提醒。
@@ -121,3 +122,13 @@
   - 违反代价：v2 客户端语义会重新引入快照差异上传与漏编辑问题，双端确认规则不一致。
   - 强制点：`app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:13` 的 `PROTOCOL_VERSION = 3`；`SyncClientController.pair` 与 `startConnection` 的版本校验；`SyncDiscovery` 的候选过滤。
   - 代码索引：见 [atlas/features/局域网同步.md](../../atlas/features/局域网同步.md)
+
+- **INV-025** 今天到期的通知只能在任务截止时间到达后发布；未到截止时间的任务不得仅因日期为今天而生成到期通知。
+  - 违反代价：用户新增或查看当天稍后到期的任务后立即收到“今天到期”提示，误以为任务已经到期。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/NotificationViewModel.kt:187` 的 `scanTaskNotifications` 对 `dueDate == today` 同时要求 `dueAt <= now`；`app/src/test/java/com/easytodo/wang/ui/NotificationViewModelTest.kt` 的到期时机用例。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
+
+- **INV-026** 系统通知小图标必须使用 24dp 单色剪影资源，不得引用自适应图标、彩色启动图标或其他非通知专用资源。
+  - 违反代价：部分设备无法渲染该资源，状态栏和通知栏回退到安卓默认机器人图标，用户无法识别通知来源。
+  - 强制点：`app/src/main/res/drawable/ic_stat_easytodo.xml`；`app/src/main/java/com/easytodo/wang/sync/SyncService.kt:109` 与 `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:53` 的 `setSmallIcon`。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)；根因见 [pitfalls/2026-12-03-通知小图标显示系统默认图标.md](pitfalls/2026-12-03-通知小图标显示系统默认图标.md)
