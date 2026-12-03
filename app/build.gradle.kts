@@ -9,6 +9,11 @@ plugins {
 val appVersionCode = providers.gradleProperty("appVersionCode").get().toInt()
 val appVersionName = providers.gradleProperty("appVersionName").get()
 
+// 发布签名凭据：读取 ~/.gradle/gradle.properties 的 EASYTODO_RELEASE_* 项
+// （用户目录下的私有文件，不进仓库），CI 通过 ORG_GRADLE_PROJECT_* 注入同名属性。
+// 未配置时 release 回退 debug 签名，保证任意机器都能出包；debug 签名不可分发。
+val releaseStorePath = providers.gradleProperty("EASYTODO_RELEASE_STORE_FILE").orNull
+
 android {
     namespace = "com.easytodo.wang"
 
@@ -24,10 +29,25 @@ android {
     buildFeatures {
         compose = true
     }
+    signingConfigs {
+        if (!releaseStorePath.isNullOrEmpty()) {
+            create("release") {
+                storeFile = file(releaseStorePath)
+                storePassword = providers.gradleProperty("EASYTODO_RELEASE_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("EASYTODO_RELEASE_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("EASYTODO_RELEASE_KEY_PASSWORD").get()
+            }
+        }
+    }
     buildTypes {
         release {
             optimization {
                 enable = false
+            }
+            signingConfig = if (releaseStorePath.isNullOrEmpty()) {
+                signingConfigs.getByName("debug")
+            } else {
+                signingConfigs.getByName("release")
             }
         }
     }

@@ -4,7 +4,10 @@
 # 多个 Tag 指向同一个提交时，只有版本号最大的那个 Tag 会产出 Release，
 # 其余 Tag 的 workflow 会跳过。
 #
-# 签名（可选，但强烈建议配置，否则每次构建的签名都不同，已安装的版本无法覆盖升级）。
+# 签名：本地构建读取 ~/.gradle/gradle.properties 的 EASYTODO_RELEASE_* 项；
+# CI 将下面的 Secrets 解出密钥库后，通过 ORG_GRADLE_PROJECT_* 注入同名 Gradle 属性。
+# 两处都未配置时 release 回退 debug 签名（每次签名不同，不能覆盖升级，仅限调试）。
+#
 # 在仓库 Settings > Secrets and variables > Actions 添加：
 #   ANDROID_KEYSTORE_BASE64      密钥库（.jks/.keystore/PKCS#12）的 base64 内容
 #   ANDROID_KEYSTORE_PASSWORD    密钥库密码
@@ -97,13 +100,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build release APK
-        run: |
-          ./gradlew :app:assembleRelease --stacktrace \
-            -PappVersionName="${{ needs.prepare.outputs.version-name }}" \
-            -PappVersionCode="${{ needs.prepare.outputs.version-code }}"
-
-      - name: Sign APK
+      - name: Prepare signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -111,41 +108,37 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          build_tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -n1)
-          work="$RUNNER_TEMP/sign"
-          mkdir -p "$work" dist
-
-          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -n1)
-          [ -n "$apk" ] || { echo "No release APK found"; exit 1; }
-
-          "$build_tools/zipalign" -f -p 4 "$apk" "$work/aligned.apk"
-
           if [ -n "${KEYSTORE_BASE64:-}" ]; then
-            echo "Signing with keystore from repository secrets"
-            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$work/release.jks"
-            ks="$work/release.jks"
-            export KS_STORE_PASS="$KEYSTORE_PASSWORD"
-            export KS_KEY_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
-            alias="$KEY_ALIAS"
+            keystore="$RUNNER_TEMP/release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$keystore"
+            {
+              echo "ORG_GRADLE_PROJECT_EASYTODO_RELEASE_STORE_FILE=$keystore"
+              echo "ORG_GRADLE_PROJECT_EASYTODO_RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "ORG_GRADLE_PROJECT_EASYTODO_RELEASE_KEY_ALIAS=$KEY_ALIAS"
+              echo "ORG_GRADLE_PROJECT_EASYTODO_RELEASE_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } >> "$GITHUB_ENV"
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; signing with a temporary key. Its signature changes every run, so installed builds cannot be upgraded in place. Configure the signing secrets to fix this."
-            ks="$work/debug.jks"
-            keytool -genkeypair -keystore "$ks" -storetype PKCS12 -alias debug \
-              -storepass android -keypass android -keyalg RSA -keysize 2048 \
-              -validity 10000 -dname "CN=EasyTodo, O=EasyTodo, C=CN"
-            export KS_STORE_PASS="android"
-            export KS_KEY_PASS="android"
-            alias="debug"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; Gradle falls back to debug signing. Its signature changes every run, so installed builds cannot be upgraded in place. Configure the signing secrets to fix this."
           fi
 
+      - name: Build release APK
+        run: |
+          ./gradlew :app:assembleRelease --stacktrace \
+            -PappVersionName="${{ needs.prepare.outputs.version-name }}" \
+            -PappVersionCode="${{ needs.prepare.outputs.version-code }}"
+
+      - name: Collect APK
+        run: |
+          set -euo pipefail
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -n1)
+          [ -n "$apk" ] || { echo "No release APK found"; exit 1; }
+          mkdir -p dist
           out="dist/EasyTodo-${GITHUB_REF_NAME}.apk"
-          "$build_tools/apksigner" sign \
-            --ks "$ks" --ks-key-alias "$alias" \
-            --ks-pass env:KS_STORE_PASS --key-pass env:KS_KEY_PASS \
-            --out "$out" "$work/aligned.apk"
+          cp "$apk" "$out"
+
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          build_tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -n1)
           "$build_tools/apksigner" verify --print-certs "$out"
-          rm -f "$ks"
 
           {
             echo "### EasyTodo ${GITHUB_REF_NAME}"
