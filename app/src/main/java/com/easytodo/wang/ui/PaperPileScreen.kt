@@ -49,7 +49,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarData
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -173,7 +172,7 @@ fun PaperPileScreen(
     LaunchedEffect(state.query, backgroundObscured) { selectedSearchIndex = 0 }
     aiMessage?.let { message ->
         LaunchedEffect(message) {
-            val result = snackbarHostState.showSnackbar(message, actionLabel = if (!message.contains("AI 已")) "AI 设置" else null, duration = SnackbarDuration.Long)
+            val result = snackbarHostState.showTimedSnackbar(message, actionLabel = if (!message.contains("AI 已")) "AI 设置" else null)
             if (result == SnackbarResult.ActionPerformed) onOpenAiSettings()
             onAiMessageConsumed()
         }
@@ -307,11 +306,11 @@ fun PaperPileScreen(
                     onStepTimeChange = onStepTimeChange,
                     onUndoDelete = { task ->
                         coroutineScope.launch {
-                            val result = snackbarHostState.showSnackbar("已移到回收站", actionLabel = "撤销", duration = SnackbarDuration.Long)
+                            val result = snackbarHostState.showTimedSnackbar("已移到回收站", actionLabel = "撤销")
                             if (result == SnackbarResult.ActionPerformed) onRestore(task)
                         }
                     },
-                    onMessage = { message -> coroutineScope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) } },
+                    onMessage = { message -> coroutineScope.launch { snackbarHostState.showTimedSnackbar(message) } },
                     holidayCalendar = holidayCalendar,
                     canvasLayoutStore = canvasLayoutStore,
                     onCanvasAddTask = onCanvasAddTask,
@@ -522,6 +521,7 @@ private fun PaperPileStage(
 ) {
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
     var canvasCardCount by remember { mutableStateOf(0) }
+    var timelineCanvasMode by remember(timelineTask?.id) { mutableStateOf(false) }
     var previousView by remember { mutableStateOf(state.view) }
     var previousEditorTaskId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(canvasLayoutStore, state.allTasks.map { it.id to it.isDeleted }) {
@@ -626,7 +626,7 @@ private fun PaperPileStage(
         val narrow = stageWidth < 760.dp
         Box(
             modifier = Modifier.fillMaxSize().then(
-                if (narrow && paperCount > 0) Modifier.onHorizontalSwipeBack(::closeTopPaper) else Modifier,
+                if (narrow && paperCount > 0 && !timelineCanvasMode) Modifier.onHorizontalSwipeBack(::closeTopPaper) else Modifier,
             ),
         ) {
         val sheetWidth = paperWidth(narrow, stageWidth)
@@ -748,7 +748,6 @@ private fun PaperPileStage(
             }
         }
         timelineTask?.let { timeline ->
-            var timelineCanvasMode by remember(timeline.id) { mutableStateOf(false) }
             val progress = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
                 if (duration > 0) progress.animateTo(1f, tween(duration, easing = PaperMotionEasing)) else progress.snapTo(1f)
@@ -775,12 +774,11 @@ private fun PaperPileStage(
             val timelineModifier = Modifier.offset { IntOffset(timelineX.roundToPx(), detailY.roundToPx()) }
                 .rotate(if (timelineCanvasMode) 0f else 10f + (1.1f - 10f) * progress.value)
                 .alpha(progress.value).zIndex(if (editorOpen) 38f else 40f)
-                .onBlankPaperTap(!editorOpen, ::closeTopPaper)
                 .testTag("timeline-cascade-paper").width(detailWidth).height(detailHeight)
             if (timelineCanvasMode) {
                 CanvasPaperSurface(modifier = timelineModifier.testTag("timeline-canvas-surface"), content = timelineContent)
             } else {
-                PaperSheet(modifier = timelineModifier, pitch = 0.dp, content = timelineContent)
+                TimelinePaperSurface(modifier = timelineModifier, content = timelineContent)
             }
         }
         if (editorOpen) {

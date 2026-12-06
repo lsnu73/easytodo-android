@@ -48,6 +48,35 @@ object TaskRelations {
     fun stepFamily(id: String, tasks: List<TodoTask>): List<String> =
         layeredOrder(connectedComponent(id, tasks), tasks)
 
+    /**
+     * 时间线行序：父任务在前，前置任务先于后置任务。
+     * [layeredOrder] 把子步骤当作父任务的阻塞项，父任务会被排到末尾，时间线里的父→子边全部变成反向边，
+     * RailLayout 因而退化成一条直线。时间线单独使用本函数，保持与电脑端「父任务在前」一致。
+     */
+    fun timelineFamily(id: String, tasks: List<TodoTask>): List<String> =
+        timelineOrder(connectedComponent(id, tasks), tasks)
+
+    fun timelineOrder(ids: Set<String>, tasks: List<TodoTask>): List<String> {
+        val byId = tasks.filterNot { it.isDeleted && it.id !in ids }.associateBy { it.id }
+        val remaining = ids.toMutableSet()
+        val result = mutableListOf<String>()
+        while (remaining.isNotEmpty()) {
+            val ready = remaining.filter { id ->
+                val task = byId[id] ?: return@filter true
+                task.prerequisiteIds.none { it in remaining } &&
+                    (task.parentId == null || task.parentId !in remaining)
+            }.sortedWith(compareBy<String> { byId[it]?.dueAtMillis ?: Long.MAX_VALUE }.thenBy { byId[it]?.updatedAtMillis ?: 0L }.thenBy { it })
+            val layer = ready
+            if (layer.isEmpty()) {
+                result += remaining.sortedWith(compareBy({ byId[it]?.dueAtMillis ?: Long.MAX_VALUE }, { it }))
+                break
+            }
+            result += layer
+            remaining -= layer.toSet()
+        }
+        return result
+    }
+
     fun stepPosition(task: TodoTask, tasks: List<TodoTask>): Pair<Int, Int>? {
         if (task.kind != TaskKind.STEP && task.prerequisiteIds.isEmpty() && tasks.none { task.id in it.prerequisiteIds }) return null
         val family = if (task.kind == TaskKind.STEP) {
