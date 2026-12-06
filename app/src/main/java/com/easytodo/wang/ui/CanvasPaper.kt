@@ -6,8 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -30,8 +28,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -49,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -100,19 +102,15 @@ private val CanvasCardHeight = 58.5.dp
 @Composable
 private fun CanvasExpandIcon(expanded: Boolean, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val stroke = 2.dp.toPx()
-        drawRoundRect(
-            color = EasyTodoColors.Ink2,
-            cornerRadius = CornerRadius(5.dp.toPx()),
-            style = Stroke(stroke),
-        )
+        val stroke = 2.2.dp.toPx()
         fun arrow(start: Offset, end: Offset) {
-            drawLine(EasyTodoColors.Ink2, start, end, stroke, StrokeCap.Round)
+            drawLine(EasyTodoColors.Ink, start, end, stroke, StrokeCap.Round)
             val angle = atan2(end.y - start.y, end.x - start.x)
-            val head = size.minDimension * 0.18f
-            listOf(angle - PI / 3, angle + PI / 3).forEach { headAngle ->
+            val head = size.minDimension * 0.2f
+            val spread = PI / 4
+            listOf(angle - spread, angle + spread).forEach { headAngle ->
                 drawLine(
-                    EasyTodoColors.Ink2,
+                    EasyTodoColors.Ink,
                     end,
                     end + Offset(cos(headAngle).toFloat() * head, sin(headAngle).toFloat() * head),
                     stroke,
@@ -120,10 +118,10 @@ private fun CanvasExpandIcon(expanded: Boolean, modifier: Modifier = Modifier) {
                 )
             }
         }
-        val outerX = size.width * 0.20f
-        val outerY = size.height * 0.20f
-        val innerX = size.width * 0.39f
-        val innerY = size.height * 0.39f
+        val outerX = size.width * 0.16f
+        val outerY = size.height * 0.16f
+        val innerX = size.width * 0.38f
+        val innerY = size.height * 0.38f
         val outerRight = size.width - outerX
         val outerBottom = size.height - outerY
         val innerRight = size.width - innerX
@@ -278,7 +276,8 @@ fun CanvasPaper(
     }
 
     fun placeFamily(task: TodoTask, anchor: Offset) {
-        val familyTasks = (latestCanvasTasks + pendingTasks.values + task).distinctBy { it.id }
+        // 步骤族/前置链使用完整任务集，保证从步骤画布放置时也能带出链条上的全部待办。
+        val familyTasks = (latestTasks + pendingTasks.values + task).distinctBy { it.id }
         val family = TaskRelations.stepFamily(task.id, familyTasks)
         val activeTasks = familyTasks.filterNot { it.isDeleted }.associateBy { it.id }
         val next = layout.cards.toMutableMap()
@@ -307,6 +306,13 @@ fun CanvasPaper(
     fun createTask(title: String) {
         onAddTask(title) { task -> placeFamily(task, visibleCenter()) }
         pickerOpen = false
+    }
+
+    fun resetLayout() {
+        val width = boardSize.width / density.density
+        val height = boardSize.height / density.density
+        layout = CanvasLayoutMath.reset(placedTasks.map { it.id }, width, height)
+        selectedIds = emptySet()
     }
 
     fun removeCards(ids: Set<String>) {
@@ -354,59 +360,18 @@ fun CanvasPaper(
 
     Column(modifier = Modifier.fillMaxSize().testTag("canvas-paper")) {
         CanvasHeader(placedTasks.size, headerActions)
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(
-                onClick = { pickerOpen = true },
-                modifier = Modifier.height(34.dp)
-                    .background(EasyTodoColors.BrassLight, RoundedCornerShape(2.dp))
-                    .border(1.dp, EasyTodoColors.Brass, RoundedCornerShape(2.dp))
-                    .testTag("canvas-place-button"),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-            ) {
-                Text("+ 放置任务", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Ink)
-            }
-            TextButton(
-                onClick = {
-                    val width = boardSize.width / density.density
-                    val height = boardSize.height / density.density
-                    layout = CanvasLayoutMath.reset(placedTasks.map { it.id }, width, height)
-                    selectedIds = emptySet()
-                },
-                modifier = Modifier.height(34.dp)
-                    .border(1.dp, EasyTodoColors.Ink3, RoundedCornerShape(2.dp))
-                    .testTag("canvas-reset-button"),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-            ) {
-                Text("重置布局", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Ink2)
-            }
-            if (selectedIds.isNotEmpty()) {
-                TextButton(
-                    onClick = { removeCards(selectedIds) },
-                    modifier = Modifier.height(34.dp)
-                        .border(1.dp, EasyTodoColors.Red, RoundedCornerShape(2.dp))
-                        .testTag("canvas-remove-selected"),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                ) {
-                    Text("移除 ${selectedIds.size} 张", style = MaterialTheme.typography.labelMedium, color = EasyTodoColors.Red)
-                }
-            }
-        }
         Box(modifier = Modifier.fillMaxWidth().weight(1f).padding(8.dp)) {
             Board(Modifier.fillMaxSize().testTag("canvas-board"))
-            Box(
-                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(46.dp)
-                    .background(EasyTodoColors.Paper, RoundedCornerShape(8.dp))
-                    .clickable { expanded = true }
-                    .semantics { contentDescription = "展开画布" }
-                    .testTag("canvas-expand-button"),
-                contentAlignment = Alignment.Center,
-            ) {
-                CanvasExpandIcon(expanded = false, modifier = Modifier.size(30.dp))
-            }
+            CanvasTools(
+                expanded = false,
+                selectedCount = selectedIds.size,
+                onPlace = { pickerOpen = true },
+                onReset = ::resetLayout,
+                onRemove = { removeCards(selectedIds) },
+                onExpand = { expanded = true },
+                onCollapse = { expanded = false },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+            )
         }
     }
 
@@ -415,16 +380,16 @@ fun CanvasPaper(
             CanvasPaperSurface(modifier = Modifier.fillMaxSize().testTag("canvas-expanded-surface")) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Board(Modifier.fillMaxSize().padding(8.dp).testTag("canvas-expanded-board"))
-                    Box(
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp).size(46.dp)
-                            .background(EasyTodoColors.Paper, RoundedCornerShape(8.dp))
-                            .clickable { expanded = false }
-                            .semantics { contentDescription = "收起画布" }
-                            .testTag("canvas-collapse-button"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CanvasExpandIcon(expanded = true, modifier = Modifier.size(30.dp))
-                    }
+                    CanvasTools(
+                        expanded = true,
+                        selectedCount = selectedIds.size,
+                        onPlace = { pickerOpen = true },
+                        onReset = ::resetLayout,
+                        onRemove = { removeCards(selectedIds) },
+                        onExpand = { expanded = true },
+                        onCollapse = { expanded = false },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
+                    )
                 }
             }
         }
@@ -456,6 +421,64 @@ fun CanvasPaper(
             },
             dismissButton = { TextButton(onClick = { pendingConnection = null }) { Text("取消") } },
         )
+    }
+}
+
+@Composable
+private fun CanvasTools(
+    expanded: Boolean,
+    selectedCount: Int,
+    onPlace: () -> Unit,
+    onReset: () -> Unit,
+    onRemove: () -> Unit,
+    onExpand: () -> Unit,
+    onCollapse: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.End,
+    ) {
+        if (selectedCount > 0) {
+            CanvasToolButton(
+                description = "移除选中的 $selectedCount 张卡片",
+                tag = "canvas-remove-selected",
+                onClick = onRemove,
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(22.dp), tint = EasyTodoColors.Red)
+            }
+        }
+        CanvasToolButton(description = "放置任务", tag = "canvas-place-button", onClick = onPlace) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp), tint = EasyTodoColors.Ink)
+        }
+        CanvasToolButton(description = "重置布局", tag = "canvas-reset-button", onClick = onReset) {
+            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(22.dp), tint = EasyTodoColors.Ink)
+        }
+        CanvasToolButton(
+            description = if (expanded) "收起画布" else "展开画布",
+            tag = if (expanded) "canvas-collapse-button" else "canvas-expand-button",
+            onClick = if (expanded) onCollapse else onExpand,
+        ) {
+            CanvasExpandIcon(expanded = expanded, modifier = Modifier.size(26.dp))
+        }
+    }
+}
+
+@Composable
+private fun CanvasToolButton(description: String, tag: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .shadow(3.dp, CircleShape)
+            .background(Color.White, CircleShape)
+            .border(1.dp, Color(0xFFCBD5D2), CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
 
@@ -632,7 +655,7 @@ private fun CanvasBoard(
                     if (mode == "pending" && !moved && SystemClock.uptimeMillis() - downTime >= viewConfiguration.longPressTimeoutMillis) {
                         longPressHandled = true
                         mode = "marquee"
-                        marquee = Rect(worldDown, worldDown)
+                        marquee = marqueeRect(worldDown, worldDown)
                         onSelection(currentLayout.cards.keys)
                     }
                     val event = awaitPointerEvent()
@@ -647,7 +670,11 @@ private fun CanvasBoard(
                         event.changes.forEach { it.consume() }
                         continue
                     }
-                    if (pressed == 0) break
+                    if (pressed == 0) {
+                        // 空白点击必须由画布自身消费，避免向上冒泡触发纸张级联关闭。
+                        event.changes.forEach { it.consume() }
+                        break
+                    }
                     val change = event.changes.first()
                     if (mode == "pinch") {
                         val points = event.changes.filter { it.pressed }
@@ -668,11 +695,11 @@ private fun CanvasBoard(
                             mode = "marquee"
                         }
                         if (mode == "marquee") {
-                            if (totalDrag.x < -48 * density.density && abs(totalDrag.x) > abs(totalDrag.y) * 2f) {
+                            if (!longPressHandled && totalDrag.x < -48 * density.density && abs(totalDrag.x) > abs(totalDrag.y) * 2f) {
                                 mode = "swipeBack"
                                 marquee = null
                             } else {
-                                marquee = Rect(worldDown, toWorld(change.position))
+                                marquee = marqueeRect(worldDown, toWorld(change.position))
                             }
                         }
                     }
@@ -771,29 +798,48 @@ private fun CanvasBoard(
                     )
                     .pointerInput(task.id) {
                         var dragIds = emptySet<String>()
+                        var startPositions = emptyMap<String, CanvasPoint>()
+                        var accumulated = Offset.Zero
+                        var dragZoom = 1f
+                        var minX = 0f
+                        var minY = 0f
+                        var maxX = 0f
+                        var maxY = 0f
                         detectDragGestures(
                             onDragStart = {
                                 dragIds = if (task.id in currentSelection) currentSelection + task.id else setOf(task.id)
                                 onSelection(dragIds)
+                                dragZoom = currentLayout.zoom
+                                startPositions = dragIds.mapNotNull { id ->
+                                    currentLayout.cards[id]?.let { id to it }
+                                }.toMap()
+                                accumulated = Offset.Zero
+                                minX = -currentLayout.pan.x / dragZoom
+                                minY = -currentLayout.pan.y / dragZoom
+                                maxX = minX + currentBoardSize.width / density.density / dragZoom - CanvasCardWidth.value
+                                maxY = minY + currentBoardSize.height / density.density / dragZoom - CanvasCardHeight.value
                             },
                             onDrag = { change, dragAmount ->
                                 change.consume()
-                                val zoom = currentLayout.zoom
-                                val delta = Offset(dragAmount.x / density.density / zoom, dragAmount.y / density.density / zoom)
-                                val leader = currentLayout.cards[task.id] ?: return@detectDragGestures
-                                val minX = -currentLayout.pan.x / zoom
-                                val minY = -currentLayout.pan.y / zoom
-                                val maxX = minX + currentBoardSize.width / density.density / zoom - CanvasCardWidth.value
-                                val maxY = minY + currentBoardSize.height / density.density / zoom - CanvasCardHeight.value
-                                val target = Offset(
-                                    if (maxX >= minX) (leader.x + delta.x).coerceIn(minX + 2f, maxX - 2f) else leader.x,
-                                    if (maxY >= minY) (leader.y + delta.y).coerceIn(minY + 2f, maxY - 2f) else leader.y,
+                                accumulated += Offset(
+                                    dragAmount.x / density.density / dragZoom,
+                                    dragAmount.y / density.density / dragZoom,
                                 )
-                                val move = target - Offset(leader.x, leader.y)
+                                val leaderStart = startPositions[task.id] ?: return@detectDragGestures
+                                val targetX = if (maxX >= minX) {
+                                    (leaderStart.x + accumulated.x).coerceIn(minX + 2f, maxX - 2f)
+                                } else {
+                                    leaderStart.x
+                                }
+                                val targetY = if (maxY >= minY) {
+                                    (leaderStart.y + accumulated.y).coerceIn(minY + 2f, maxY - 2f)
+                                } else {
+                                    leaderStart.y
+                                }
+                                val move = Offset(targetX - leaderStart.x, targetY - leaderStart.y)
                                 val next = currentLayout.cards.toMutableMap()
-                                dragIds.forEach { id ->
-                                    val original = next[id] ?: return@forEach
-                                    next[id] = CanvasPoint(original.x + move.x, original.y + move.y)
+                                startPositions.forEach { (id, point) ->
+                                    next[id] = CanvasPoint(point.x + move.x, point.y + move.y)
                                 }
                                 onLayout(currentLayout.copy(cards = next))
                             },
@@ -878,6 +924,13 @@ private fun CanvasBoard(
         }
     }
 }
+
+private fun marqueeRect(a: Offset, b: Offset): Rect = Rect(
+    left = minOf(a.x, b.x),
+    top = minOf(a.y, b.y),
+    right = maxOf(a.x, b.x),
+    bottom = maxOf(a.y, b.y),
+)
 
 private fun distanceToSegment(point: Offset, start: Offset, end: Offset): Float {
     val dx = end.x - start.x
