@@ -81,3 +81,11 @@
 - 任务下游依赖：同步写入通过 `TaskRepository` 发布到 `tasks`，界面、通知和桌面小组件仍依赖 `MainActivity` 的收集器刷新；后台应用远端任务后不会立即重排提醒或刷新小组件，这是已知限制。
 - 协议依赖：任务 DTO 与 Windows `TodoTask` 契约绑定；协议版本 3 的请求/响应语义见 [atlas/interfaces.md](../../atlas/interfaces.md#局域网同步主机windows)。
 - 通知依赖：前台服务通知不可移除；Android 12+ 系统模板的应用名不可由应用关闭，通知只能使用系统默认内容；通知被移除或权限关闭时只能写应用内提醒。最近任务隐藏由权限页设置控制（见 [decisions/2026-12-03-最近任务隐藏改为可配置.md](decisions/2026-12-03-最近任务隐藏改为可配置.md)）。
+
+## 版本号与发布模块  `scripts/release-version.mjs`、`gradle.properties`、`.github/workflows/release.yml`
+
+- 职责：统一维护 `appVersionName` 与 `appVersionCode`，按需要创建 `v<版本>` 标签，并在推送标签后构建 Release APK。
+- 对外暴露：版本脚本的命令行入口；CI 使用的 `--check <tag>` 一致性检查。
+- 关键依赖：`gradle.properties` 是版本唯一数据源；Git 标签必须与版本文件一致；`release.yml` 在构建前运行 `node scripts/release-version.mjs --check "$GITHUB_REF_NAME"`；关于页的检查更新读取 GitHub Releases，最新发布标签也必须遵循 `v<版本>` 命名。
+- 代码索引：见 [atlas/getting-started.md](../../atlas/getting-started.md)、[atlas/features/设置资料卷.md](../../atlas/features/设置资料卷.md)、[atlas/interfaces.md](../../atlas/interfaces.md)
+- 易错点：手动改 `appVersionName` 或 `appVersionCode` 会造成版本不同步；只打标签不提交版本文件会让 CI 的 `--check` 失败；标签格式必须是 `vX.Y.Z`，发布 APK 的 versionCode 与版本文件不一致时无法覆盖安装。

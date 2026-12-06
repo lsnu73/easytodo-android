@@ -1,7 +1,7 @@
 # EasyTodo Android · 项目地图（atlas）
 
 > 本目录回答「代码做了什么、在哪里」。回答「为什么这样写」请看 [../lore/](../lore/)。
-> 最后校验：2026-12-03
+> 最后校验：2026-12-06
 > 状态：开发中
 
 ## 一句话
@@ -42,6 +42,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 7. [interfaces.md](interfaces.md) —— 第三方节假日、OpenAI 兼容模型与局域网同步主机接口
 8. [playbook/playbook.md](playbook/playbook.md) —— 可复用的实现经验
 9. 仓库既有文档：[Git 工作流](../git-workflow.md) —— 提交信息、钩子与提交粒度要求
+10. 用户功能说明：[仓库根 README](../../README.md) —— 面向普通用户的功能介绍与截图
 
 ## 我要改 X，该看哪里（task-router）
 
@@ -53,6 +54,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 | 改日历、节假日、WiFi 刷新或当日纸 | [features/日历视图.md](features/日历视图.md) |
 | 改中文日期、提醒或重复词解析 | [features/中文时间解析.md](features/中文时间解析.md) |
 | 改设置项或设置持久化 | [features/设置资料卷.md](features/设置资料卷.md) |
+| 改版本号、Git 标签或发布流程 | [getting-started.md](getting-started.md) |
 | 改 AI 厂商、模型、密钥或任务拆解 | [features/AI任务生成.md](features/AI任务生成.md) |
 | 改步骤、父子关系或前置依赖 | [features/分步任务与依赖.md](features/分步任务与依赖.md) |
 | 改画布放置、拖动、连线或布局持久化 | [features/画布视图.md](features/画布视图.md) |
