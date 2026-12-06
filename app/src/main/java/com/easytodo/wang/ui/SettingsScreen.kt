@@ -36,8 +36,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +70,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.easytodo.wang.data.AnimationMode
+import com.easytodo.wang.data.update.UpdateCheckResult
+import com.easytodo.wang.data.update.UpdateChecker
+import com.easytodo.wang.data.update.UpdateRelease
 import com.easytodo.wang.notifications.ReminderWorker
 import com.easytodo.wang.notifications.SystemNotificationPresenter
 import androidx.core.app.NotificationManagerCompat
@@ -133,6 +140,30 @@ fun SettingsScreen(
     val context = LocalContext.current
     val versionName = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+    }
+    val scope = rememberCoroutineScope()
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateMessage by remember { mutableStateOf<String?>(null) }
+    var availableRelease by remember { mutableStateOf<UpdateRelease?>(null) }
+    val checkUpdate: () -> Unit = {
+        if (!updateChecking) {
+            updateChecking = true
+            scope.launch {
+                when (val result = UpdateChecker.check(versionName.ifBlank { "1.0" })) {
+                    is UpdateCheckResult.Available -> availableRelease = result.release
+                    is UpdateCheckResult.UpToDate -> updateMessage = "当前已是最新版本"
+                    UpdateCheckResult.NoRelease -> updateMessage = "尚未发布可更新的版本"
+                    is UpdateCheckResult.Failed -> updateMessage = result.message
+                }
+                updateChecking = false
+            }
+        }
+    }
+    LaunchedEffect(updateMessage) {
+        if (updateMessage != null) {
+            delay(SETTINGS_TOAST_MILLIS)
+            updateMessage = null
+        }
     }
     val duration = paperMotionDuration(settings.animationMode)
     val editingModel = if (section == SettingsSection.AI) {
@@ -252,6 +283,8 @@ fun SettingsScreen(
                             index = index,
                             settings = settings,
                             versionName = versionName,
+                            updateChecking = updateChecking,
+                            onCheckUpdate = checkUpdate,
                             onInstantNotifications = viewModel::setInstantNotifications,
                             onHideFromRecents = viewModel::setHideFromRecents,
                             onAnimationMode = viewModel::setAnimationMode,
@@ -285,7 +318,32 @@ fun SettingsScreen(
             }
         }
 
-        aiState.message?.let { message -> SettingsToast(message) }
+        availableRelease?.let { release ->
+            AlertDialog(
+                onDismissRequest = { availableRelease = null },
+                title = { Text("发现新版本 v${release.versionName}") },
+                text = {
+                    Text("当前版本 v${versionName.ifBlank { "1.0" }}，最新版本 v${release.versionName}。")
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.releaseUrl)))
+                            }.onFailure {
+                                updateMessage = "无法打开下载页"
+                            }
+                            availableRelease = null
+                        },
+                    ) { Text("打开下载页") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { availableRelease = null }) { Text("稍后") }
+                },
+            )
+        }
+
+        (aiState.message ?: updateMessage)?.let { message -> SettingsToast(message) }
     }
 }
 
@@ -312,6 +370,8 @@ private fun SettingsDocument(
     index: Int,
     settings: com.easytodo.wang.data.AppSettings,
     versionName: String,
+    updateChecking: Boolean,
+    onCheckUpdate: () -> Unit,
     onInstantNotifications: (Boolean) -> Unit,
     onHideFromRecents: (Boolean) -> Unit,
     onAnimationMode: (AnimationMode) -> Unit,
@@ -417,7 +477,22 @@ private fun SettingsDocument(
                         }
                     }
                     item { SettingsSectionHeading("版本") }
-                    item { SettingsFormRow("版本") { Text("v${versionName.ifBlank { "1.0" }}", color = ArchiveBody) } }
+                    item {
+                        SettingsFormRow(
+                            label = "版本",
+                            action = {
+                                SettingsPaperButton(
+                                    text = if (updateChecking) "检查中…" else "检查更新",
+                                    selected = false,
+                                    modifier = Modifier.testTag("check-update-button"),
+                                    enabled = !updateChecking,
+                                    onClick = onCheckUpdate,
+                                )
+                            },
+                        ) {
+                            Text("v${versionName.ifBlank { "1.0" }}", color = ArchiveBody)
+                        }
+                    }
                 }
             }
         }

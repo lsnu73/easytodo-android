@@ -53,6 +53,8 @@ app/
                         │   ├── time/
                         │   │   ├── NaturalTimeParser.kt — [中文时间解析] 中文日期、时刻、提醒和重复词规则（次：手机端任务列表与编辑）
                         │   │   └── QuickTaskParser.kt — [中文时间解析] 包装解析器，画布新建待办输出标题、截止时间、提醒和重复规则（次：画布视图）
+                        │   ├── update/
+                        │   │   └── UpdateChecker.kt — [设置资料卷] 查询 GitHub 最新发布、解析版本标签并比较当前版本
                         │   └── widget/
                         │       ├── WidgetAddTaskState.kt — [桌面小组件] 添加表单状态、中文时间自动填充与手动覆盖（次：中文时间解析、本地任务管理）
                         │       └── WidgetTaskModel.kt — [桌面小组件] 今日/一周任务选择、排序、步骤序号、截断计数和时间格式（次：本地任务管理、分步任务与依赖、中文时间解析）
@@ -90,7 +92,7 @@ app/
                         │   ├── PaperPileScreen.kt — [纸堆舞台与窄屏排列] 七纸槽位、移动动画、连续搜索、顶栏同步图标、任务行、重复任务删除范围、当日纸、草稿保存、三级级联、时间线空白点击和时间线画布手势分流（次：手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观）
                         │   ├── PaperView.kt — [纸堆舞台与窄屏排列] 七纸顺序、单字标题和筛选映射（次：木纹桌面与活页纸外观）
                         │   ├── SettingsAiDocument.kt — [AI任务生成] 厂商卡片、可获取/可用模型两个无边框列表、单行 API Key、高级设置和模型纸内容（次：设置资料卷）
-                        │   ├── SettingsScreen.kt — [设置资料卷] 四卷档案纸、槽位、表单、搜索、通知与后台权限、预览标签/四孔、屏幕下方提示浮层和模型级联纸（次：AI任务生成、通知中心、局域网同步）
+                        │   ├── SettingsScreen.kt — [设置资料卷] 四卷档案纸、槽位、表单、搜索、通知与后台权限、预览标签/四孔、屏幕下方提示浮层、模型级联纸和版本检查更新（次：AI任务生成、通知中心、局域网同步）
                         │   ├── SettingsViewModel.kt — [设置资料卷] 设置加载、更新和发布
                         │   ├── SyncHostList.kt — [局域网同步] 已配对主机置顶、扫描候选去重、手动 IP 补全协议与端口和连接状态判断纯函数（次：设置资料卷）
                         │   ├── SyncSettingsScreen.kt — [局域网同步] 扫描主机、主机列表、手动添加、PIN 配对弹窗、断开/删除配对、设备名弹窗、最近同步与手动同步（次：设置资料卷）
@@ -147,6 +149,7 @@ app/
 | `app/src/main/java/com/easytodo/wang/notifications/NotificationActionReceiver.kt` | [通知中心](features/通知中心.md) | 本地任务管理 | 条件完成、条件延期、删除已处理提醒的应用内记录和旧通知取消 |
 | `app/src/main/java/com/easytodo/wang/notifications/NotificationValidity.kt` | [通知中心](features/通知中心.md) | — | 通知来源键、任务状态、日期有效性和失效任务通知筛选 |
 | `app/src/main/java/com/easytodo/wang/data/SettingsRepository.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置状态与串行更新 |
+| `app/src/main/java/com/easytodo/wang/data/update/UpdateChecker.kt` | [设置资料卷](features/设置资料卷.md) | — | 查询 GitHub 最新发布、解析版本标签并比较当前版本 |
 | `app/src/main/java/com/easytodo/wang/data/SettingsStorage.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置 JSON 持久化 |
 | `app/src/main/java/com/easytodo/wang/data/ai/AiModels.kt` | [AI任务生成](features/AI任务生成.md) | — | 厂商、模型、参数、思考阶梯和内置模板 |
 | `app/src/main/java/com/easytodo/wang/data/ai/AiConfigRepository.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 配置状态、明文迁移和串行持久化 |
@@ -168,7 +171,7 @@ app/
 | `app/src/main/java/com/easytodo/wang/ui/FeedbackSnackbar.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、AI任务生成 | 所有 Snackbar 统一定时 3 秒后消失 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperView.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 木纹桌面与活页纸外观 | 七纸顺序、单字标题和筛选映射 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsViewModel.kt` | [设置资料卷](features/设置资料卷.md) | — | 设置加载、更新和发布 |
-| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷.md) | AI任务生成、通知中心、局域网同步 | 四卷档案纸、槽位、表单、搜索、通知与后台权限、预览标签/四孔、屏幕下方提示浮层和模型级联纸 |
+| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷.md) | AI任务生成、通知中心、局域网同步 | 四卷档案纸、槽位、表单、搜索、通知与后台权限、预览标签/四孔、屏幕下方提示浮层、模型级联纸和版本检查更新 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsAiDocument.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 厂商卡片、可获取/可用模型两个无边框列表、单行 API Key、高级设置和模型纸内容 |
 | `app/src/main/java/com/easytodo/wang/ui/AiSettingsViewModel.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 配置编辑、连接测试和模型列表状态 |
 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt` | [画布视图](features/画布视图.md) | 纸堆舞台与窄屏排列、分步任务与依赖 | 卡片放置、选择、拖动、任意方向框选、关系连线、步骤族链、右下角图标工具组、新建任务即时连线和布局保存 |
