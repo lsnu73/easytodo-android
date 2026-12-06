@@ -93,7 +93,8 @@ class TaskListPresentationTest {
         val first = task("first", today.atTime(8, 0), kind = TaskKind.STEP).copy(parentId = parent.id, completedAtMillis = now)
         val second = task("second", today.atTime(9, 0), kind = TaskKind.STEP).copy(parentId = parent.id)
         val chips = TaskListPresentation.chips(parent, listOf(parent, first, second), now, zone)
-        assertEquals("▤ 1/2 步", chips.single().text)
+        assertEquals("07:00", chips.first().text)
+        assertTrue(chips.any { it.text == "▤ 1/2 步" })
     }
 
     @Test
