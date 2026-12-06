@@ -9,4 +9,5 @@ data class AiTaskDraft(
     val reminder: ReminderRule = ReminderRule(),
     val recurrence: RecurrenceRule = RecurrenceRule.NONE,
     val kind: TaskKind = TaskKind.TASK,
+    val prerequisiteClientIds: List<String> = emptyList(),
 )

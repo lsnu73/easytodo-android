@@ -48,6 +48,27 @@ class AiTaskGeneratorTest {
     }
 
     @Test
+    fun parsesPrerequisiteIndexesIntoClientIdsAndDropsInvalidLinks() {
+        val drafts = AiTaskGenerator.parseTasks(
+            """
+                {"tasks":[
+                  {"title":"到工商银行换手机号","prerequisiteIndexes":[]},
+                  {"title":"到建设银行换手机号","prerequisiteIndexes":[0,0,5,-1,1]},
+                  {"title":"到邮政银行换手机号","prerequisiteIndexes":[1]},
+                  {"title":"骑自行车","prerequisiteIndexes":[2]}
+                ]}
+            """.trimIndent(),
+            null,
+        )
+
+        assertEquals(4, drafts.size)
+        assertTrue(drafts[0].prerequisiteClientIds.isEmpty())
+        assertEquals(listOf(drafts[0].clientId), drafts[1].prerequisiteClientIds)
+        assertEquals(listOf(drafts[1].clientId), drafts[2].prerequisiteClientIds)
+        assertEquals(listOf(drafts[2].clientId), drafts[3].prerequisiteClientIds)
+    }
+
+    @Test
     fun invalidDueTimeDoesNotBlockTaskCreation() {
         val drafts = AiTaskGenerator.parseTasks("""{"tasks":[{"title":"任务","dueAt":"昨天"}]}""", null)
         assertEquals(1, drafts.size)

@@ -91,6 +91,19 @@ class AiRequestBodyComposerTest {
     }
 
     @Test
+    fun promptForbidsSummaryParentAndDescribesPrerequisiteIndexes() {
+        val (system, _) = AiPromptBuilder.build("银行办事", null, java.time.OffsetDateTime.parse("2026-12-06T04:00:00Z"))
+
+        assertTrue(system.contains("prerequisiteIndexes"))
+        assertTrue(system.contains("严禁生成"))
+        assertTrue(system.contains("任务总结"))
+        val schema = AiPromptBuilder.structuredOutputSchema
+        val items = ((schema["properties"] as JsonObject)["tasks"] as JsonObject)["items"] as JsonObject
+        val props = items["properties"] as JsonObject
+        assertTrue(props.containsKey("prerequisiteIndexes"))
+    }
+
+    @Test
     fun promptUsesChinaTimeAndIncludesDetails() {
         val (system, user) = AiPromptBuilder.build("明天开会", "地点：二楼", java.time.OffsetDateTime.parse("2026-11-29T20:30:00Z"))
         assertTrue(system.contains("东八区"))

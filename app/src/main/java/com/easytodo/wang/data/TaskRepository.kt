@@ -426,6 +426,8 @@ class TaskRepository(
                     recurrence = draft.recurrence,
                     parentId = draft.parentClientId?.let { ids[it] },
                     kind = draft.kind,
+                    prerequisiteIds = draft.prerequisiteClientIds.mapNotNull { ids[it] }
+                        .filter { it != ids[draft.clientId] },
                 )
             }
             current + created

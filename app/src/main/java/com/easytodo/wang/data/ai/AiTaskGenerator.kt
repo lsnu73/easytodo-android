@@ -146,23 +146,38 @@ class AiTaskGenerator(
             val end = unwrapped.lastIndexOf('}')
             val json = if (start >= 0 && end > start) unwrapped.substring(start, end + 1) else unwrapped
             val tasks = (runCatching { AiJson.json.parseToJsonElement(json) as? JsonObject }.getOrNull()?.get("tasks") as? JsonArray).orEmpty()
-            val drafts = mutableListOf<AiTaskDraft>()
+            val clientIds = MutableList<String?>(tasks.size) { null }
+            val titles = MutableList<String?>(tasks.size) { null }
             tasks.forEachIndexed { index, node ->
                 val task = node as? JsonObject ?: return@forEachIndexed
                 val title = (task["title"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
                 if (title.isBlank()) return@forEachIndexed
-                val clientId = UUID.randomUUID().toString()
+                clientIds[index] = UUID.randomUUID().toString()
+                titles[index] = title
+            }
+            val drafts = mutableListOf<AiTaskDraft>()
+            tasks.forEachIndexed { index, node ->
+                val task = node as? JsonObject ?: return@forEachIndexed
+                val title = titles[index] ?: return@forEachIndexed
+                val clientId = requireNotNull(clientIds[index])
                 val returnedDetails = (task["details"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
                 val dueAt = (task["dueAt"] as? JsonPrimitive)?.contentOrNull
                     ?.takeIf { it.isNotBlank() && it != "null" }
                     ?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
                 val recurrence = (task["recurrence"] as? JsonPrimitive)?.contentOrNull?.toSyncRecurrence() ?: RecurrenceRule.NONE
+                val prerequisiteClientIds = (task["prerequisiteIndexes"] as? JsonArray)
+                    ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.toIntOrNull() }
+                    .orEmpty()
+                    .filter { it in 0 until index && clientIds[it] != null }
+                    .distinct()
+                    .mapNotNull { clientIds[it] }
                 drafts += AiTaskDraft(
-                    clientId,
+                    clientId = clientId,
                     title = title,
                     note = returnedDetails.ifBlank { inputDetails.orEmpty() },
                     dueAtMillis = dueAt,
                     recurrence = recurrence,
+                    prerequisiteClientIds = prerequisiteClientIds,
                 )
                 (task["steps"] as? JsonArray)?.forEach { step ->
                     val stepTitle = (step as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
