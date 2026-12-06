@@ -48,6 +48,8 @@
 | 设备令牌 | 「令牌」「Token」 | `app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:20` 的 `SyncState.token` | 配对成功后主机签发的长期凭据，随请求头发送 | 配对码 |
 | 同步资料页 | 「待办同步」「同步设置」「同步那页」 | `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:61` 的 `SyncSettingsDocument` | 设置资料卷中资料 03 的“待办同步”纸 | 权限页、通知中心 |
 | 主机列表 | 「扫到的主机」「手动添加的主机」 | `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:36` 的 `syncHostEntries` | 待办同步页中已配对主机和扫描候选的合并列表，按地址去重 | 同步主机、配对码 |
+| 最近主机 | 「最近使用过的主机」 | `app/src/main/java/com/easytodo/wang/sync/SyncRecentHosts.kt:23` 的 `mergeRecentSyncHost` | 成功配对或连接过的主机记录，保存地址、名称、令牌和最近使用时间 | 配对主机、主机列表 |
+| 连接主机快捷方式 | 「桌面长按连接主机」「长按图标的连接菜单」 | `app/src/main/java/com/easytodo/wang/sync/SyncShortcuts.kt:15` 的 `SyncShortcuts.publish` | 桌面长按应用图标显示最近主机，点击后启动同步服务连接而不打开主界面 | 同步资料页、同步前台通知 |
 | 发件箱 | 「待发操作」「未确认操作」「操作队列」 | `app/src/main/java/com/easytodo/wang/data/TaskOutbox.kt:13` 的 `TaskOutboxOperation` | 本地任务变化先写入的操作队列，记录完整任务快照，主机确认后删除 | 任务表、同步快照 |
-| 同步前台通知 | 「常驻通知」「同步那一栏通知」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:99` 的 `buildNotification` | 前台服务必须保留的常驻通知，显示连接状态并提供取消/重试/设置入口 | 任务提醒系统弹窗 |
+| 同步前台通知 | 「常驻通知」「同步那一栏通知」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:109` 的 `buildNotification` | 前台服务必须保留的常驻通知，显示连接状态并提供取消/重试/设置入口 | 任务提醒系统弹窗 |
 | 同步离线通知 | 「同步断了的通知」「离线提醒」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:159` 的 `publishOfflineNotice` | SSE 停止自动重连后写入应用内通知中心的提醒，带同步设置入口 | 同步前台通知 |

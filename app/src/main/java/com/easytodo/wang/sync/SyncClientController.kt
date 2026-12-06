@@ -62,6 +62,21 @@ class SyncClientController internal constructor(
             var loaded = stateStore.read()
             if (loaded.deviceId.isBlank()) loaded = loaded.copy(deviceId = UUID.randomUUID().toString())
             if (loaded.deviceName.isBlank()) loaded = loaded.copy(deviceName = defaultDeviceName())
+            if (loaded.recentHosts.isEmpty() && loaded.token.isNotBlank() && loaded.hostUrl.isNotBlank()) {
+                // 升级到最近主机快捷方式前已配对的主机：启动时补登记一次。
+                loaded = loaded.copy(
+                    recentHosts = mergeRecentSyncHost(
+                        emptyList(),
+                        SyncRecentHost(
+                            hostUrl = loaded.hostUrl,
+                            hostName = loaded.hostName,
+                            token = loaded.token,
+                            storeId = loaded.storeId,
+                            lastUsedAtMillis = nowMillis(),
+                        ),
+                    ),
+                )
+            }
             state = loaded
             initialized = true
             persistLocked()
@@ -145,6 +160,18 @@ class SyncClientController internal constructor(
                     lastSyncedAtMillis = 0,
                     resetRequired = false,
                 )
+                state = state.copy(
+                    recentHosts = mergeRecentSyncHost(
+                        state.recentHosts,
+                        SyncRecentHost(
+                            hostUrl = hostUrl,
+                            hostName = health.deviceName,
+                            token = confirmed.token,
+                            storeId = confirmed.storeId,
+                            lastUsedAtMillis = nowMillis(),
+                        ),
+                    ),
+                )
                 persistLocked()
             }
             refreshRuntime()
@@ -175,6 +202,43 @@ class SyncClientController internal constructor(
         startConnection()
     }
 
+    /** 从桌面长按菜单连接最近使用过的主机；切换到其他主机时重置游标并全量合并。 */
+    suspend fun connectToRecentHost(rawHostUrl: String) {
+        val url = api.normalizeBaseUrl(rawHostUrl)
+        if (url.isBlank()) return
+        if (sameSyncHostUrl(state.hostUrl, url) && state.token.isNotBlank()) {
+            connect()
+            return
+        }
+        var error: String? = null
+        stateMutex.withLock {
+            val recent = state.recentHosts.firstOrNull { sameSyncHostUrl(it.hostUrl, url) }
+            if (recent == null || recent.token.isBlank()) {
+                error = "该主机需要重新配对"
+            } else {
+                state = state.copy(
+                    enabled = true,
+                    hostUrl = recent.hostUrl,
+                    hostName = recent.hostName,
+                    token = recent.token,
+                    storeId = recent.storeId,
+                    cursor = 0,
+                    lastSyncedAtMillis = 0,
+                    resetRequired = true,
+                )
+                persistLocked()
+            }
+        }
+        val message = error
+        if (message != null) {
+            _runtime.update { it.copy(connection = SyncConnectionState.ERROR, message = message, lastError = message) }
+            return
+        }
+        refreshRuntime()
+        SyncService.start(appContext)
+        startConnection()
+    }
+
     suspend fun disconnect() {
         stopSse()
         stopHeartbeat()
@@ -198,6 +262,7 @@ class SyncClientController internal constructor(
         debounceJob?.cancel()
         retryJob?.cancel()
         stateMutex.withLock {
+            val clearedHost = state.hostUrl
             state = state.copy(
                 enabled = false,
                 token = "",
@@ -206,6 +271,7 @@ class SyncClientController internal constructor(
                 cursor = 0,
                 lastSyncedAtMillis = 0,
                 resetRequired = false,
+                recentHosts = state.recentHosts.filterNot { sameSyncHostUrl(it.hostUrl, clearedHost) },
             )
             persistLocked()
         }
@@ -305,6 +371,18 @@ class SyncClientController internal constructor(
         } else if (next.storeId.isBlank() && health.storeId.isNotBlank()) {
             next = next.copy(storeId = health.storeId)
         }
+        next = next.copy(
+            recentHosts = mergeRecentSyncHost(
+                next.recentHosts,
+                SyncRecentHost(
+                    hostUrl = next.hostUrl,
+                    hostName = next.hostName,
+                    token = next.token,
+                    storeId = next.storeId,
+                    lastUsedAtMillis = nowMillis(),
+                ),
+            ),
+        )
         stateMutex.withLock {
             state = next
             persistLocked()
@@ -656,6 +734,7 @@ class SyncClientController internal constructor(
                 cursor = state.cursor,
                 lastSyncedAtMillis = state.lastSyncedAtMillis,
                 retryStopped = retryStopped,
+                recentHosts = recentSyncHostInfos(state.recentHosts),
             )
         }
     }

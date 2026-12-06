@@ -120,9 +120,19 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
             val connected = state.isConnectedTo(host.hostUrl)
             val pendingDisconnect = connected && pendingDisconnectHost == host.hostUrl
             val pairingHost = pairingHostUrl == host.hostUrl && state.connection == SyncConnectionState.PAIRING
+            val hostError = if (
+                pairedHost && state.connection in setOf(SyncConnectionState.OFFLINE, SyncConnectionState.ERROR)
+            ) {
+                state.lastError.ifBlank { state.message }.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
             SyncHostRow(
                 host = host,
+                detail = hostError ?: host.hostUrl,
+                detailColor = if (hostError != null) EasyTodoColors.Red else SettingsMuted,
                 statusLabel = when {
+                    connected -> null
                     pairedHost -> statusLabel(state)
                     pairingHost -> "配对中"
                     else -> null
@@ -133,6 +143,8 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
                     else -> SettingsMuted
                 },
                 statusMessage = when {
+                    connected -> null
+                    hostError != null -> null
                     pairedHost -> state.message.takeIf { it.isNotBlank() && it != statusLabel(state) }
                     pairingHost -> "正在使用 PIN 连接主机"
                     else -> null
@@ -349,6 +361,8 @@ private fun DeviceNameDialog(
 @Composable
 private fun SyncHostRow(
     host: SyncHostEntry,
+    detail: String,
+    detailColor: Color,
     statusLabel: String?,
     statusColor: Color,
     statusMessage: String?,
@@ -374,7 +388,7 @@ private fun SyncHostRow(
                 .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
         ) {
             Text(host.name, style = MaterialTheme.typography.labelMedium, color = SettingsInk)
-            Text(host.hostUrl, style = MaterialTheme.typography.labelSmall, color = SettingsMuted)
+            Text(detail, style = MaterialTheme.typography.labelSmall, color = detailColor)
             if (statusLabel != null) {
                 Text(statusLabel, style = MaterialTheme.typography.labelSmall, color = statusColor)
                 if (!statusMessage.isNullOrBlank()) {

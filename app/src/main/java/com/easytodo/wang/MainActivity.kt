@@ -25,6 +25,7 @@ import com.easytodo.wang.ui.TaskViewModel
 import com.easytodo.wang.ui.theme.EasyTodoTheme
 import com.easytodo.wang.ui.theme.deskBackground
 import com.easytodo.wang.sync.SyncService
+import com.easytodo.wang.sync.SyncShortcuts
 import com.easytodo.wang.widget.WidgetUpdater
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private val addTaskRequested = mutableStateOf(false)
     private val syncSettingsRequested = mutableStateOf(false)
     private var notificationViewModel: NotificationViewModel? = null
+    private var syncViewModel: SyncViewModel? = null
     private var pendingNotificationReadId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +63,13 @@ class MainActivity : ComponentActivity() {
             this,
             SyncViewModel.factory(application.syncController),
         )[SyncViewModel::class.java]
+        this.syncViewModel = syncViewModel
+        lifecycleScope.launch {
+            application.syncController.runtime
+                .map { it.recentHosts }
+                .distinctUntilChanged()
+                .collect { hosts -> SyncShortcuts.publish(this@MainActivity, hosts) }
+        }
         val notificationViewModel = ViewModelProvider(
             this,
             NotificationViewModel.factory(
@@ -184,6 +193,14 @@ class MainActivity : ComponentActivity() {
                 notificationTaskId.value = null
                 notificationCenterRequested.value = false
                 syncSettingsRequested.value = true
+                clearNotificationIntent()
+            }
+            SyncShortcuts.ACTION_CONNECT_SYNC_HOST -> {
+                notificationTaskId.value = null
+                notificationCenterRequested.value = false
+                sourceIntent.getStringExtra(SyncShortcuts.EXTRA_SYNC_HOST_URL)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { host -> syncViewModel?.connectToRecentHost(host) }
                 clearNotificationIntent()
             }
         }

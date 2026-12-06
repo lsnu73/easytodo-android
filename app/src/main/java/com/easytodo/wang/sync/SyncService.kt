@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -67,6 +68,15 @@ internal class SyncService : Service() {
             }
             ACTION_CANCEL_CONNECTION -> scope.launch { app.syncController.disconnect() }
             ACTION_RETRY_CONNECTION -> scope.launch { app.syncController.connect() }
+            ACTION_CONNECT_RECENT_HOST -> {
+                val host = intent?.getStringExtra(EXTRA_SYNC_HOST_URL).orEmpty()
+                if (host.isNotBlank()) {
+                    scope.launch {
+                        runCatching { app.syncController.initialize() }
+                        app.syncController.connectToRecentHost(host)
+                    }
+                }
+            }
             else -> {
                 if (notificationDismissed) checkNotificationAvailability() else postForeground()
             }
@@ -107,6 +117,7 @@ internal class SyncService : Service() {
         }
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_easytodo)
+            .setLargeIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
             .setContentTitle("待办同步")
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -238,12 +249,26 @@ internal class SyncService : Service() {
         internal const val ACTION_NOTIFICATION_DISMISSED = "com.easytodo.wang.sync.NOTIFICATION_DISMISSED"
         internal const val ACTION_CANCEL_CONNECTION = "com.easytodo.wang.sync.CANCEL_CONNECTION"
         internal const val ACTION_RETRY_CONNECTION = "com.easytodo.wang.sync.RETRY_CONNECTION"
+        internal const val ACTION_CONNECT_RECENT_HOST = "com.easytodo.wang.sync.CONNECT_RECENT_HOST"
+        internal const val EXTRA_SYNC_HOST_URL = "com.easytodo.wang.extra.SYNC_HOST_URL"
 
         fun start(context: Context) {
             runCatching {
                 ContextCompat.startForegroundService(
                     context,
                     Intent(context, SyncService::class.java),
+                )
+            }
+        }
+
+        fun connectRecentHost(context: Context, hostUrl: String) {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, SyncService::class.java).apply {
+                        action = ACTION_CONNECT_RECENT_HOST
+                        putExtra(EXTRA_SYNC_HOST_URL, hostUrl)
+                    },
                 )
             }
         }

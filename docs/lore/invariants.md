@@ -128,10 +128,11 @@
   - 强制点：`app/src/main/java/com/easytodo/wang/ui/NotificationViewModel.kt:187` 的 `scanTaskNotifications` 对 `dueDate == today` 同时要求 `dueAt <= now`；`app/src/test/java/com/easytodo/wang/ui/NotificationViewModelTest.kt` 的到期时机用例。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
 
-- **INV-026** 系统通知小图标必须使用 24dp 单色剪影资源，不得引用自适应图标、彩色启动图标或其他非通知专用资源。
+- **INV-026** 系统通知小图标必须使用 24dp 单色填充剪影资源，不得只依赖描边路径，不得引用自适应图标、彩色启动图标或其他非通知专用资源；前台通知可另设应用启动图标作为大图标。
   - 违反代价：部分设备无法渲染该资源，状态栏和通知栏回退到安卓默认机器人图标，用户无法识别通知来源。
-  - 强制点：`app/src/main/res/drawable/ic_stat_easytodo.xml`；`app/src/main/java/com/easytodo/wang/sync/SyncService.kt:109` 与 `app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:53` 的 `setSmallIcon`。
+  - 强制点：`app/src/main/res/drawable/ic_stat_easytodo.xml` 使用填充路径；`app/src/main/java/com/easytodo/wang/sync/SyncService.kt:119` 的 `setSmallIcon` 与 `:120` 的 `setLargeIcon`；`app/src/main/java/com/easytodo/wang/notifications/SystemNotificationPresenter.kt:53` 的 `setSmallIcon`。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)；根因见 [pitfalls/2026-12-03-通知小图标显示系统默认图标.md](pitfalls/2026-12-03-通知小图标显示系统默认图标.md)
+  > 修订于 2026-12-06：描边式 24dp 矢量在部分设备上仍回落默认图标，改为填充路径，并给同步前台通知增加应用大图标。
 
 - **INV-027** 用户配置的 AI 自定义参数必须原样发送，不得因厂商兼容性删除用户参数；厂商要求结构化字段时只能补齐必填子字段（如 `thinking.type`）。
   - 违反代价：思考强度、预算等配置被静默丢弃，手机端生成结果与电脑端不一致，用户无法从界面判断参数是否生效。
@@ -142,3 +143,8 @@
   - 违反代价：用户无法区分删除单次和终止系列，可能误删未来待办，或删掉当前条后仍继续收到重复提醒。
   - 强制点：`app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:94` 的 `RecurrenceDeleteScope` 与 `:762` 的 `RecurringDeleteDialog`；`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:557` 的 `requestRowDelete`；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:254` 的 `skipOccurrence`、`:280` 的 `stopRecurrence` 和 `:291` 的 `deleteTask`。
   - 代码索引：见 [atlas/features/本地任务管理.md](../../atlas/features/本地任务管理.md)、[atlas/features/手机端任务列表与编辑.md](../../atlas/features/手机端任务列表与编辑.md)
+
+- **INV-029** 时间线画布模式不得同时启用纸堆外层的右滑返回；画布框选矩形必须归一化为左上、右下坐标；卡片拖动位移必须按拖动开始时的起点计算，不得在可能过期的当前坐标上叠加增量。
+  - 违反代价：外层手势会消费拖动事件，卡片拖动在中途停止；负宽高矩形使从右下、左下等方向开始的框选失效；使用过期坐标会丢失连续拖动位移。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:629` 的右滑返回条件排除时间线画布；`app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:800` 的拖动起点累计与 `:928` 的 `marqueeRect`。
+  - 代码索引：见 [atlas/features/画布视图.md](../../atlas/features/画布视图.md)、[atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)；根因见 [pitfalls/2026-12-06-纸堆右滑返回打断画布拖拽.md](pitfalls/2026-12-06-纸堆右滑返回打断画布拖拽.md)

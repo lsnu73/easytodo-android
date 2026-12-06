@@ -30,6 +30,24 @@ internal data class SyncState(
     val cursor: Long = 0,
     val lastSyncedAtMillis: Long = 0,
     val resetRequired: Boolean = false,
+    val recentHosts: List<SyncRecentHost> = emptyList(),
+)
+
+/** 最近连接过的主机；保留令牌以便从桌面快捷方式直接重连。 */
+@Serializable
+internal data class SyncRecentHost(
+    val hostUrl: String = "",
+    val hostName: String = "",
+    val token: String = "",
+    val storeId: String = "",
+    val lastUsedAtMillis: Long = 0,
+)
+
+/** 暴露给界面与桌面快捷方式的最近主机摘要，不包含令牌。 */
+data class SyncRecentHostInfo(
+    val name: String,
+    val hostUrl: String,
+    val lastUsedAtMillis: Long,
 )
 
 @Serializable
@@ -190,6 +208,7 @@ data class SyncRuntimeState(
     val candidates: List<SyncCandidate> = emptyList(),
     val lastError: String = "",
     val retryStopped: Boolean = false,
+    val recentHosts: List<SyncRecentHostInfo> = emptyList(),
 )
 
 /** 安卓提醒规则与 Windows 契约的映射。 */

@@ -28,6 +28,8 @@ class SyncViewModel(private val controller: SyncClientController) : ViewModel() 
 
     fun connect() = viewModelScope.launch { controller.connect() }
 
+    fun connectToRecentHost(hostUrl: String) = viewModelScope.launch { controller.connectToRecentHost(hostUrl) }
+
     fun disconnect() = viewModelScope.launch { controller.disconnect() }
 
     fun clearPairing() = viewModelScope.launch { controller.resetPairing() }
