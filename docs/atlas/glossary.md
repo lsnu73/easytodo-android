@@ -1,6 +1,6 @@
 # 术语表
 
-- 最后校验：2026-12-03
+- 最后校验：2026-12-07
 
 | 标准术语 | 用户说法（别名） | 代码锚点 | 一句话含义 | 易混淆项 |
 |---|---|---|---|---|
@@ -19,6 +19,7 @@
 | 提醒规则 | 「提醒」「提前 5 分钟」「自定义提醒」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:23` 的 `ReminderRule` | 任务截止时间前的提醒偏移配置 | 延期提醒使用独立时间字段 |
 | 重复规则 | 「重复」「每天/每周」「只工作日/只节假日」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:67` 的 `RecurrenceRule` | 任务完成滚动到下一实例的规则 | 日历未来虚拟实例不落库 |
 | 重复任务删除范围 | 「仅删本次」「仅删未来」「全部删除」「删除该条/未来所有/已完成全部」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:94` 的 `RecurrenceDeleteScope` | 未完成重复任务删除时的三种范围：跳过当前实例、终止重复、整条删除 | 普通任务删除；回收站恢复 |
+| 步骤删除范围 | 「删除当前步骤」「删除当前及之后步骤」「只删当前」「连后面一起删」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:789` 的 `StepDeleteDialog` | 删除存在后续步骤的任务时的两种范围：只删除当前任务，或同时删除当前任务和后续步骤 | 重复任务删除范围；清空回收站 |
 | 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:117` 的 `SettingsScreen` | AI、权限、同步、关于四卷完整档案纸组成的应用内设置层 | 已删除快捷键与桌面组件卷 |
 | 最近任务开关 | 「隐藏最近任务」「最近任务隐藏」 | `app/src/main/java/com/easytodo/wang/data/AppSettings.kt:14` 的 `hideFromRecents` | 控制主界面是否出现在系统最近任务列表的设置项，默认开启 | 电池优化、自启动 |
 | 关系画布 | 「画布」「白板」「连线」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:222` 的 `CanvasPaper` | 可放置、拖动、缩放和连接任务关系的持久化画布 | 普通任务列表、步骤族画布 |
@@ -28,6 +29,7 @@
 | 分步时间线 | 「时间线」「步骤列表」 | `app/src/main/java/com/easytodo/wang/ui/TaskTimelineScreen.kt:52` 的 `TaskTimelineScreen` | 按步骤族展示节点、时间、完成状态和依赖关系的纸页 | 全局关系画布 |
 | 步骤族画布 | 「时间线切换的画布」「分步画布」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:222` 的 `CanvasPaper`（`scopeTaskIds` 模式） | 当前步骤族的会话内画布，可放置、连线、断开和移除，不写入全局布局 | 可持久化的全局关系画布 |
 | 前置任务 | 「前置」「先后关系」「依赖」 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:3` 的 `TaskRelations` | 必须先完成才能执行当前任务的关系 | 父子步骤 |
+| 后置任务 | 「后续步骤」「之后步骤」「后置代办」 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:40` 的 `followingSteps` | 沿前置链排在当前任务之后的全部任务，以及同父级下排在当前子步骤之后的步骤 | 前置任务；父任务直接步骤 |
 | AI 厂商配置 | 「AI 厂商」「模型厂商」「API 配置」 | `app/src/main/java/com/easytodo/wang/data/ai/AiConfigRepository.kt:80` 的 `AiConfigRepository` | 厂商端点、鉴权、模型、参数和密钥密文的集合 | 单个模型配置 |
 | 思考档位 | 「思考强度」「思考阶梯」 | `app/src/main/java/com/easytodo/wang/data/ai/AiModels.kt:62` 的 `AiThinkingLadder` | 一组可切换的模型思考参数 | 普通自定义参数 |
 | 级联模型编辑纸 | 「修改模型页」「模型设置页」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:136` 的 `cascadeModel` | 从 AI 主纸右侧展开、可反向动画关闭的模型编辑纸 | 独立弹窗 |

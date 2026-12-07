@@ -102,6 +102,7 @@ enum class RecurrenceDeleteScope {
 fun TaskEditorScreen(
     task: TodoTask?,
     steps: List<TodoTask> = emptyList(),
+    followingSteps: List<TodoTask> = emptyList(),
     aiGenerating: Boolean = false,
     aiPrivacyConfirmed: Boolean = false,
     onConfirmAiPrivacy: () -> Unit = {},
@@ -109,6 +110,7 @@ fun TaskEditorScreen(
     onSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
+    onDeleteFollowingSteps: (TodoTask) -> Unit = {},
     onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
     onDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
@@ -142,6 +144,7 @@ fun TaskEditorScreen(
     var completed by remember(task?.id, task?.dueAtMillis) { mutableStateOf(task?.isCompleted == true) }
     var showAiPrivacy by remember { mutableStateOf(false) }
     var showRecurringDelete by remember(task?.id) { mutableStateOf(false) }
+    var showStepDelete by remember(task?.id) { mutableStateOf(false) }
     var stepTimeTarget by remember { mutableStateOf<TodoTask?>(null) }
 
     val initialDate = dueAtMillis?.let {
@@ -193,6 +196,15 @@ fun TaskEditorScreen(
         val draft = currentDraft()
         if (!draft.canSave) return
         onSave(draft.title, draft.note, draft.dueAtMillis, draft.reminder, draft.recurrence)
+    }
+
+    fun beginDelete() {
+        val current = task ?: return
+        if (!current.isCompleted && current.recurrence != RecurrenceRule.NONE) {
+            showRecurringDelete = true
+        } else {
+            deleting = true
+        }
     }
 
     SideEffect {
@@ -540,10 +552,10 @@ fun TaskEditorScreen(
             },
             onDelete = {
                 if (task != null && !deleting) {
-                    if (!task.isCompleted && task.recurrence != RecurrenceRule.NONE) {
-                        showRecurringDelete = true
+                    if (followingSteps.isNotEmpty()) {
+                        showStepDelete = true
                     } else {
-                        deleting = true
+                        beginDelete()
                     }
                 }
             },
@@ -756,6 +768,50 @@ fun TaskEditorScreen(
             },
         )
     }
+    if (showStepDelete && task != null) {
+        StepDeleteDialog(
+            title = task.title,
+            followingCount = followingSteps.size,
+            onDismiss = { showStepDelete = false },
+            onDeleteCurrent = {
+                showStepDelete = false
+                beginDelete()
+            },
+            onDeleteFollowing = {
+                showStepDelete = false
+                onDeleteFollowingSteps(task)
+            },
+        )
+    }
+}
+
+@Composable
+internal fun StepDeleteDialog(
+    title: String,
+    followingCount: Int,
+    onDismiss: () -> Unit,
+    onDeleteCurrent: () -> Unit,
+    onDeleteFollowing: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("删除步骤") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = EasyTodoColors.Ink)
+                Text(
+                    "后续还有 $followingCount 个步骤，请选择删除范围",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = EasyTodoColors.Ink3,
+                )
+                RecurringDeleteOption("仅删除当前步骤") { onDeleteCurrent() }
+                RecurringDeleteOption("删除当前及之后步骤") { onDeleteFollowing() }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
 }
 
 @Composable

@@ -110,6 +110,53 @@ class TaskRelationsTest {
         assertTrue(TaskRelations.timeUpdateConflicts("to", null, timed).isEmpty())
     }
 
+    @Test
+    fun incompleteBlockersIncludePrerequisiteClosureAndParentChain() {
+        assertEquals(setOf("first", "root"), TaskRelations.incompleteBlockers(tasks[2], tasks).toSet())
+        assertEquals(setOf("second", "first"), TaskRelations.incompleteBlockers(tasks[3], tasks).toSet())
+        assertTrue(TaskRelations.incompleteBlockers(tasks[0], tasks).isEmpty())
+    }
+
+    @Test
+    fun followingStepsUseDisplayOrderAndSkipDeletedSiblings() {
+        val family = listOf(
+            task("parent"),
+            step("first", dueAtMillis = 1_000L),
+            step("second", dueAtMillis = 2_000L),
+            step("third", dueAtMillis = 3_000L),
+            step("removed", dueAtMillis = 4_000L, deletedAtMillis = 9L),
+        )
+
+        assertEquals(listOf("second", "third"), TaskRelations.followingSteps(family[1], family))
+        assertTrue(TaskRelations.followingSteps(family[3], family).isEmpty())
+        assertTrue(TaskRelations.followingSteps(family[0], family).isEmpty())
+    }
+
+    @Test
+    fun followingStepsFollowPrerequisiteChain() {
+        val chain = listOf(
+            task("a"),
+            task("b", prerequisiteIds = listOf("a")),
+            task("c", prerequisiteIds = listOf("b")),
+            task("other"),
+        )
+
+        assertEquals(listOf("b", "c"), TaskRelations.followingSteps(chain[0], chain))
+        assertTrue(TaskRelations.followingSteps(chain[2], chain).isEmpty())
+        assertTrue(TaskRelations.followingSteps(chain[3], chain).isEmpty())
+    }
+
+    private fun step(id: String, dueAtMillis: Long, deletedAtMillis: Long? = null) = TodoTask(
+        id = id,
+        title = id,
+        dueAtMillis = dueAtMillis,
+        createdAtMillis = 1L,
+        updatedAtMillis = 1L,
+        deletedAtMillis = deletedAtMillis,
+        parentId = "parent",
+        kind = TaskKind.STEP,
+    )
+
     private fun task(id: String, parentId: String? = null, prerequisiteIds: List<String> = emptyList(), kind: TaskKind = TaskKind.TASK, dueAtMillis: Long? = null, updatedAtMillis: Long = 1L) =
         TodoTask(id, id, dueAtMillis = dueAtMillis, createdAtMillis = 1L, updatedAtMillis = updatedAtMillis, parentId = parentId, prerequisiteIds = prerequisiteIds, kind = kind)
 }

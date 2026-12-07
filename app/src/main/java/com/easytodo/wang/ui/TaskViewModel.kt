@@ -166,6 +166,10 @@ class TaskViewModel(
         viewModelScope.launch { repository.deleteTask(id) }
     }
 
+    fun deleteTaskWithFollowingSteps(id: String) {
+        viewModelScope.launch { repository.deleteTaskWithFollowingSteps(id) }
+    }
+
     fun skipOccurrence(id: String) {
         viewModelScope.launch { repository.skipOccurrence(id) }
     }

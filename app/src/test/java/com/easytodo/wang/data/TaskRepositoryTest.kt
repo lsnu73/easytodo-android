@@ -346,6 +346,40 @@ class TaskRepositoryTest {
     }
 
     @Test
+    fun deleteTaskWithFollowingStepsRemovesOnlyCurrentAndLaterSiblings() = runBlocking {
+        val repository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
+        val parent = repository.addTask("父任务")
+        val earlier = repository.addTask("第一步", dueAtMillis = 500L, parentId = parent.id, kind = TaskKind.STEP)
+        val current = repository.addTask("第二步", dueAtMillis = 1_000L, parentId = parent.id, kind = TaskKind.STEP)
+        val later = repository.addTask("第三步", dueAtMillis = 1_500L, parentId = parent.id, kind = TaskKind.STEP)
+        val otherParent = repository.addTask("另一个步骤", dueAtMillis = 2_000L, kind = TaskKind.STEP)
+
+        repository.deleteTaskWithFollowingSteps(current.id)
+
+        val deletedIds = repository.tasks.value.filter { it.isDeleted }.map { it.id }.toSet()
+        assertEquals(setOf(current.id, later.id), deletedIds)
+        assertFalse(repository.tasks.value.first { it.id == earlier.id }.isDeleted)
+        assertFalse(repository.tasks.value.first { it.id == otherParent.id }.isDeleted)
+        assertFalse(repository.tasks.value.first { it.id == parent.id }.isDeleted)
+    }
+
+    @Test
+    fun deleteTaskWithFollowingStepsRemovesDownstreamPrerequisiteChain() = runBlocking {
+        val repository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
+        val first = repository.addTask("第一步")
+        val second = repository.addTask("第二步", prerequisiteIds = listOf(first.id))
+        val third = repository.addTask("第三步", prerequisiteIds = listOf(second.id))
+        val independent = repository.addTask("无关待办")
+
+        repository.deleteTaskWithFollowingSteps(second.id)
+
+        val deletedIds = repository.tasks.value.filter { it.isDeleted }.map { it.id }.toSet()
+        assertEquals(setOf(second.id, third.id), deletedIds)
+        assertFalse(repository.tasks.value.first { it.id == first.id }.isDeleted)
+        assertFalse(repository.tasks.value.first { it.id == independent.id }.isDeleted)
+    }
+
+    @Test
     fun blankTitleIsRejected() = runBlocking {
         val repository = TaskRepository(InMemoryTaskStorage(), { 1_000L })
 

@@ -15,6 +15,53 @@ object TaskRelations {
         return ids.count { byId[it]?.isCompleted == false }
     }
 
+    /** 待完成的阻塞项：当前任务的未完成前置（含传递前置）与未完成父任务链。 */
+    fun incompleteBlockers(task: TodoTask, tasks: List<TodoTask>): List<String> {
+        val byId = tasks.filterNot { it.isDeleted }.associateBy { it.id }
+        val ids = LinkedHashSet<String>()
+        fun addPrerequisites(current: TodoTask) {
+            current.prerequisiteIds.forEach { id ->
+                val prerequisite = byId[id] ?: return@forEach
+                if (ids.add(id)) addPrerequisites(prerequisite)
+            }
+        }
+        addPrerequisites(task)
+        var cursor = task.parentId
+        val visited = mutableSetOf<String>()
+        while (cursor != null && visited.add(cursor)) {
+            val parent = byId[cursor] ?: break
+            ids += parent.id
+            cursor = parent.parentId
+        }
+        return ids.filter { byId[it]?.isCompleted == false }
+    }
+
+    /** 当前任务之后的分步节点：同父级的后续步骤，以及沿前置链可达的全部后置任务。 */
+    fun followingSteps(step: TodoTask, tasks: List<TodoTask>): List<String> {
+        val active = tasks.filterNot { it.isDeleted }
+        val result = LinkedHashSet<String>()
+        if (step.kind == TaskKind.STEP && step.parentId != null) {
+            val siblings = active
+                .filter { it.parentId == step.parentId && it.kind == TaskKind.STEP }
+                .sortedWith(activeTaskOrder())
+            val index = siblings.indexOfFirst { it.id == step.id }
+            if (index >= 0) result += siblings.drop(index + 1).map { it.id }
+        }
+        val queue = ArrayDeque<String>()
+        queue.add(step.id)
+        val visited = mutableSetOf(step.id)
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            active.filter { current in it.prerequisiteIds }.forEach { dependent ->
+                if (visited.add(dependent.id)) {
+                    result += dependent.id
+                    queue.add(dependent.id)
+                }
+            }
+        }
+        return result.toList()
+    }
+
     fun unlockedCount(task: TodoTask, tasks: List<TodoTask>): Int {
         val active = tasks.filterNot { it.isDeleted }
         val byId = active.associateBy { it.id }

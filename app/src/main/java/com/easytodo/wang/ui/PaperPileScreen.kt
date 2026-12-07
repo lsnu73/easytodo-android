@@ -98,6 +98,7 @@ import com.easytodo.wang.data.AnimationMode
 import com.easytodo.wang.data.CanvasLayoutStore
 import com.easytodo.wang.data.RecurrenceRule
 import com.easytodo.wang.data.ReminderRule
+import com.easytodo.wang.data.TaskRelations
 import com.easytodo.wang.data.TodoTask
 import com.easytodo.wang.data.holiday.HolidayCalendar
 import com.easytodo.wang.ui.theme.EasyTodoColors
@@ -127,6 +128,7 @@ fun PaperPileScreen(
     onQuery: (String) -> Unit,
     onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
+    onDeleteFollowingSteps: (TodoTask) -> Unit = {},
     onDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onRestore: (TodoTask) -> Unit,
     onEmptyTrash: () -> Unit,
@@ -138,6 +140,7 @@ fun PaperPileScreen(
     onAdd: () -> Unit,
     onEditorSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onEditorDelete: (TodoTask) -> Unit,
+    onEditorDeleteFollowingSteps: (TodoTask) -> Unit = {},
     onEditorDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onEditorDismiss: () -> Unit,
     onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
@@ -295,12 +298,14 @@ fun PaperPileScreen(
                     onView = onView,
                     onToggle = onToggle,
                     onDelete = onDelete,
+                    onDeleteFollowingSteps = onDeleteFollowingSteps,
                     onDeleteScoped = onDeleteScoped,
                     onRestore = onRestore,
                     onEdit = onEdit,
                     onAdd = onAdd,
                     onEditorSave = onEditorSave,
                     onEditorDelete = onEditorDelete,
+                    onEditorDeleteFollowingSteps = onEditorDeleteFollowingSteps,
                     onEditorDeleteScoped = onEditorDeleteScoped,
                     onEditorDismiss = onEditorDismiss,
                     onStepTimeChange = onStepTimeChange,
@@ -500,12 +505,14 @@ private fun PaperPileStage(
     onView: (PaperView) -> Unit,
     onToggle: (TodoTask) -> Unit,
     onDelete: (TodoTask) -> Unit,
+    onDeleteFollowingSteps: (TodoTask) -> Unit = {},
     onDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onRestore: (TodoTask) -> Unit,
     onEdit: (TodoTask) -> Unit,
     onAdd: () -> Unit,
     onEditorSave: (String, String, Long?, ReminderRule, RecurrenceRule) -> Unit,
     onEditorDelete: (TodoTask) -> Unit,
+    onEditorDeleteFollowingSteps: (TodoTask) -> Unit = {},
     onEditorDeleteScoped: (TodoTask, RecurrenceDeleteScope) -> Unit = { _, _ -> },
     onEditorDismiss: () -> Unit,
     onStepTimeChange: (TodoTask, Long?) -> Unit = { _, _ -> },
@@ -545,6 +552,12 @@ private fun PaperPileStage(
     val dayVisible = daySelected && !editorOpen && timelineTask == null
     val paperCount = (if (daySelected) 1 else 0) + (if (timelineTask != null) 1 else 0) + (if (editorOpen) 1 else 0)
     val duration = paperMotionDuration(animationMode)
+    val editorFollowingSteps = remember(editorTask?.id, state.allTasks) {
+        val byId = state.allTasks.associateBy { it.id }
+        editorTask
+            ?.let { task -> TaskRelations.followingSteps(task, state.allTasks).mapNotNull(byId::get) }
+            .orEmpty()
+    }
     // 手势回调会被 Compose 记忆成首次组合时的实例，按值捕获的参数与带 key 的 remember 状态都会失效。
     // 关闭路径上的每个捕获都必须是身份稳定的 State，调用时再取值。
     val currentEditorOpen by rememberUpdatedState(editorOpen)
@@ -553,14 +566,25 @@ private fun PaperPileStage(
     var editorDraft by remember { mutableStateOf<TaskEditorDraft?>(null) }
     var recurringDeleteTask by remember { mutableStateOf<TodoTask?>(null) }
     var recurringDeleteWithUndo by remember { mutableStateOf(false) }
+    var stepDeleteTask by remember { mutableStateOf<TodoTask?>(null) }
+    var stepDeleteWithUndo by remember { mutableStateOf(false) }
 
-    fun requestRowDelete(task: TodoTask, withUndo: Boolean) {
+    fun deleteRowNow(task: TodoTask, withUndo: Boolean) {
         if (!task.isCompleted && task.recurrence != RecurrenceRule.NONE) {
             recurringDeleteTask = task
             recurringDeleteWithUndo = withUndo
         } else {
             onDelete(task)
             if (withUndo) onUndoDelete(task)
+        }
+    }
+
+    fun requestRowDelete(task: TodoTask, withUndo: Boolean) {
+        if (TaskRelations.followingSteps(task, state.allTasks).isNotEmpty()) {
+            stepDeleteTask = task
+            stepDeleteWithUndo = withUndo
+        } else {
+            deleteRowNow(task, withUndo)
         }
     }
 
@@ -801,6 +825,7 @@ private fun PaperPileStage(
                 TaskEditorScreen(
                     task = editorTask,
                     steps = state.allTasks.filter { it.parentId == editorTask?.id && !it.isDeleted },
+                    followingSteps = editorFollowingSteps,
                     aiGenerating = aiGenerating,
                     aiPrivacyConfirmed = aiPrivacyConfirmed,
                     onConfirmAiPrivacy = onConfirmAiPrivacy,
@@ -808,6 +833,7 @@ private fun PaperPileStage(
                     onSave = onEditorSave,
                     onToggle = onToggle,
                     onDelete = onEditorDelete,
+                    onDeleteFollowingSteps = onEditorDeleteFollowingSteps,
                     onDeleteScoped = onEditorDeleteScoped,
                     onStepTimeChange = onStepTimeChange,
                     onDismiss = ::saveAndDismissEditor,
@@ -827,6 +853,26 @@ private fun PaperPileStage(
                     } else {
                         onDeleteScoped(task, scope)
                     }
+                },
+            )
+        }
+        stepDeleteTask?.let { task ->
+            val followingCount = TaskRelations.followingSteps(task, state.allTasks).size
+            StepDeleteDialog(
+                title = task.title,
+                followingCount = followingCount,
+                onDismiss = { stepDeleteTask = null },
+                onDeleteCurrent = {
+                    val withUndo = stepDeleteWithUndo
+                    stepDeleteTask = null
+                    stepDeleteWithUndo = false
+                    deleteRowNow(task, withUndo)
+                },
+                onDeleteFollowing = {
+                    stepDeleteTask = null
+                    stepDeleteWithUndo = false
+                    onDeleteFollowingSteps(task)
+                    onMessage("已删除当前及之后步骤")
                 },
             )
         }

@@ -190,6 +190,7 @@ fun EasyTodoApp(
                 onQuery = viewModel::setQuery,
                 onToggle = { task -> viewModel.setCompleted(task.id, !task.isCompleted) },
                 onDelete = { task -> viewModel.deleteTask(task.id) },
+                onDeleteFollowingSteps = { task -> viewModel.deleteTaskWithFollowingSteps(task.id) },
                 onDeleteScoped = { task, scope ->
                     when (scope) {
                         RecurrenceDeleteScope.CURRENT -> viewModel.skipOccurrence(task.id)
@@ -212,6 +213,10 @@ fun EasyTodoApp(
                 },
                 onEditorDelete = { task ->
                     viewModel.deleteTask(task.id)
+                    dismissEditor()
+                },
+                onEditorDeleteFollowingSteps = { task ->
+                    viewModel.deleteTaskWithFollowingSteps(task.id)
                     dismissEditor()
                 },
                 onEditorDeleteScoped = { task, scope ->

@@ -289,14 +289,24 @@ class TaskRepository(
     }
 
     suspend fun deleteTask(id: String) = mutate { tasks ->
-        val now = nowMillis()
-        val ids = mutableSetOf(id)
+        softDeleteTasks(tasks, setOf(id), nowMillis())
+    }
+
+    /** 删除当前步骤以及同一父任务下排在它之后的步骤。 */
+    suspend fun deleteTaskWithFollowingSteps(id: String) = mutate { tasks ->
+        val step = tasks.firstOrNull { it.id == id }
+        val seed = if (step != null) setOf(id) + TaskRelations.followingSteps(step, tasks) else setOf(id)
+        softDeleteTasks(tasks, seed, nowMillis())
+    }
+
+    private fun softDeleteTasks(tasks: List<TodoTask>, seeds: Set<String>, now: Long): List<TodoTask> {
+        val ids = seeds.toMutableSet()
         var changed = true
         while (changed) {
             changed = false
             tasks.forEach { task -> if (task.parentId in ids && ids.add(task.id)) changed = true }
         }
-        tasks.map { task ->
+        return tasks.map { task ->
             if (task.id in ids) {
                 task.copy(deletedAtMillis = now, updatedAtMillis = now)
             } else {
