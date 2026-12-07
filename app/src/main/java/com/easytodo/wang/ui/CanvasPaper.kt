@@ -112,7 +112,7 @@ private fun CanvasExpandIcon(expanded: Boolean, modifier: Modifier = Modifier) {
                 drawLine(
                     EasyTodoColors.Ink,
                     end,
-                    end + Offset(cos(headAngle).toFloat() * head, sin(headAngle).toFloat() * head),
+                    end + Offset(cos(headAngle+PI).toFloat() * head, sin(headAngle+PI).toFloat() * head),
                     stroke,
                     StrokeCap.Round,
                 )
