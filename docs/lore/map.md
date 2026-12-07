@@ -26,6 +26,7 @@
 - 草稿依赖：`TaskEditorScreen` 必须持续上推 `TaskEditorDraft`，舞台的所有关闭入口统一保存；新增关闭方式时不能绕过 `saveAndDismissEditor`。
 - 关闭回调依赖：右滑、空白点击和切纸共用的 `closeTopPaper` 由 `pointerInput(Unit)` 长期持有，其读取的 `editorOpen`、`editorTask`、`timelineTask` 必须是 `rememberUpdatedState` 持有者，`editorDraft`、`selectedDate` 必须无 key；新增关闭路径状态时按 INV-014 检查，否则保存会被静默跳过。
 - 时间线依赖：`TaskTimelineScreen` 的行序、父子边和前置边共同决定 `RailLayout` 的车道与交叉计数；时间线必须使用父任务优先的 `timelineFamily`，使用 `stepFamily` 会把父任务排到子步骤之后并让图道退化为单线。修改任一侧时必须同步检查图道和点击命中区域。时间线空白点击与画布模式外层右滑返回也是关联点：空白点击只能消费事件，不能关闭纸张；时间线画布必须停用纸堆外层右滑返回。
+- 更新安装依赖：`SettingsScreen` 通过 `ApkUpdateDownloader` 使用 DownloadManager 把安装包下载到应用外部私有目录，再由 FileProvider 交给系统安装器。修改 FileProvider authority、`update_file_paths.xml` 中的 `Download/` 路径或 DownloadManager 的目标目录时，必须同时更新安装 URI 与下载记录，否则系统安装器读取文件失败；删除 `update_download` SharedPreferences、改变文件名规则或清理时机会让取消安装后的直接安装入口失效（INV-034、INV-035）。
 
 ## AI 配置与生成模块  `app/src/main/java/com/easytodo/wang/data/ai/`
 

@@ -72,8 +72,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.easytodo.wang.data.AnimationMode
+import com.easytodo.wang.data.update.ApkUpdateDownloader
+import com.easytodo.wang.data.update.DownloadedUpdate
 import com.easytodo.wang.data.update.UpdateCheckResult
 import com.easytodo.wang.data.update.UpdateChecker
+import com.easytodo.wang.data.update.UpdateDownloadState
+import com.easytodo.wang.data.update.UpdateInstallResult
 import com.easytodo.wang.data.update.UpdateRelease
 import com.easytodo.wang.notifications.ReminderWorker
 import com.easytodo.wang.notifications.SystemNotificationPresenter
@@ -142,15 +146,126 @@ fun SettingsScreen(
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
     val scope = rememberCoroutineScope()
+    val currentVersion = versionName.ifBlank { "1.0" }
     var updateChecking by remember { mutableStateOf(false) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
     var availableRelease by remember { mutableStateOf<UpdateRelease?>(null) }
+    var savedUpdate by remember { mutableStateOf<DownloadedUpdate?>(null) }
+    var installReady by remember { mutableStateOf(false) }
+    var downloadRunning by remember { mutableStateOf(false) }
+    var downloadPercent by remember { mutableStateOf<Int?>(null) }
+    var installWhenReady by remember { mutableStateOf(false) }
+
+    val installSaved: () -> Unit = {
+        val update = savedUpdate
+        if (update != null) {
+            when (ApkUpdateDownloader.install(context, update)) {
+                UpdateInstallResult.STARTED -> Unit
+                UpdateInstallResult.NEEDS_PERMISSION -> updateMessage = "请允许安装未知应用后重试"
+                UpdateInstallResult.MISSING_FILE -> {
+                    updateMessage = "安装包已丢失，请重新检查更新"
+                    ApkUpdateDownloader.discard(context, update)
+                    savedUpdate = null
+                    installReady = false
+                }
+                UpdateInstallResult.ERROR -> updateMessage = "无法打开安装器"
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val saved = ApkUpdateDownloader.saved(context) ?: return@LaunchedEffect
+        if (UpdateChecker.compareVersions(saved.versionName, currentVersion) <= 0) {
+            ApkUpdateDownloader.discard(context, saved)
+        } else {
+            savedUpdate = saved
+        }
+    }
+
+    LaunchedEffect(savedUpdate?.downloadId) {
+        val update = savedUpdate ?: return@LaunchedEffect
+        while (true) {
+            when (val state = ApkUpdateDownloader.state(context, update)) {
+                is UpdateDownloadState.Running -> {
+                    downloadRunning = true
+                    downloadPercent = state.percent
+                }
+                UpdateDownloadState.Ready -> {
+                    downloadRunning = false
+                    downloadPercent = 100
+                    val verified = update.verified || ApkUpdateDownloader.verify(context, update)
+                    if (!verified) {
+                        updateMessage = "安装包校验失败，请重新下载"
+                        ApkUpdateDownloader.discard(context, update)
+                        savedUpdate = null
+                        installReady = false
+                        installWhenReady = false
+                    } else {
+                        val checked = if (update.verified) update else ApkUpdateDownloader.markVerified(context, update)
+                        savedUpdate = checked
+                        installReady = true
+                        if (installWhenReady) {
+                            installWhenReady = false
+                            installSaved()
+                        }
+                    }
+                    break
+                }
+                UpdateDownloadState.Missing -> {
+                    downloadRunning = false
+                    downloadPercent = null
+                    installWhenReady = false
+                    updateMessage = "安装包已丢失，请重新检查更新"
+                    ApkUpdateDownloader.discard(context, update)
+                    savedUpdate = null
+                    installReady = false
+                    break
+                }
+                is UpdateDownloadState.Failed -> {
+                    downloadRunning = false
+                    downloadPercent = null
+                    installWhenReady = false
+                    updateMessage = "更新下载失败（${state.reasonCode}）"
+                    ApkUpdateDownloader.discard(context, update)
+                    savedUpdate = null
+                    installReady = false
+                    break
+                }
+            }
+            delay(750)
+        }
+    }
+
     val checkUpdate: () -> Unit = {
-        if (!updateChecking) {
+        if (!updateChecking && !downloadRunning) {
             updateChecking = true
             scope.launch {
-                when (val result = UpdateChecker.check(versionName.ifBlank { "1.0" })) {
-                    is UpdateCheckResult.Available -> availableRelease = result.release
+                when (val result = UpdateChecker.check(currentVersion)) {
+                    is UpdateCheckResult.Available -> {
+                        val release = result.release
+                        val existing = savedUpdate
+                        when {
+                            existing != null && existing.versionName == release.versionName && installReady -> installSaved()
+                            existing != null && existing.versionName == release.versionName && downloadRunning ->
+                                updateMessage = "正在下载 v${release.versionName}"
+                            existing != null && existing.versionName == release.versionName ->
+                                updateMessage = "安装包正在准备中，请稍候"
+                            release.downloadUrl == null -> availableRelease = release
+                            else -> ApkUpdateDownloader.enqueue(context, release)
+                                .onSuccess { saved ->
+                                    savedUpdate = saved
+                                    installReady = false
+                                    downloadRunning = true
+                                    downloadPercent = 0
+                                    installWhenReady = true
+                                    updateMessage = "开始下载 v${release.versionName}"
+                                }
+                                .onFailure {
+                                    updateMessage = "无法开始下载：${it.message ?: "未知错误"}"
+                                    availableRelease = release
+                                }
+                        }
+                    }
                     is UpdateCheckResult.UpToDate -> updateMessage = "当前已是最新版本"
                     UpdateCheckResult.NoRelease -> updateMessage = "尚未发布可更新的版本"
                     is UpdateCheckResult.Failed -> updateMessage = result.message
@@ -284,7 +399,13 @@ fun SettingsScreen(
                             settings = settings,
                             versionName = versionName,
                             updateChecking = updateChecking,
+                            updateDownloadRunning = downloadRunning,
+                            updateDownloadPercent = downloadPercent,
+                            updateReadyVersion = savedUpdate?.versionName?.takeIf {
+                                installReady && UpdateChecker.compareVersions(it, currentVersion) > 0
+                            },
                             onCheckUpdate = checkUpdate,
+                            onInstallUpdate = installSaved,
                             onInstantNotifications = viewModel::setInstantNotifications,
                             onHideFromRecents = viewModel::setHideFromRecents,
                             onAnimationMode = viewModel::setAnimationMode,
@@ -323,7 +444,7 @@ fun SettingsScreen(
                 onDismissRequest = { availableRelease = null },
                 title = { Text("发现新版本 v${release.versionName}") },
                 text = {
-                    Text("当前版本 v${versionName.ifBlank { "1.0" }}，最新版本 v${release.versionName}。")
+                    Text("当前版本 v${versionName.ifBlank { "1.0" }}，最新版本 v${release.versionName}。可以打开下载页手动下载。")
                 },
                 confirmButton = {
                     TextButton(
@@ -371,7 +492,11 @@ private fun SettingsDocument(
     settings: com.easytodo.wang.data.AppSettings,
     versionName: String,
     updateChecking: Boolean,
+    updateDownloadRunning: Boolean,
+    updateDownloadPercent: Int?,
+    updateReadyVersion: String?,
     onCheckUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
     onInstantNotifications: (Boolean) -> Unit,
     onHideFromRecents: (Boolean) -> Unit,
     onAnimationMode: (AnimationMode) -> Unit,
@@ -481,13 +606,28 @@ private fun SettingsDocument(
                         SettingsFormRow(
                             label = "版本",
                             action = {
-                                SettingsPaperButton(
-                                    text = if (updateChecking) "检查中…" else "检查更新",
-                                    selected = false,
-                                    modifier = Modifier.testTag("check-update-button"),
-                                    enabled = !updateChecking,
-                                    onClick = onCheckUpdate,
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SettingsPaperButton(
+                                        text = when {
+                                            updateDownloadRunning ->
+                                                updateDownloadPercent?.let { "下载中 $it%" } ?: "下载中…"
+                                            updateChecking -> "检查中…"
+                                            else -> "检查更新"
+                                        },
+                                        selected = false,
+                                        modifier = Modifier.testTag("check-update-button"),
+                                        enabled = !updateChecking && !updateDownloadRunning,
+                                        onClick = onCheckUpdate,
+                                    )
+                                    updateReadyVersion?.let { version ->
+                                        SettingsPaperButton(
+                                            text = "安装 v$version",
+                                            selected = false,
+                                            modifier = Modifier.testTag("install-update-button"),
+                                            onClick = onInstallUpdate,
+                                        )
+                                    }
+                                }
                             },
                         ) {
                             Text("v${versionName.ifBlank { "1.0" }}", color = ArchiveBody)

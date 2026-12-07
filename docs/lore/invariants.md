@@ -168,3 +168,13 @@
   - 违反代价：用户添加组件后看到与预览不同的样式，预览失去参考价值，界面风格与应用内纸张不一致。
   - 强制点：`app/src/main/res/drawable/widget_background.xml` 的纸张渐变与边框；`app/src/main/res/layout/widget_week_column.xml:29` 的任务项底色；`app/src/main/res/xml/today_widget_info.xml:7` 与 `week_widget_info.xml:7` 的 `previewLayout`；`app/src/main/res/layout/widget_today_preview_layout.xml`、`widget_week_preview_layout.xml`；`app/src/main/res/drawable/widget_today_preview.xml`、`widget_week_preview.xml`。
   - 代码索引：见 [atlas/features/桌面小组件.md](../../atlas/features/桌面小组件.md)
+
+- **INV-034** 更新安装包只能从 HTTPS 地址下载；Release 提供 SHA-256 时必须校验一致后才能交给系统安装器，校验失败必须删除安装包并拒绝安装。
+  - 违反代价：被替换或传输损坏的安装包进入安装流程，可能导致安装失败或安装非预期内容。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/update/UpdateChecker.kt:70` 只接受 HTTPS 的 APK 资产地址；`app/src/main/java/com/easytodo/wang/data/update/ApkUpdateDownloader.kt:78` 的 `verify`；`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:196` 的校验与失败清理。
+  - 代码索引：见 [atlas/features/设置资料卷.md](../../atlas/features/设置资料卷.md)、[atlas/interfaces.md](../../atlas/interfaces.md)
+
+- **INV-035** 用户在系统安装确认页取消安装后，应用必须保留已下载的安装包和下载记录；只要安装包版本高于当前版本，关于页必须提供直接安装入口，不得因取消而删除文件或要求重新下载。
+  - 违反代价：用户取消一次后需要重新下载安装包，更新流程增加等待和流量消耗，直接安装入口失效。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/update/UpdateDownloadStore.kt:38` 的下载记录持久化；`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:176` 的启动恢复、`:185` 的状态查询与 `:626` 的“安装 vX”按钮；`app/src/main/java/com/easytodo/wang/data/update/ApkUpdateDownloader.kt:120` 的 `discard` 只在文件丢失、校验失败、版本落后或开始新下载时调用，用户取消安装不会触发清理。
+  - 代码索引：见 [atlas/features/设置资料卷.md](../../atlas/features/设置资料卷.md)

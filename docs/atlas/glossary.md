@@ -1,6 +1,6 @@
 # 术语表
 
-- 最后校验：2026-12-07
+- 最后校验：2026-12-08
 
 | 标准术语 | 用户说法（别名） | 代码锚点 | 一句话含义 | 易混淆项 |
 |---|---|---|---|---|
@@ -55,3 +55,4 @@
 | 发件箱 | 「待发操作」「未确认操作」「操作队列」 | `app/src/main/java/com/easytodo/wang/data/TaskOutbox.kt:13` 的 `TaskOutboxOperation` | 本地任务变化先写入的操作队列，记录完整任务快照，主机确认后删除 | 任务表、同步快照 |
 | 同步前台通知 | 「常驻通知」「同步那一栏通知」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:109` 的 `buildNotification` | 前台服务必须保留的常驻通知，显示连接状态并提供取消/重试/设置入口 | 任务提醒系统弹窗 |
 | 同步离线通知 | 「同步断了的通知」「离线提醒」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:159` 的 `publishOfflineNotice` | SSE 停止自动重连后写入应用内通知中心的提醒，带同步设置入口 | 同步前台通知 |
+| 更新安装包 | 「安装包」「下载的更新」「直接安装」 | `app/src/main/java/com/easytodo/wang/data/update/ApkUpdateDownloader.kt:98` 的 `install` | 检查更新后通过 DownloadManager 下载到本机、校验后可交给系统安装器安装的 APK | 发布页；系统安装确认页 |

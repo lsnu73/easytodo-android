@@ -4,6 +4,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -14,6 +15,9 @@ data class UpdateRelease(
     val versionName: String,
     val releaseName: String,
     val releaseUrl: String,
+    val downloadUrl: String? = null,
+    val sha256: String? = null,
+    val sizeBytes: Long? = null,
 )
 
 sealed interface UpdateCheckResult {
@@ -63,7 +67,31 @@ object UpdateChecker {
         if (tag.isBlank() || url.isBlank()) return null
         val version = tag.removePrefix("v").removePrefix("V")
         val name = root["name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty().ifBlank { tag }
-        return UpdateRelease(versionName = version, releaseName = name, releaseUrl = url)
+        val apk = (root["assets"] as? JsonArray)
+            ?.mapNotNull { it as? JsonObject }
+            ?.firstOrNull { asset ->
+                val assetName = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val contentType = asset["content_type"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                assetName.endsWith(".apk", ignoreCase = true) ||
+                    contentType == "application/vnd.android.package-archive"
+            }
+        val downloadUrl = apk?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
+            ?.trim()
+            ?.takeIf { it.startsWith("https://") }
+        val sha256 = apk?.get("digest")?.jsonPrimitive?.contentOrNull
+            ?.trim()
+            ?.removePrefix("sha256:")
+            ?.takeIf { it.isNotBlank() }
+            ?.lowercase()
+        val sizeBytes = apk?.get("size")?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+        return UpdateRelease(
+            versionName = version,
+            releaseName = name,
+            releaseUrl = url,
+            downloadUrl = downloadUrl,
+            sha256 = sha256,
+            sizeBytes = sizeBytes,
+        )
     }
 
     internal fun compareVersions(left: String, right: String): Int {
