@@ -4,7 +4,7 @@
     android:description="@string/widget_week_description"
     android:initialLayout="@layout/widget_week"
     android:previewImage="@drawable/widget_week_preview"
-    android:previewLayout="@layout/widget_week"
+    android:previewLayout="@layout/widget_week_preview_layout"
     android:minWidth="320dp"
     android:minHeight="150dp"
     android:resizeMode="horizontal|vertical"

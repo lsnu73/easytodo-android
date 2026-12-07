@@ -8,9 +8,13 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <color name="widget_background">#FFFFFFFF</color>
-    <color name="widget_border">#FFE3E5E8</color>
-    <color name="widget_text">#FF1C1C1E</color>
-    <color name="widget_secondary">#FF8A8F98</color>
-    <color name="widget_button">#FFF1F2F4</color>
+    <color name="widget_background">#FFF8F3E6</color>
+    <color name="widget_background_end">#FFEFE7D2</color>
+    <color name="widget_border">#FFD8CCB0</color>
+    <color name="widget_text">#FF33291F</color>
+    <color name="widget_secondary">#FF6B5B48</color>
+    <color name="widget_button">#FFFFFFFF</color>
+    <color name="widget_button_border">#FFD8CCB0</color>
+    <color name="widget_week_item">#FFEFE7D2</color>
+    <color name="widget_divider">#FFC9B896</color>
 </resources>

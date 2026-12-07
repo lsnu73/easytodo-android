@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:paddingBottom="6dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="2dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/widget_week_title"
+            android:textColor="@color/widget_text"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/widget_button_background"
+            android:contentDescription="@string/widget_add_task"
+            android:padding="7dp"
+            android:src="@drawable/ic_widget_add" />
+
+        <ImageView
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/widget_button_background"
+            android:contentDescription="@string/widget_refresh"
+            android:padding="7dp"
+            android:src="@drawable/ic_widget_refresh" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp">
+
+        <TextView style="@style/WidgetWeekday" android:text="@string/widget_weekday_monday" />
+        <TextView style="@style/WidgetWeekday" android:text="@string/widget_weekday_tuesday" />
+        <TextView style="@style/WidgetWeekday" android:text="@string/widget_weekday_wednesday" />
+        <TextView style="@style/WidgetWeekday" android:text="@string/widget_weekday_thursday" />
+        <TextView style="@style/WidgetWeekday" android:text="@string/widget_weekday_friday" />
+        <TextView style="@style/WidgetWeekday" android:text="@string/widget_weekday_saturday" />
+        <TextView style="@style/WidgetWeekday" android:text="@string/widget_weekday_sunday" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginStart="6dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="6dp"
+        android:background="@color/widget_divider" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="6dp">
+
+        <LinearLayout style="@style/WidgetWeekColumn">
+            <TextView style="@style/WidgetWeekDate" android:text="12/1" />
+            <TextView style="@style/WidgetWeekItem" android:text="09:00 买菜" />
+            <TextView style="@style/WidgetWeekItem" android:text="18:00 健身" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/WidgetWeekColumn">
+            <TextView style="@style/WidgetWeekDate" android:text="12/2" />
+            <TextView style="@style/WidgetWeekItem" android:text="10:00 例会" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/WidgetWeekColumn">
+            <TextView style="@style/WidgetWeekDate" android:text="12/3" />
+            <TextView style="@style/WidgetWeekItem" android:text="14:00 写周报" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/WidgetWeekColumn">
+            <TextView style="@style/WidgetWeekDate" android:text="12/4" />
+            <TextView style="@style/WidgetWeekItem" android:text="20:00 读书" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/WidgetWeekColumn">
+            <TextView style="@style/WidgetWeekDate" android:text="12/5" />
+            <TextView style="@style/WidgetWeekItem" android:text="19:00 聚餐" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/WidgetWeekColumn">
+            <TextView style="@style/WidgetWeekDate" android:text="12/6" />
+            <TextView style="@style/WidgetWeekItem" android:text="10:00 打扫" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/WidgetWeekColumn">
+            <TextView style="@style/WidgetWeekDate" android:text="12/7" />
+            <TextView style="@style/WidgetWeekItem" android:text="11:00 复盘" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

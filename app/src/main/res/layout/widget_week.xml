@@ -123,7 +123,7 @@
         android:layout_marginStart="6dp"
         android:layout_marginTop="4dp"
         android:layout_marginEnd="6dp"
-        android:background="@color/widget_border" />
+        android:background="@color/widget_divider" />
 
     <LinearLayout
         android:id="@+id/widget_week_columns"

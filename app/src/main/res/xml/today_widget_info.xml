@@ -4,7 +4,7 @@
     android:description="@string/widget_today_description"
     android:initialLayout="@layout/widget_today"
     android:previewImage="@drawable/widget_today_preview"
-    android:previewLayout="@layout/widget_today"
+    android:previewLayout="@layout/widget_today_preview_layout"
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:resizeMode="horizontal|vertical"

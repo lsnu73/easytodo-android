@@ -148,3 +148,23 @@
   - 违反代价：外层手势会消费拖动事件，卡片拖动在中途停止；负宽高矩形使从右下、左下等方向开始的框选失效；使用过期坐标会丢失连续拖动位移。
   - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:629` 的右滑返回条件排除时间线画布；`app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:800` 的拖动起点累计与 `:928` 的 `marqueeRect`。
   - 代码索引：见 [atlas/features/画布视图.md](../../atlas/features/画布视图.md)、[atlas/features/纸堆舞台与窄屏排列.md](../../atlas/features/纸堆舞台与窄屏排列.md)；根因见 [pitfalls/2026-12-06-纸堆右滑返回打断画布拖拽.md](pitfalls/2026-12-06-纸堆右滑返回打断画布拖拽.md)
+
+- **INV-030** 删除任务时，如果同父级存在后续子步骤或沿前置链可达后置任务，必须先让用户选择仅删除当前任务或删除当前及之后步骤；不得静默删除，也不得静默保留后续步骤。
+  - 违反代价：用户无法区分删除范围，可能误删后续安排，或留下本应一起删除的后续步骤。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:40` 的 `followingSteps`；`app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:555` 的详情删除分支与 `:789` 的 `StepDeleteDialog`；`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:582` 的 `requestRowDelete` 与 `:859` 的列表删除弹窗；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:296` 的 `deleteTaskWithFollowingSteps`。
+  - 代码索引：见 [atlas/features/分步任务与依赖.md](../../atlas/features/分步任务与依赖.md)、[atlas/features/手机端任务列表与编辑.md](../../atlas/features/手机端任务列表与编辑.md)
+
+- **INV-031** 步骤族画布断开父子或前置连线时只能删除关系，不得自动移除或隐藏任务卡片；会话内的任务范围只增不减，卡片显示与隐藏只能由用户移除操作决定。
+  - 违反代价：断线导致后置任务意外消失，用户丢失画布上的安排，无法继续在同一视图中调整任务。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/TaskTimelineScreen.kt:104` 的会话内冻结 `scopeTaskIds`；`app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:245` 的画布任务过滤与 `:272` 的任务变化清理。
+  - 代码索引：见 [atlas/features/画布视图.md](../../atlas/features/画布视图.md)
+
+- **INV-032** 完成存在未完成前置或未完成父任务的任务前必须经用户确认；确认选项至少包含取消、强制完成当前任务、一键完成当前任务与全部未完成前置和父任务。
+  - 违反代价：完成操作静默跳过依赖顺序，后续任务的排队和解锁状态与实际执行顺序不一致。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/TaskTimelineScreen.kt:110` 的 `requestToggle` 与 `:160` 的确认框；`app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:19` 的 `incompleteBlockers`。
+  - 代码索引：见 [atlas/features/分步任务与依赖.md](../../atlas/features/分步任务与依赖.md)
+
+- **INV-033** 两个桌面小组件必须使用应用纸张色，组件选择器预览必须与实际组件样式一致；修改组件样式时必须同时更新实际布局、`previewLayout` 和静态预览图。
+  - 违反代价：用户添加组件后看到与预览不同的样式，预览失去参考价值，界面风格与应用内纸张不一致。
+  - 强制点：`app/src/main/res/drawable/widget_background.xml` 的纸张渐变与边框；`app/src/main/res/layout/widget_week_column.xml:29` 的任务项底色；`app/src/main/res/xml/today_widget_info.xml:7` 与 `week_widget_info.xml:7` 的 `previewLayout`；`app/src/main/res/layout/widget_today_preview_layout.xml`、`widget_week_preview_layout.xml`；`app/src/main/res/drawable/widget_today_preview.xml`、`widget_week_preview.xml`。
+  - 代码索引：见 [atlas/features/桌面小组件.md](../../atlas/features/桌面小组件.md)
