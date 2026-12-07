@@ -117,7 +117,6 @@ internal class SyncService : Service() {
         }
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_easytodo)
-            .setLargeIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
             .setContentTitle("待办同步")
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_MIN)
