@@ -23,13 +23,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -95,12 +100,28 @@ fun TaskTimelineScreen(
     val family = remember(task.id, allTasks) {
         TaskRelations.timelineFamily(task.id, allTasks).mapNotNull { id -> allTasks.firstOrNull { it.id == id } }
     }
+    // 会话内冻结画布范围：断开连线只移除边，不把后置任务从画布上抹掉。
+    val scopeTaskIds = remember(task.id) {
+        TaskRelations.timelineFamily(task.id, allTasks).toSet()
+    }
+    val currentFamily by rememberUpdatedState(family)
+    val currentOnToggle by rememberUpdatedState(onToggle)
+    var blockedToggle by remember { mutableStateOf<TodoTask?>(null) }
+    val requestToggle: (TodoTask) -> Unit = remember {
+        { item ->
+            if (!item.isCompleted && TaskRelations.incompletePrerequisiteCount(item, currentFamily) > 0) {
+                blockedToggle = item
+            } else {
+                currentOnToggle(item)
+            }
+        }
+    }
     Column(modifier = Modifier.fillMaxSize().testTag("timeline-paper")) {
         if (canvasMode) {
             CanvasPaper(
                 allTasks = allTasks,
                 layoutStore = null,
-                scopeTaskIds = family.mapTo(mutableSetOf()) { it.id },
+                scopeTaskIds = scopeTaskIds,
                 onEdit = onEdit,
                 onAddTask = onCanvasAddTask,
                 onConnect = onCanvasConnect,
@@ -131,9 +152,42 @@ fun TaskTimelineScreen(
                     ),
             ) {
                 TimelineHeader(onCanvasModeChange = onCanvasModeChange, onDismiss = onDismiss)
-                TimelineRail(family = family, onEdit = onEdit, onToggle = onToggle)
+                TimelineRail(family = family, onEdit = onEdit, onToggle = requestToggle)
             }
         }
+    }
+
+    blockedToggle?.let { target ->
+        val blockers = TaskRelations.incompleteBlockers(target, family)
+        AlertDialog(
+            onDismissRequest = { blockedToggle = null },
+            title = { Text("前置任务未完成") },
+            text = {
+                Text("「${target.title}」还有 ${blockers.size} 项前置或父任务未完成。")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        blockedToggle = null
+                        blockers.forEach { id -> family.firstOrNull { it.id == id }?.let(onToggle) }
+                        onToggle(target)
+                    },
+                    modifier = Modifier.testTag("timeline-complete-all"),
+                ) { Text("一键完成") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { blockedToggle = null }) { Text("取消") }
+                    TextButton(
+                        onClick = {
+                            blockedToggle = null
+                            onToggle(target)
+                        },
+                        modifier = Modifier.testTag("timeline-complete-force"),
+                    ) { Text("强制完成") }
+                }
+            },
+        )
     }
 }
 
