@@ -58,7 +58,7 @@ class NotificationCenterScreenTest {
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 composeRule.onAllNodesWithText("任务今天到期。", substring = true).fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithText("完成代办").performClick()
+            composeRule.onNodeWithText("完成待办").performClick()
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 taskRepository.tasks.value.single().isCompleted
             }

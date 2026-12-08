@@ -110,7 +110,10 @@ class NotificationViewModel(
     fun completeTask(id: String, notification: AppNotification? = null) {
         viewModelScope.launch {
             taskRepository.setCompleted(id, true)
-            notification?.let(onNotificationHandled)
+            notification?.let {
+                notificationRepository.delete(it.id)
+                onNotificationHandled(it)
+            }
         }
     }
 

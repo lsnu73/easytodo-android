@@ -377,7 +377,7 @@ private fun NotificationEnvelope(
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             if (notification.taskId != null) {
                                 ActionButton(
-                                    label = "完成代办",
+                                    label = "完成待办",
                                     code = "DONE",
                                     primary = true,
                                     modifier = Modifier.weight(1.25f),
