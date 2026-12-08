@@ -34,7 +34,9 @@ class SyncViewModel(private val controller: SyncClientController) : ViewModel() 
 
     fun clearPairing() = viewModelScope.launch { controller.resetPairing() }
 
-    fun syncNow() = viewModelScope.launch { controller.syncNow() }
+    fun syncNow(onResult: (String?) -> Unit = {}) = viewModelScope.launch {
+        onResult(controller.syncNow())
+    }
 
     companion object {
         fun factory(controller: SyncClientController) = viewModelFactory {

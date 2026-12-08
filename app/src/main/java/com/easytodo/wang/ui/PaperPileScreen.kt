@@ -104,6 +104,7 @@ import com.easytodo.wang.data.holiday.HolidayCalendar
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import com.easytodo.wang.ui.theme.PaperHeader
 import com.easytodo.wang.ui.theme.PaperSheet
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -147,6 +148,8 @@ fun PaperPileScreen(
     onSettings: () -> Unit,
     onNotifications: () -> Unit,
     onSyncNow: () -> Unit = {},
+    syncMessage: String? = null,
+    onSyncMessageConsumed: () -> Unit = {},
     unreadCount: Int,
     aiGenerating: Boolean = false,
     aiPrivacyConfirmed: Boolean = false,
@@ -223,7 +226,7 @@ fun PaperPileScreen(
                                 )
                                 if (state.query.isEmpty()) {
                                     Text(
-                                        if (backgroundObscured) "搜索设置项…" else "搜索代办…",
+                                        if (backgroundObscured) "搜索设置项…" else "搜索待办…",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = EasyTodoColors.PaperText.copy(alpha = 0.6f),
                                     )
@@ -358,6 +361,13 @@ fun PaperPileScreen(
                     modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp, vertical = 6.dp)
                         .fillMaxWidth().zIndex(100f),
                 )
+            }
+            syncMessage?.let { message ->
+                SettingsToast(message)
+                LaunchedEffect(message) {
+                    delay(FeedbackSnackbarMillis)
+                    onSyncMessageConsumed()
+                }
             }
         }
     }
@@ -1049,7 +1059,7 @@ private fun TaskPaperHeader(view: PaperView, count: Int, canAdd: Boolean, onAdd:
         PaperView.TRASH -> "删除后 30 天内可恢复"
         PaperView.CALENDAR -> today.format(DateTimeFormatter.ofPattern("yyyy年M月", Locale.CHINA))
         PaperView.CANVAS -> "拖动卡片 · 连线表达先后"
-        PaperView.UNDATED -> "没有指定时间的代办"
+        PaperView.UNDATED -> "没有指定时间的待办"
     }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(

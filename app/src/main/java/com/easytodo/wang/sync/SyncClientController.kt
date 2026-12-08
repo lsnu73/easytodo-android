@@ -308,9 +308,8 @@ class SyncClientController internal constructor(
         return verified
     }
 
-    suspend fun syncNow() {
-        reconcile(fullSync = false, force = true)
-    }
+    /** 立即同步；成功返回 null，失败返回可展示的错误文案。 */
+    suspend fun syncNow(): String? = reconcile(fullSync = false, force = true)
 
     fun shutdown() {
         stopSse()
@@ -432,60 +431,65 @@ class SyncClientController internal constructor(
         return true
     }
 
+    /** 执行一轮对账；成功返回 null，失败返回可展示的错误文案。 */
     private suspend fun reconcile(
         fullSync: Boolean,
         triggerRevision: Long? = null,
         force: Boolean = false,
-    ) {
-        syncMutex.withLock {
-            val work = state
-            if (!work.enabled || work.token.isBlank() || work.hostUrl.isBlank()) return@withLock
-            val batch = takeSyncBatch(taskRepository.pendingOperations())
-            if (!force && !shouldRunSync(
-                    triggerRevision = triggerRevision,
-                    cursor = work.cursor,
-                    fullSync = fullSync,
-                    hasLocalChanges = batch.isNotEmpty(),
-                    serverRevision = serverRevision,
-                )
-            ) {
-                return@withLock
-            }
-            val sentOperationIds = batch.map { it.operationId }.toSet()
-            val request = SyncRequest(
-                deviceId = work.deviceId,
-                storeId = work.storeId,
+    ): String? = syncMutex.withLock {
+        val work = state
+        if (!work.enabled || work.token.isBlank() || work.hostUrl.isBlank()) {
+            return@withLock "请先在设置中配对并连接主机"
+        }
+        val batch = takeSyncBatch(taskRepository.pendingOperations())
+        if (!force && !shouldRunSync(
+                triggerRevision = triggerRevision,
                 cursor = work.cursor,
                 fullSync = fullSync,
-                mergeLocal = false,
-                changes = batch.map { it.task.toSyncDto(work.deviceId) },
+                hasLocalChanges = batch.isNotEmpty(),
+                serverRevision = serverRevision,
             )
-            _runtime.update { it.copy(connection = SyncConnectionState.CONNECTING, message = "正在同步") }
-            val response = try {
-                api.sync(work.hostUrl, work.token, request)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: SyncHttpException) {
-                if (e.statusCode == 409 && handleStoreConflict()) return@withLock
-                failSync(e)
-                return@withLock
-            } catch (e: Exception) {
-                failSync(e)
-                return@withLock
-            }
-            try {
-                applyResponse(work, response, sentOperationIds)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failSync(e)
-                return@withLock
-            }
-            // 本次未发送完的操作（超过 1000 条或请求期间新增）继续上传。
-            if (taskRepository.pendingOperations().isNotEmpty()) {
-                scope.launch { reconcile(fullSync = false) }
-            }
+        ) {
+            return@withLock null
         }
+        val sentOperationIds = batch.map { it.operationId }.toSet()
+        val request = SyncRequest(
+            deviceId = work.deviceId,
+            storeId = work.storeId,
+            cursor = work.cursor,
+            fullSync = fullSync,
+            mergeLocal = false,
+            changes = batch.map { it.task.toSyncDto(work.deviceId) },
+        )
+        _runtime.update { it.copy(message = "正在同步") }
+        val response = try {
+            api.sync(work.hostUrl, work.token, request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SyncHttpException) {
+            if (e.statusCode == 409 && handleStoreConflict()) return@withLock null
+            val message = describeError(e).second
+            failSync(e)
+            return@withLock message
+        } catch (e: Exception) {
+            val message = describeError(e).second
+            failSync(e)
+            return@withLock message
+        }
+        try {
+            applyResponse(work, response, sentOperationIds)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = describeError(e).second
+            failSync(e)
+            return@withLock message
+        }
+        // 本次未发送完的操作（超过 1000 条或请求期间新增）继续上传。
+        if (taskRepository.pendingOperations().isNotEmpty()) {
+            scope.launch { reconcile(fullSync = false) }
+        }
+        null
     }
 
     private suspend fun applyResponse(work: SyncState, response: SyncResponse, sentOperationIds: Set<String>) {

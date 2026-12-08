@@ -1,9 +1,12 @@
 package com.easytodo.wang.ui
 
 import com.easytodo.wang.sync.DEFAULT_HTTP_PORT
+import com.easytodo.wang.sync.SyncConnectionState
 import com.easytodo.wang.sync.SyncRuntimeState
 
 internal data class SyncHostEntry(val name: String, val hostUrl: String)
+
+internal enum class SyncHostAction { CONNECT, CONNECTING, DISCONNECT }
 
 /** 只输入 IP 时补全协议与固定端口；用户误带协议或端口也能归一化。 */
 internal fun manualHostUrl(input: String, port: Int = DEFAULT_HTTP_PORT): String? {
@@ -52,7 +55,24 @@ internal fun syncHostEntries(state: SyncRuntimeState): List<SyncHostEntry> {
 }
 
 internal fun SyncRuntimeState.isConnectedTo(hostUrl: String): Boolean =
-    enabled && token.isNotBlank() && sameSyncHost(this.hostUrl, hostUrl)
+    enabled && token.isNotBlank() && sameSyncHost(this.hostUrl, hostUrl) &&
+        connection == SyncConnectionState.ONLINE
 
 internal fun SyncRuntimeState.isPairedTo(hostUrl: String): Boolean =
     token.isNotBlank() && sameSyncHost(this.hostUrl, hostUrl)
+
+/** 主机行右侧动作：只有真正在线才显示断开/删除配对，连接中只显示连接中，离线或出错回到连接。 */
+internal fun SyncRuntimeState.syncHostAction(hostUrl: String): SyncHostAction = when {
+    !isPairedTo(hostUrl) -> SyncHostAction.CONNECT
+    isConnectedTo(hostUrl) -> SyncHostAction.DISCONNECT
+    connection == SyncConnectionState.CONNECTING -> SyncHostAction.CONNECTING
+    else -> SyncHostAction.CONNECT
+}
+
+/** 已配对主机离线或出错时的错误信息，供主机名后的错误图标弹窗展示。 */
+internal fun SyncRuntimeState.syncHostError(hostUrl: String): String? =
+    if (isPairedTo(hostUrl) && connection in setOf(SyncConnectionState.OFFLINE, SyncConnectionState.ERROR)) {
+        lastError.ifBlank { message }.takeIf { it.isNotBlank() }
+    } else {
+        null
+    }

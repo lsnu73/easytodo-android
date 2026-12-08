@@ -13,11 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -67,6 +71,7 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
     var manualInput by remember { mutableStateOf("") }
     var editingName by remember { mutableStateOf<String?>(null) }
     var pairingHostUrl by remember { mutableStateOf("") }
+    var errorDialog by remember { mutableStateOf<Pair<SyncHostEntry, String>?>(null) }
 
     // 断开需要两次点击：第一次标记，3 秒内未再次点击则复位。
     LaunchedEffect(pendingDisconnectHost) {
@@ -117,22 +122,16 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
 
         hosts.forEach { host ->
             val pairedHost = state.isPairedTo(host.hostUrl)
-            val connected = state.isConnectedTo(host.hostUrl)
-            val pendingDisconnect = connected && pendingDisconnectHost == host.hostUrl
+            val action = state.syncHostAction(host.hostUrl)
+            val pendingDisconnect = action == SyncHostAction.DISCONNECT && pendingDisconnectHost == host.hostUrl
             val pairingHost = pairingHostUrl == host.hostUrl && state.connection == SyncConnectionState.PAIRING
-            val hostError = if (
-                pairedHost && state.connection in setOf(SyncConnectionState.OFFLINE, SyncConnectionState.ERROR)
-            ) {
-                state.lastError.ifBlank { state.message }.takeIf { it.isNotBlank() }
-            } else {
-                null
-            }
+            val hostError = state.syncHostError(host.hostUrl)
             SyncHostRow(
                 host = host,
-                detail = hostError ?: host.hostUrl,
-                detailColor = if (hostError != null) EasyTodoColors.Red else SettingsMuted,
+                errorMessage = hostError,
+                onShowError = { errorDialog = host to requireNotNull(hostError) },
                 statusLabel = when {
-                    connected -> null
+                    action == SyncHostAction.DISCONNECT || action == SyncHostAction.CONNECTING -> null
                     pairedHost -> statusLabel(state)
                     pairingHost -> "配对中"
                     else -> null
@@ -143,13 +142,13 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
                     else -> SettingsMuted
                 },
                 statusMessage = when {
-                    connected -> null
+                    action == SyncHostAction.DISCONNECT || action == SyncHostAction.CONNECTING -> null
                     hostError != null -> null
                     pairedHost -> state.message.takeIf { it.isNotBlank() && it != statusLabel(state) }
                     pairingHost -> "正在使用 PIN 连接主机"
                     else -> null
                 },
-                connected = connected,
+                action = action,
                 pendingDisconnect = pendingDisconnect,
                 onConnect = {
                     if (pairedHost) {
@@ -261,6 +260,30 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
             },
         )
     }
+
+    errorDialog?.let { (host, error) ->
+        AlertDialog(
+            onDismissRequest = { errorDialog = null },
+            title = { Text("连接错误") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(host.name, style = MaterialTheme.typography.bodyMedium, color = SettingsInk)
+                    Text(host.hostUrl, style = MaterialTheme.typography.labelSmall, color = SettingsMuted)
+                    Text(
+                        text = error,
+                        modifier = Modifier.padding(top = 10.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = EasyTodoColors.Red,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { errorDialog = null }) {
+                    Text("关闭")
+                }
+            },
+        )
+    }
 }
 
 /** 主机列表下方的“手动添加”折叠区：只输入 IP，端口固定显示在输入框右侧。 */
@@ -279,8 +302,14 @@ private fun ManualHostSection(
         ) {
             Box(Modifier.weight(1f).height(1.dp).background(SettingsBrown))
             Text(
+                text = if (expanded) "▾" else "▸",
+                modifier = Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = SettingsMuted,
+            )
+            Text(
                 text = "手动添加",
-                modifier = Modifier.padding(horizontal = 8.dp),
+                modifier = Modifier.padding(start = 4.dp, end = 8.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = SettingsMuted,
             )
@@ -361,12 +390,12 @@ private fun DeviceNameDialog(
 @Composable
 private fun SyncHostRow(
     host: SyncHostEntry,
-    detail: String,
-    detailColor: Color,
+    errorMessage: String?,
+    onShowError: () -> Unit,
     statusLabel: String?,
     statusColor: Color,
     statusMessage: String?,
-    connected: Boolean,
+    action: SyncHostAction,
     pendingDisconnect: Boolean,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
@@ -387,8 +416,21 @@ private fun SyncHostRow(
                 .weight(1f)
                 .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
         ) {
-            Text(host.name, style = MaterialTheme.typography.labelMedium, color = SettingsInk)
-            Text(detail, style = MaterialTheme.typography.labelSmall, color = detailColor)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(host.name, style = MaterialTheme.typography.labelMedium, color = SettingsInk)
+                if (errorMessage != null) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = "连接错误",
+                        modifier = Modifier
+                            .padding(start = 6.dp)
+                            .size(16.dp)
+                            .clickable(onClick = onShowError),
+                        tint = EasyTodoColors.Red,
+                    )
+                }
+            }
+            Text(host.hostUrl, style = MaterialTheme.typography.labelSmall, color = SettingsMuted)
             if (statusLabel != null) {
                 Text(statusLabel, style = MaterialTheme.typography.labelSmall, color = statusColor)
                 if (!statusMessage.isNullOrBlank()) {
@@ -402,15 +444,21 @@ private fun SyncHostRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (connected) {
-                SettingsPaperButton(
-                    text = if (pendingDisconnect) "再次点击断开" else "断开连接",
-                    selected = pendingDisconnect,
-                    onClick = onDisconnect,
-                )
-                SettingsPaperButton("删除配对", false, onClick = onClearPairing)
-            } else {
-                SettingsPaperButton("连接", false, onClick = onConnect)
+            when (action) {
+                SyncHostAction.DISCONNECT -> {
+                    SettingsPaperButton(
+                        text = if (pendingDisconnect) "再次点击断开" else "断开连接",
+                        selected = pendingDisconnect,
+                        onClick = onDisconnect,
+                    )
+                    SettingsPaperButton("删除配对", false, onClick = onClearPairing)
+                }
+                SyncHostAction.CONNECTING -> {
+                    SettingsPaperButton("连接中", true, enabled = false, onClick = {})
+                }
+                SyncHostAction.CONNECT -> {
+                    SettingsPaperButton("连接", false, onClick = onConnect)
+                }
             }
         }
     }

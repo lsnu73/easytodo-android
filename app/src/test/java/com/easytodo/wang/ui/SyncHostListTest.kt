@@ -1,6 +1,7 @@
 package com.easytodo.wang.ui
 
 import com.easytodo.wang.sync.SyncCandidate
+import com.easytodo.wang.sync.SyncConnectionState
 import com.easytodo.wang.sync.SyncRuntimeState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -98,16 +99,71 @@ class SyncHostListTest {
     }
 
     @Test
-    fun connectedRequiresEnabledTokenAndMatchingHost() {
+    fun connectedRequiresEnabledTokenMatchingHostAndOnlineState() {
         val connected = SyncRuntimeState(
             enabled = true,
             hostUrl = "http://192.168.1.10:58080",
             token = "token",
+            connection = SyncConnectionState.ONLINE,
         )
         assertTrue(connected.isConnectedTo("http://192.168.1.10:58080/"))
         assertFalse(connected.isConnectedTo("http://192.168.1.11:58080"))
         assertFalse(connected.copy(enabled = false).isConnectedTo("http://192.168.1.10:58080"))
         assertFalse(connected.copy(token = "").isConnectedTo("http://192.168.1.10:58080"))
+        assertFalse(connected.copy(connection = SyncConnectionState.CONNECTING).isConnectedTo("http://192.168.1.10:58080"))
+        assertFalse(connected.copy(connection = SyncConnectionState.OFFLINE).isConnectedTo("http://192.168.1.10:58080"))
+    }
+
+    @Test
+    fun hostActionOnlyShowsDisconnectWhenActuallyOnline() {
+        val paired = SyncRuntimeState(
+            enabled = true,
+            hostUrl = "http://192.168.1.10:58080",
+            token = "token",
+            connection = SyncConnectionState.OFFLINE,
+        )
+
+        assertEquals(SyncHostAction.CONNECT, paired.syncHostAction(paired.hostUrl))
+        assertEquals(
+            SyncHostAction.CONNECTING,
+            paired.copy(connection = SyncConnectionState.CONNECTING).syncHostAction(paired.hostUrl),
+        )
+        assertEquals(
+            SyncHostAction.DISCONNECT,
+            paired.copy(connection = SyncConnectionState.ONLINE).syncHostAction(paired.hostUrl),
+        )
+        assertEquals(
+            SyncHostAction.CONNECT,
+            paired.copy(connection = SyncConnectionState.ERROR).syncHostAction(paired.hostUrl),
+        )
+        assertEquals(
+            SyncHostAction.CONNECT,
+            paired.copy(connection = SyncConnectionState.ONLINE).syncHostAction("http://192.168.1.11:58080"),
+        )
+        assertEquals(
+            SyncHostAction.CONNECT,
+            paired.copy(token = "").syncHostAction(paired.hostUrl),
+        )
+    }
+
+    @Test
+    fun hostErrorIsOnlyExposedForPairedOfflineOrErroredHosts() {
+        val paired = SyncRuntimeState(
+            hostUrl = "http://192.168.1.10:58080",
+            token = "token",
+            connection = SyncConnectionState.OFFLINE,
+            lastError = "无法连接主机：Connection refused",
+        )
+
+        assertEquals("无法连接主机：Connection refused", paired.syncHostError(paired.hostUrl))
+        assertEquals(
+            "连接中断，正在重连",
+            paired.copy(lastError = "", message = "连接中断，正在重连").syncHostError(paired.hostUrl),
+        )
+        assertEquals(null, paired.copy(connection = SyncConnectionState.CONNECTING).syncHostError(paired.hostUrl))
+        assertEquals(null, paired.copy(connection = SyncConnectionState.ONLINE).syncHostError(paired.hostUrl))
+        assertEquals(null, paired.syncHostError("http://192.168.1.11:58080"))
+        assertEquals(null, paired.copy(token = "").syncHostError(paired.hostUrl))
     }
 
     @Test

@@ -468,9 +468,9 @@ fun SettingsScreen(
     }
 }
 
-/** 设置页提示：固定在屏幕下方，不消费指针事件，点击可穿透到后面的控件。 */
+/** 设置页与首页共用的底部轻提示：固定在屏幕下方，不消费指针事件，点击可穿透到后面的控件。 */
 @Composable
-private fun SettingsToast(message: String) {
+internal fun SettingsToast(message: String) {
     Box(modifier = Modifier.fillMaxSize().padding(bottom = 36.dp), contentAlignment = Alignment.BottomCenter) {
         Text(
             text = message,

@@ -57,6 +57,7 @@ fun EasyTodoApp(
     var settingsOpen by remember { mutableStateOf(false) }
     var settingsSection by remember { mutableStateOf(SettingsSection.ABOUT) }
     var aiMessage by remember { mutableStateOf<String?>(null) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
     var notificationsOpen by remember { mutableStateOf(notificationCenterRequested) }
     var editingTask by remember { mutableStateOf<TodoTask?>(null) }
     var timelineTask by remember { mutableStateOf<TodoTask?>(null) }
@@ -250,7 +251,13 @@ fun EasyTodoApp(
                     }
                 },
                 onNotifications = { notificationsOpen = true },
-                onSyncNow = { syncViewModel.syncNow() },
+                onSyncNow = {
+                    syncViewModel.syncNow { error ->
+                        syncMessage = if (error == null) "同步成功" else "同步失败：$error"
+                    }
+                },
+                syncMessage = syncMessage,
+                onSyncMessageConsumed = { syncMessage = null },
                 unreadCount = unreadCount,
                 holidayCalendar = holidayCalendar,
                 canvasLayoutStore = canvasLayoutStore,
