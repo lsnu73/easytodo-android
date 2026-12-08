@@ -875,7 +875,7 @@ private fun DetailSheetHeader(
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = if (isNewTask) "添加代办" else "任务详情",
+                text = if (isNewTask) "添加待办" else "任务详情",
                 style = MaterialTheme.typography.titleMedium,
                 color = EasyTodoColors.Ink,
             )

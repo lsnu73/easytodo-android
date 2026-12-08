@@ -4,7 +4,7 @@
 
 | 标准术语 | 用户说法（别名） | 代码锚点 | 一句话含义 | 易混淆项 |
 |---|---|---|---|---|
-| 任务 | 「待办」「代办」「那条事项」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:84` 的 `TodoTask` | 本地保存的一条待办记录 | 步骤是任务的一种，不单独出现在普通列表 |
+| 任务 | 「待办」「那条事项」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:84` 的 `TodoTask` | 本地保存的一条待办记录 | 步骤是任务的一种，不单独出现在普通列表 |
 | 回收站 | 「已删除」「删掉的任务」 | `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:233` 的 `deleteTask` | 保存软删除任务、可恢复的视图 | 清空回收站会永久移除 |
 | 未定时任务 | 「没设时间的任务」 | `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:17` 的 `TaskQueries` | 没有截止时间的活动任务 | 已完成任务 |
 | 活页纸 | 「纸张资料」「带横格的纸」 | `app/src/main/java/com/easytodo/wang/ui/theme/PaperVisuals.kt:95` 的 `paperBackground` | 带横格、装订线和打孔的任务纸面 | 木纹桌面 |
@@ -29,7 +29,7 @@
 | 分步时间线 | 「时间线」「步骤列表」 | `app/src/main/java/com/easytodo/wang/ui/TaskTimelineScreen.kt:52` 的 `TaskTimelineScreen` | 按步骤族展示节点、时间、完成状态和依赖关系的纸页 | 全局关系画布 |
 | 步骤族画布 | 「时间线切换的画布」「分步画布」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:222` 的 `CanvasPaper`（`scopeTaskIds` 模式） | 当前步骤族的会话内画布，可放置、连线、断开和移除，不写入全局布局 | 可持久化的全局关系画布 |
 | 前置任务 | 「前置」「先后关系」「依赖」 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:3` 的 `TaskRelations` | 必须先完成才能执行当前任务的关系 | 父子步骤 |
-| 后置任务 | 「后续步骤」「之后步骤」「后置代办」 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:40` 的 `followingSteps` | 沿前置链排在当前任务之后的全部任务，以及同父级下排在当前子步骤之后的步骤 | 前置任务；父任务直接步骤 |
+| 后置任务 | 「后续步骤」「之后步骤」「后置待办」 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:40` 的 `followingSteps` | 沿前置链排在当前任务之后的全部任务，以及同父级下排在当前子步骤之后的步骤 | 前置任务；父任务直接步骤 |
 | AI 厂商配置 | 「AI 厂商」「模型厂商」「API 配置」 | `app/src/main/java/com/easytodo/wang/data/ai/AiConfigRepository.kt:80` 的 `AiConfigRepository` | 厂商端点、鉴权、模型、参数和密钥密文的集合 | 单个模型配置 |
 | 思考档位 | 「思考强度」「思考阶梯」 | `app/src/main/java/com/easytodo/wang/data/ai/AiModels.kt:62` 的 `AiThinkingLadder` | 一组可切换的模型思考参数 | 普通自定义参数 |
 | 级联模型编辑纸 | 「修改模型页」「模型设置页」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:136` 的 `cascadeModel` | 从 AI 主纸右侧展开、可反向动画关闭的模型编辑纸 | 独立弹窗 |
