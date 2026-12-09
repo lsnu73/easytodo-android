@@ -72,4 +72,41 @@ class ConfirmDialogCopyTest {
         assertEquals("回收站中的任务将永久删除，此操作无法撤销。", ConfirmDialogCopy.EmptyTrashMessage.plainText())
         assertTrue(ConfirmDialogCopy.EmptyTrashMessage.none { it.bold })
     }
+
+    @Test
+    fun recurringDeleteMessageBoldsOnlyTaskName() {
+        val message = ConfirmDialogCopy.recurringDeleteMessage("每日喝水")
+        assertEquals("当前待办“每日喝水”，请选择删除范围。", message.plainText())
+        assertEquals(listOf("每日喝水"), message.filter { it.bold }.map { it.text })
+    }
+
+    @Test
+    fun connectionErrorShowsBoldHostMutedUrlAndRedError() {
+        val message = ConfirmDialogCopy.connectionErrorMessage("家里电脑", "http://192.168.1.2:8080", "连接超时")
+        assertEquals("家里电脑\nhttp://192.168.1.2:8080\n连接超时", message.plainText())
+        assertEquals(listOf("家里电脑"), message.filter { it.bold }.map { it.text })
+        assertEquals(listOf("家里电脑"), message.filter { it.tone == DialogTextTone.Normal && it.bold }.map { it.text })
+        assertEquals(listOf("\nhttp://192.168.1.2:8080"), message.filter { it.tone == DialogTextTone.Muted }.map { it.text })
+        assertEquals(listOf("\n连接超时"), message.filter { it.tone == DialogTextTone.Error }.map { it.text })
+    }
+
+    @Test
+    fun timeConflictMessageListsConflictsThenExplainsCancel() {
+        val message = ConfirmDialogCopy.timeConflictMessage(listOf("甲 -> 乙", "乙 -> 丙"))
+        assertEquals("甲 -> 乙\n乙 -> 丙\n\n前置任务应早于后置任务。取消不会保存这次时间修改。", message.plainText())
+        assertTrue(message.none { it.bold })
+    }
+
+    @Test
+    fun aiPrivacyAndNewVersionCopyKeepPlainSegments() {
+        assertEquals(
+            "任务标题与细节将发送到您在设置中配置的 AI 服务商。是否继续？",
+            ConfirmDialogCopy.aiPrivacyMessage().plainText(),
+        )
+        assertEquals("发现新版本 v1.2.1", ConfirmDialogCopy.newVersionTitle("1.2.1"))
+        assertEquals(
+            "当前版本 v1.2.0，最新版本 v1.2.1。可以打开下载页手动下载。",
+            ConfirmDialogCopy.newVersionMessage("1.2.0", "1.2.1").plainText(),
+        )
+    }
 }
