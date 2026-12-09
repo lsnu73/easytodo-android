@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -373,12 +372,21 @@ fun PaperPileScreen(
     }
 
     if (showEmptyTrashDialog) {
-        AlertDialog(
-            onDismissRequest = { showEmptyTrashDialog = false },
-            title = { Text("清空回收站") },
-            text = { Text("回收站中的任务将永久删除，此操作无法撤销。") },
-            confirmButton = { TextButton(onClick = { onEmptyTrash(); showEmptyTrashDialog = false }) { Text("清空") } },
-            dismissButton = { TextButton(onClick = { showEmptyTrashDialog = false }) { Text("取消") } },
+        PaperConfirmDialog(
+            title = ConfirmDialogCopy.EmptyTrashTitle,
+            message = ConfirmDialogCopy.EmptyTrashMessage,
+            actions = listOf(
+                PaperDialogAction(
+                    label = ConfirmDialogCopy.EmptyTrashConfirm,
+                    primary = true,
+                    onClick = { onEmptyTrash(); showEmptyTrashDialog = false },
+                ),
+                PaperDialogAction(
+                    label = ConfirmDialogCopy.Cancel,
+                    onClick = { showEmptyTrashDialog = false },
+                ),
+            ),
+            onDismiss = { showEmptyTrashDialog = false },
         )
     }
 }
