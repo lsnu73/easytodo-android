@@ -36,10 +36,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -440,14 +438,13 @@ fun SettingsScreen(
         }
 
         availableRelease?.let { release ->
-            AlertDialog(
-                onDismissRequest = { availableRelease = null },
-                title = { Text("发现新版本 v${release.versionName}") },
-                text = {
-                    Text("当前版本 v${versionName.ifBlank { "1.0" }}，最新版本 v${release.versionName}。可以打开下载页手动下载。")
-                },
-                confirmButton = {
-                    TextButton(
+            PaperConfirmDialog(
+                title = ConfirmDialogCopy.newVersionTitle(release.versionName),
+                message = ConfirmDialogCopy.newVersionMessage(versionName.ifBlank { "1.0" }, release.versionName),
+                actions = listOf(
+                    PaperDialogAction(
+                        label = ConfirmDialogCopy.OpenDownloadPage,
+                        primary = true,
                         onClick = {
                             runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.releaseUrl)))
@@ -456,11 +453,10 @@ fun SettingsScreen(
                             }
                             availableRelease = null
                         },
-                    ) { Text("打开下载页") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { availableRelease = null }) { Text("稍后") }
-                },
+                    ),
+                    PaperDialogAction(label = ConfirmDialogCopy.Later, onClick = { availableRelease = null }),
+                ),
+                onDismiss = { availableRelease = null },
             )
         }
 

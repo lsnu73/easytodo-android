@@ -262,26 +262,17 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
     }
 
     errorDialog?.let { (host, error) ->
-        AlertDialog(
-            onDismissRequest = { errorDialog = null },
-            title = { Text("连接错误") },
-            text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(host.name, style = MaterialTheme.typography.bodyMedium, color = SettingsInk)
-                    Text(host.hostUrl, style = MaterialTheme.typography.labelSmall, color = SettingsMuted)
-                    Text(
-                        text = error,
-                        modifier = Modifier.padding(top = 10.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = EasyTodoColors.Red,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { errorDialog = null }) {
-                    Text("关闭")
-                }
-            },
+        PaperConfirmDialog(
+            title = ConfirmDialogCopy.ConnectionErrorTitle,
+            message = ConfirmDialogCopy.connectionErrorMessage(host.name, host.hostUrl, error),
+            actions = listOf(
+                PaperDialogAction(
+                    label = ConfirmDialogCopy.Close,
+                    primary = true,
+                    onClick = { errorDialog = null },
+                ),
+            ),
+            onDismiss = { errorDialog = null },
         )
     }
 }
