@@ -409,17 +409,21 @@ fun CanvasPaper(
 
     pendingConnection?.let { (fromId, toId) ->
         val conflicts = TaskRelations.timeOrderConflicts(toId, listOf(fromId), latestTasks)
-        AlertDialog(
-            onDismissRequest = { pendingConnection = null },
-            title = { Text("时间顺序冲突") },
-            text = { Text(conflicts.joinToString("\n")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onConnect(toId, fromId)
-                    pendingConnection = null
-                }) { Text("强制连线") }
-            },
-            dismissButton = { TextButton(onClick = { pendingConnection = null }) { Text("取消") } },
+        PaperConfirmDialog(
+            title = ConfirmDialogCopy.TimeConflictTitle,
+            message = ConfirmDialogCopy.canvasConnectionConflictMessage(conflicts),
+            actions = listOf(
+                PaperDialogAction(
+                    label = ConfirmDialogCopy.ForceConnect,
+                    primary = true,
+                    onClick = {
+                        onConnect(toId, fromId)
+                        pendingConnection = null
+                    },
+                ),
+                PaperDialogAction(label = ConfirmDialogCopy.Cancel, onClick = { pendingConnection = null }),
+            ),
+            onDismiss = { pendingConnection = null },
         )
     }
 }

@@ -11,9 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.easytodo.wang.data.CanvasLayoutStore
 import com.easytodo.wang.data.TodoTask
 import com.easytodo.wang.data.TaskRelations
@@ -287,17 +284,21 @@ fun EasyTodoApp(
         }
     }
     pendingTimeEdit?.let { edit ->
-        AlertDialog(
-            onDismissRequest = { pendingTimeEdit = null },
-            title = { Text("时间顺序冲突") },
-            text = { Text(edit.conflicts.joinToString("\n") + "\n\n前置任务应早于后置任务。取消不会保存这次时间修改。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.updateTask(edit.taskId, edit.title, edit.note, edit.dueAtMillis, edit.reminder, edit.recurrence)
-                    pendingTimeEdit = null
-                }) { Text("仍要保存") }
-            },
-            dismissButton = { TextButton(onClick = { pendingTimeEdit = null }) { Text("取消修改") } },
+        PaperConfirmDialog(
+            title = ConfirmDialogCopy.TimeConflictTitle,
+            message = ConfirmDialogCopy.timeConflictMessage(edit.conflicts),
+            actions = listOf(
+                PaperDialogAction(
+                    label = ConfirmDialogCopy.SaveAnyway,
+                    primary = true,
+                    onClick = {
+                        viewModel.updateTask(edit.taskId, edit.title, edit.note, edit.dueAtMillis, edit.reminder, edit.recurrence)
+                        pendingTimeEdit = null
+                    },
+                ),
+                PaperDialogAction(label = ConfirmDialogCopy.CancelEdit, onClick = { pendingTimeEdit = null }),
+            ),
+            onDismiss = { pendingTimeEdit = null },
         )
     }
 }

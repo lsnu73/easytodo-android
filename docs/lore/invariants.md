@@ -151,7 +151,7 @@
 
 - **INV-030** 删除任务时，如果同父级存在后续子步骤或沿前置链可达后置任务，必须先让用户选择仅删除当前任务或删除当前及之后步骤；不得静默删除，也不得静默保留后续步骤。
   - 违反代价：用户无法区分删除范围，可能误删后续安排，或留下本应一起删除的后续步骤。
-  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:40` 的 `followingSteps`；`app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:555` 的详情删除分支与 `:789` 的 `StepDeleteDialog`；`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:582` 的 `requestRowDelete` 与 `:859` 的列表删除弹窗；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:296` 的 `deleteTaskWithFollowingSteps`。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskRelations.kt:40` 的 `followingSteps`；`app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:556` 的详情删除分支与 `:789` 的 `StepDeleteDialog`；`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:600` 的 `requestRowDelete` 与 `:859` 的列表删除弹窗；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:296` 的 `deleteTaskWithFollowingSteps`。
   - 代码索引：见 [atlas/features/分步任务与依赖.md](../../atlas/features/分步任务与依赖.md)、[atlas/features/手机端任务列表与编辑.md](../../atlas/features/手机端任务列表与编辑.md)
 
 - **INV-031** 步骤族画布断开父子或前置连线时只能删除关系，不得自动移除或隐藏任务卡片；会话内的任务范围只增不减，卡片显示与隐藏只能由用户移除操作决定。

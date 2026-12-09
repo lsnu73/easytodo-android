@@ -1,6 +1,6 @@
 # AI 任务生成
 
-- 最后校验：2026-12-06（@ `main`）
+- 最后校验：2026-12-09（@ `main`）
 - 状态：开发中
 - 关联 lore：[2026-11-29-AI配置与生成链路](../../lore/decisions/2026-11-29-AI配置与生成链路.md)、[2026-12-03-AI提示词与电脑端保持一致](../../lore/decisions/2026-12-03-AI提示词与电脑端保持一致.md)、[2026-12-06-AI顺序任务改用前置链并禁止汇总父任务](../../lore/decisions/2026-12-06-AI顺序任务改用前置链并禁止汇总父任务.md)、[INV-008](../../lore/invariants.md#inv-008)、[INV-009](../../lore/invariants.md#inv-009)、[INV-027](../../lore/invariants.md#inv-027)
 - 关联坑点：[2026-12-03-多级参数路径写入丢失导致thinking缺少type](../../lore/pitfalls/2026-12-03-多级参数路径写入丢失导致thinking缺少type.md)
@@ -13,12 +13,12 @@
 ## 2. 入口与调用链
 
 - 设置入口：顶部齿轮 → “AI 任务生成”卷 → `SettingsAiDocument`（`app/src/main/java/com/easytodo/wang/ui/SettingsAiDocument.kt:68`）。厂商返回的模型显示在“可获取模型”块，已添加的模型显示在“可用模型”块，两个列表都是无边框行；API Key 输入框固定单行，不随内容换行；高级设置不包含“全部模型高级设置”块。
-- 设置提示：连接测试、获取模型等结果不再显示在纸张底部，由 `SettingsScreen` 的 `SettingsToast`（`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:294`）显示在屏幕下方，3 秒后自动消失；浮层不拦截点击。
+- 设置提示：连接测试、获取模型等结果不再显示在纸张底部，由 `SettingsScreen` 的 `SettingsToast`（`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:469`）显示在屏幕下方，3 秒后自动消失；浮层不拦截点击。
 - 厂商管理：添加按钮打开内置厂商菜单；厂商卡片默认折叠，展开后可修改名称、Base URL、鉴权方式、API Key，测试连接、获取模型、添加模型和打开高级设置。
 - 配置保存：`AiSettingsViewModel`（`app/src/main/java/com/easytodo/wang/ui/AiSettingsViewModel.kt:34`）调用 `AiConfigRepository.saveProvider`；文本失焦保存，按钮操作立即保存。删除厂商、模型、参数和档位需要二次确认。
 - 密钥保存：`AiConfigRepository`（`app/src/main/java/com/easytodo/wang/data/ai/AiConfigRepository.kt:80`）通过 `AndroidAiKeyCipher` 加密 API Key，只把密文写入 providers.json；明文旧配置加载时自动迁移。
 - 模型编辑：点击模型“修改”后，`SettingsScreen` 从 AI 主纸右侧级联展开模型纸；模型 ID、显示名称、参数和思考档位在同一层编辑。点击 AI 主纸、返回按钮或系统返回键会播放收回动画。
-- 生成入口：新建任务纸点击“AI 拆解” → 标题或细节任一有内容即可点击，生成期间按钮显示转圈和“AI 处理中…” → 首次使用显示隐私确认 → `TaskViewModel.generateWithAi`（`app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt:181`）→ `AiTaskGenerator.generate`（`app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt:41`）。标题为空时把细节当作待办输入，本地降级仍保留细节原文。
+- 生成入口：新建任务纸点击“AI 拆解” → 标题或细节任一有内容即可点击，生成期间按钮显示转圈和“AI 处理中…” → 首次使用弹出共用确认弹窗 `PaperConfirmDialog`（标题「AI 任务拆解」，按钮「同意并继续」为金色、「取消」，正文由 `ConfirmDialogCopy.aiPrivacyMessage` 生成）→ `TaskViewModel.generateWithAi`（`app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt:181`）→ `AiTaskGenerator.generate`（`app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt:41`）。标题为空时把细节当作待办输入，本地降级仍保留细节原文。
 - 请求构造：`AiPromptBuilder`（`app/src/main/java/com/easytodo/wang/data/ai/AiRequestBodyComposer.kt:102`）使用东八区时间和包含 `recurrence`、`prerequisiteIndexes` 的结构化输出 Schema。系统提示词共 11 条，其中第 9 条要求顺序发生的多件独立事情输出为独立任务并写入前序下标，第 10 条禁止生成“任务总结”“总任务”“汇总”“安排”等只用于汇总其他任务的父任务。`AiRequestBodyComposer` 按厂商参数、模型参数、思考档位合并请求，多级路径（如 `thinking.type`）逐层写入，并阻止覆盖 `model`、`messages`、`stream`、`response_format` 等传输字段。用户只配置 `thinking` 子字段时补齐必需的 `type`，不删除任何自定义参数。
 - 网络请求：向 `{baseUrl}/chat/completions` 发送非流式 POST，整次调用超时 30 秒。HTTP 400/422 且错误文本明确指向 `response_format` 或 `json_schema` 时，依次降级为 `json_object` 和不带该字段；响应体只读取一次，失败时把厂商返回的错误摘要写入结果文案。
 - 结果转换：解析 `choices[0].message.content` 或 `choices[0].text`，去掉 Markdown 代码围栏和 JSON 前后的说明文字，读取 `tasks[].title/details/dueAt/recurrence/steps/prerequisiteIndexes`；重复规则映射到本地枚举，步骤只保留一层。`prerequisiteIndexes` 只接受小于当前任务下标且标题有效的前置项，去重后映射为草稿的 `prerequisiteClientIds`。
@@ -83,3 +83,4 @@
 - 2026-11-29 新厂商不再预置思考路径或档位；模型编辑改为档案纸级联，并补齐点击主纸、返回按钮和系统返回键的关闭动画。
 - 2026-12-03 系统提示词和 Schema 与电脑端 PromptBuilder.cs 对齐并解析 `recurrence`；允许只填细节发起拆解，生成按钮增加等待动画；修复多级参数路径丢失子字段的问题，补齐 `thinking.type`；模型列表拆为“可获取模型/可用模型”且改为无边框，删除“全部模型高级设置”，API Key 固定单行；设置提示改为屏幕下方 Toast。
 - 2026-12-06 手机端提示词增加 `prerequisiteIndexes` 和禁止汇总父任务规则：顺序发生的多件独立事情输出为独立任务并建立前置链，解析时把前置下标映射为任务 ID；更新结果写入与已知限制说明。
+- 2026-12-09 首次使用的隐私确认改用共用确认弹窗 `PaperConfirmDialog`，标题「AI 任务拆解」，按钮「同意并继续/取消」。

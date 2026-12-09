@@ -59,7 +59,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -740,18 +739,22 @@ fun TaskEditorScreen(
         )
     }
     if (showAiPrivacy) {
-        AlertDialog(
-            onDismissRequest = { showAiPrivacy = false },
-            title = { Text("AI 任务拆解") },
-            text = { Text("任务标题与细节将发送到您在设置中配置的 AI 服务商。是否继续？") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showAiPrivacy = false
-                    onConfirmAiPrivacy()
-                    onAiGenerate(saveTitle.trim(), note.trim())
-                }) { Text("同意并继续") }
-            },
-            dismissButton = { TextButton(onClick = { showAiPrivacy = false }) { Text("取消") } },
+        PaperConfirmDialog(
+            title = ConfirmDialogCopy.AiPrivacyTitle,
+            message = ConfirmDialogCopy.aiPrivacyMessage(),
+            actions = listOf(
+                PaperDialogAction(
+                    label = ConfirmDialogCopy.AiPrivacyConfirm,
+                    primary = true,
+                    onClick = {
+                        showAiPrivacy = false
+                        onConfirmAiPrivacy()
+                        onAiGenerate(saveTitle.trim(), note.trim())
+                    },
+                ),
+                PaperDialogAction(label = ConfirmDialogCopy.Cancel, onClick = { showAiPrivacy = false }),
+            ),
+            onDismiss = { showAiPrivacy = false },
         )
     }
     if (showRecurringDelete && task != null) {
@@ -815,38 +818,27 @@ internal fun RecurringDeleteDialog(
     onDismiss: () -> Unit,
     onSelect: (RecurrenceDeleteScope) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("删除重复任务") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = EasyTodoColors.Ink)
-                Text(
-                    "请选择删除范围",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = EasyTodoColors.Ink3,
-                )
-                RecurringDeleteOption("仅删本次") { onSelect(RecurrenceDeleteScope.CURRENT) }
-                RecurringDeleteOption("仅删未来（保留本次）") { onSelect(RecurrenceDeleteScope.FUTURE) }
-                RecurringDeleteOption("全部删除（含已完成）") { onSelect(RecurrenceDeleteScope.ALL) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
+    PaperConfirmDialog(
+        title = ConfirmDialogCopy.RecurringDeleteTitle,
+        message = ConfirmDialogCopy.recurringDeleteMessage(title),
+        actions = listOf(
+            PaperDialogAction(
+                label = ConfirmDialogCopy.DeleteCurrentInstance,
+                primary = true,
+                onClick = { onSelect(RecurrenceDeleteScope.CURRENT) },
+            ),
+            PaperDialogAction(
+                label = ConfirmDialogCopy.DeleteFutureInstances,
+                onClick = { onSelect(RecurrenceDeleteScope.FUTURE) },
+            ),
+            PaperDialogAction(
+                label = ConfirmDialogCopy.DeleteAllInstances,
+                onClick = { onSelect(RecurrenceDeleteScope.ALL) },
+            ),
+            PaperDialogAction(label = ConfirmDialogCopy.Cancel, onClick = onDismiss),
+        ),
+        onDismiss = onDismiss,
     )
-}
-
-@Composable
-private fun RecurringDeleteOption(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = text,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Start,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
 }
 
 @Composable
