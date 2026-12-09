@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -159,34 +158,31 @@ fun TaskTimelineScreen(
 
     blockedToggle?.let { target ->
         val blockers = TaskRelations.incompleteBlockers(target, family)
-        AlertDialog(
-            onDismissRequest = { blockedToggle = null },
-            title = { Text("前置任务未完成") },
-            text = {
-                Text("「${target.title}」还有 ${blockers.size} 项前置或父任务未完成。")
-            },
-            confirmButton = {
-                TextButton(
+        PaperConfirmDialog(
+            title = ConfirmDialogCopy.PrerequisiteIncompleteTitle,
+            message = ConfirmDialogCopy.prerequisiteIncompleteMessage(target.title, blockers.size),
+            actions = listOf(
+                PaperDialogAction(
+                    label = ConfirmDialogCopy.CompleteWithPrerequisites,
+                    primary = true,
+                    testTag = "timeline-complete-all",
                     onClick = {
                         blockedToggle = null
                         blockers.forEach { id -> family.firstOrNull { it.id == id }?.let(onToggle) }
                         onToggle(target)
                     },
-                    modifier = Modifier.testTag("timeline-complete-all"),
-                ) { Text("一键完成") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { blockedToggle = null }) { Text("取消") }
-                    TextButton(
-                        onClick = {
-                            blockedToggle = null
-                            onToggle(target)
-                        },
-                        modifier = Modifier.testTag("timeline-complete-force"),
-                    ) { Text("强制完成") }
-                }
-            },
+                ),
+                PaperDialogAction(
+                    label = ConfirmDialogCopy.CompleteAnyway,
+                    testTag = "timeline-complete-force",
+                    onClick = {
+                        blockedToggle = null
+                        onToggle(target)
+                    },
+                ),
+                PaperDialogAction(label = ConfirmDialogCopy.Cancel, onClick = { blockedToggle = null }),
+            ),
+            onDismiss = { blockedToggle = null },
         )
     }
 }

@@ -1,7 +1,7 @@
 # EasyTodo Android · 项目地图（atlas）
 
 > 本目录回答「代码做了什么、在哪里」。回答「为什么这样写」请看 [../lore/](../lore/)。
-> 最后校验：2026-12-06
+> 最后校验：2026-12-09
 > 状态：开发中
 
 ## 一句话
@@ -57,6 +57,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 | 改版本号、Git 标签或发布流程 | [getting-started.md](getting-started.md) |
 | 改 AI 厂商、模型、密钥或任务拆解 | [features/AI任务生成.md](features/AI任务生成.md) |
 | 改步骤、父子关系或前置依赖 | [features/分步任务与依赖.md](features/分步任务与依赖.md) |
+| 改确认弹窗的标题、正文或按钮 | [features/分步任务与依赖.md](features/分步任务与依赖.md) |
 | 改画布放置、拖动、连线或布局持久化 | [features/画布视图.md](features/画布视图.md) |
 | 改通知列表、未读、任务提醒或任务动作 | [features/通知中心.md](features/通知中心.md) |
 | 改桌面小组件、今日/一周待办或小组件添加弹窗 | [features/桌面小组件.md](features/桌面小组件.md) |

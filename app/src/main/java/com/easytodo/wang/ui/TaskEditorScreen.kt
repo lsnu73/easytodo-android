@@ -793,24 +793,19 @@ internal fun StepDeleteDialog(
     onDeleteCurrent: () -> Unit,
     onDeleteFollowing: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("删除步骤") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = EasyTodoColors.Ink)
-                Text(
-                    "后续还有 $followingCount 个步骤，请选择删除范围",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = EasyTodoColors.Ink3,
-                )
-                RecurringDeleteOption("仅删除当前步骤") { onDeleteCurrent() }
-                RecurringDeleteOption("删除当前及之后步骤") { onDeleteFollowing() }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
+    PaperConfirmDialog(
+        title = ConfirmDialogCopy.StepDeleteTitle,
+        message = ConfirmDialogCopy.stepDeleteMessage(title, followingCount),
+        actions = listOf(
+            PaperDialogAction(
+                label = ConfirmDialogCopy.DeleteWithFollowing,
+                primary = true,
+                onClick = onDeleteFollowing,
+            ),
+            PaperDialogAction(label = ConfirmDialogCopy.DeleteCurrentOnly, onClick = onDeleteCurrent),
+            PaperDialogAction(label = ConfirmDialogCopy.Cancel, onClick = onDismiss),
+        ),
+        onDismiss = onDismiss,
     )
 }
 

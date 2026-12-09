@@ -1,6 +1,6 @@
 # 术语表
 
-- 最后校验：2026-12-08
+- 最后校验：2026-12-09
 
 | 标准术语 | 用户说法（别名） | 代码锚点 | 一句话含义 | 易混淆项 |
 |---|---|---|---|---|
@@ -20,6 +20,7 @@
 | 重复规则 | 「重复」「每天/每周」「只工作日/只节假日」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:67` 的 `RecurrenceRule` | 任务完成滚动到下一实例的规则 | 日历未来虚拟实例不落库 |
 | 重复任务删除范围 | 「仅删本次」「仅删未来」「全部删除」「删除该条/未来所有/已完成全部」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:94` 的 `RecurrenceDeleteScope` | 未完成重复任务删除时的三种范围：跳过当前实例、终止重复、整条删除 | 普通任务删除；回收站恢复 |
 | 步骤删除范围 | 「删除当前步骤」「删除当前及之后步骤」「只删当前」「连后面一起删」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:789` 的 `StepDeleteDialog` | 删除存在后续步骤的任务时的两种范围：只删除当前任务，或同时删除当前任务和后续步骤 | 重复任务删除范围；清空回收站 |
+| 确认弹窗 | 「模态弹窗」「弹窗」「确认框」 | `app/src/main/java/com/easytodo/wang/ui/PaperConfirmDialog.kt:79` 的 `PaperConfirmDialog` | 居中标题与正文、整宽按钮的确认对话框，两个按钮并排、三个及以上纵向堆叠 | 设置页级联纸；系统通知弹窗 |
 | 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:117` 的 `SettingsScreen` | AI、权限、同步、关于四卷完整档案纸组成的应用内设置层 | 已删除快捷键与桌面组件卷 |
 | 最近任务开关 | 「隐藏最近任务」「最近任务隐藏」 | `app/src/main/java/com/easytodo/wang/data/AppSettings.kt:14` 的 `hideFromRecents` | 控制主界面是否出现在系统最近任务列表的设置项，默认开启 | 电池优化、自启动 |
 | 关系画布 | 「画布」「白板」「连线」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:222` 的 `CanvasPaper` | 可放置、拖动、缩放和连接任务关系的持久化画布 | 普通任务列表、步骤族画布 |

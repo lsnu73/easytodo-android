@@ -90,6 +90,7 @@ app/
                         │   ├── NotificationCenterScreen.kt — [通知中心] 顶栏搜索、信封卡片列表、展开正文、完成待办/删除、同步离线通知的“同步设置”和清空（次：局域网同步）
                         │   ├── NotificationPresentation.kt — [通知中心] 通知类型到展示码、状态小字和色调的纯映射，信封两位序号（次：局域网同步）
                         │   ├── NotificationViewModel.kt — [通知中心] 任务变化扫描、每分钟提醒扫描、未读统计、完成待办时删除通知和删除通知及其待办（次：本地任务管理）
+                        │   ├── PaperConfirmDialog.kt — [分步任务与依赖] 共用确认弹窗：居中标题与正文、加粗片段、按钮按数量并排或堆叠；`ConfirmDialogCopy` 提供标题、按钮文案和正文模板（次：手机端任务列表与编辑、纸堆舞台与窄屏排列）
                         │   ├── PaperMotion.kt — [纸堆舞台与窄屏排列] 纸张动画时长、缓动曲线和任务/资料共享尺寸（次：设置资料卷）
                         │   ├── PaperPileScreen.kt — [纸堆舞台与窄屏排列] 七纸槽位、移动动画、连续搜索、顶栏同步图标与结果提示、任务行、重复任务与步骤删除范围、当日纸、草稿保存、三级级联、时间线空白点击和时间线画布手势分流（次：手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观）
                         │   ├── PaperView.kt — [纸堆舞台与窄屏排列] 七纸顺序、单字标题和筛选映射（次：木纹桌面与活页纸外观）
@@ -184,6 +185,7 @@ app/
 | `app/src/main/java/com/easytodo/wang/ui/NotificationPresentation.kt` | [通知中心](features/通知中心.md) | 局域网同步 | 通知类型到展示码、状态小字和色调的纯映射，信封两位序号 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观 | 七纸槽位、移动动画、连续搜索、顶栏同步图标与结果提示、任务行、重复任务与步骤删除范围、当日纸、草稿保存、三级级联、时间线空白点击和时间线画布手势分流 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列.md) | 设置资料卷 | 纸张动画时长、缓动曲线和任务/资料共享尺寸 |
+| `app/src/main/java/com/easytodo/wang/ui/PaperConfirmDialog.kt` | [分步任务与依赖](features/分步任务与依赖.md) | 手机端任务列表与编辑、纸堆舞台与窄屏排列 | 共用确认弹窗：居中标题与正文、加粗片段、按钮按数量并排或堆叠；`ConfirmDialogCopy` 提供标题、按钮文案和正文模板 |
 | `app/src/main/java/com/easytodo/wang/ui/CalendarPaper.kt` | [日历视图](features/日历视图.md) | 纸堆舞台与窄屏排列、木纹桌面与活页纸外观 | 单字标题、台历月视图、非中央台历预览、滑动翻月、日期格、任务点、WiFi 刷新和节假日角标 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑.md) | 中文时间解析、AI任务生成、分步任务与依赖 | 作文纸详情、时间/提醒/重复、草稿上提、编辑任务时的步骤、AI 拆解与等待动画、完成、重复任务与步骤删除范围弹窗 |
 | `app/src/main/java/com/easytodo/wang/data/time/NaturalTimeParser.kt` | [中文时间解析](features/中文时间解析.md) | 手机端任务列表与编辑 | 中文日期、时刻、提醒和重复词规则 |
