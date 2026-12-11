@@ -1,6 +1,13 @@
 package com.easytodo.wang.ui
 
 import android.R.attr.maxHeight
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -210,9 +218,6 @@ fun CalendarPaper(
         effectiveHolidayCalendar.ensureYear(month.year)
     }
     val zoneId = ZoneId.systemDefault()
-    val firstOffset = (month.atDay(1).dayOfWeek.value + 6) % 7
-    val dayCount = month.lengthOfMonth()
-    val rowCount = (firstOffset + dayCount + 6) / 7
     val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
     val tasksByDay = tasks.groupBy { task ->
         task.dueAtMillis?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
@@ -315,147 +320,170 @@ fun CalendarPaper(
             }
         }
 
-        Column(
+        AnimatedContent(
+            targetState = month,
+            transitionSpec = {
+                val direction = if (targetState > initialState) 1 else -1
+                (
+                    slideInHorizontally(tween(CALENDAR_MONTH_ANIM_MILLIS)) { width -> direction * width } +
+                        fadeIn(tween(CALENDAR_MONTH_ANIM_MILLIS))
+                    ).togetherWith(
+                    slideOutHorizontally(tween(CALENDAR_MONTH_ANIM_MILLIS)) { width -> -direction * width } +
+                        fadeOut(tween(CALENDAR_MONTH_ANIM_MILLIS)),
+                )
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(horizontal = 12.dp)
                 .padding(top = 4.dp, bottom = 12.dp)
+                .clipToBounds()
                 .border(1.dp, EasyTodoColors.PaperBorder)
                 .pointerInput(swipeThresholdPx) {
                     var totalDrag = 0f
-                    var monthChanged = false
-
                     detectHorizontalDragGestures(
-                        onDragStart = {
-                            totalDrag = 0f
-                            monthChanged = false
-                        },
-                        onHorizontalDrag = { _, dragAmount ->
-                            totalDrag += dragAmount
-                            if (!monthChanged && abs(totalDrag) >= swipeThresholdPx) {
-                                month = if (totalDrag < 0f) {
-                                    month.plusMonths(1)
-                                } else {
-                                    month.minusMonths(1)
-                                }
-                                monthChanged = true
-                            }
-                        },
-                        onDragCancel = {
-                            totalDrag = 0f
-                            monthChanged = false
-                        },
+                        onDragStart = { totalDrag = 0f },
+                        onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount },
+                        onDragCancel = { totalDrag = 0f },
                         onDragEnd = {
+                            if (abs(totalDrag) >= swipeThresholdPx) {
+                                month = if (totalDrag < 0f) month.plusMonths(1) else month.minusMonths(1)
+                            }
                             totalDrag = 0f
-                            monthChanged = false
                         },
                     )
                 },
-        ) {
-            repeat(rowCount) { row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                ) {
-                    repeat(7) { column ->
-                        val day = row * 7 + column - firstOffset + 1
-                        val date = if (day in 1..month.lengthOfMonth()) month.atDay(day) else null
-                        val dayTasks = date?.let { tasksByDay[it].orEmpty() }.orEmpty()
-                        val selected = date != null && date == selectedDate
-                        val isToday = date == today
-                        val holidayKind = date?.let { effectiveHolidayCalendar.getKind(it) }
-                            ?: HolidayKind.None
+            label = "calendar-month",
+        ) { targetMonth ->
+            MonthGrid(
+                month = targetMonth,
+                tasksByDay = tasksByDay,
+                selectedDate = selectedDate,
+                today = today,
+                holidayCalendar = effectiveHolidayCalendar,
+                onDateSelected = onDateSelected,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
 
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxSize()
-                                .then(
-                                    if (date == null) {
-                                        Modifier.drawBehind {
-                                            drawRect(Color(0xFFF3EEE3))
-                                            drawDiagonalHatching()
-                                        }
-                                    } else {
-                                        Modifier.background(
-                                            when {
-                                                selected -> Color(0xFFDCE8F4)
-                                                else -> Color(0xFFFFFDF6)
-                                            },
-                                        )
-                                    },
-                                )
-                                .border(
-                                    width = if (selected) 1.5.dp else 0.7.dp,
-                                    color = when {
-                                        selected -> EasyTodoColors.Blue
-                                        else -> Color(0x338A6D3F)
-                                    },
-                                )
-                                .clickable(enabled = date != null) { date?.let(onDateSelected) }
-                                .then(
-                                    if (date != null) {
-                                        Modifier.testTag("calendar-day-$date")
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (date != null) {
-                                Box(modifier = Modifier.align(Alignment.TopEnd)) {
-                                    HolidayBadge(date = date, kind = holidayKind)
-                                }
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
-                                    modifier = if (isToday) {
-                                        Modifier
-                                            .size(26.dp)
-                                            .border(1.5.dp, EasyTodoColors.Red, CircleShape)
-                                    } else {
-                                        Modifier.size(26.dp)
-                                    },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = date?.dayOfMonth?.toString().orEmpty(),
-                                        color = when {
-                                            date == null -> Color.Transparent
-                                            isToday || date.dayOfWeek.value >= 6 -> EasyTodoColors.Red
-                                            selected -> EasyTodoColors.Blue
-                                            else -> EasyTodoColors.Ink
-                                        },
-                                        fontFamily = FontFamily.Serif,
-                                        fontWeight = if (isToday || selected) {
-                                            FontWeight.Black
-                                        } else {
-                                            FontWeight.Bold
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.height(6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    dayTasks.take(4).forEach { task ->
-                                        Box(
-                                            Modifier
-                                                .size(4.dp)
-                                                .background(
-                                                    if (task.isCompleted) {
-                                                        EasyTodoColors.Green
-                                                    } else {
-                                                        EasyTodoColors.Blue
-                                                    },
-                                                    CircleShape,
-                                                ),
-                                        )
+@Composable
+private fun MonthGrid(
+    month: YearMonth,
+    tasksByDay: Map<LocalDate?, List<TodoTask>>,
+    selectedDate: LocalDate?,
+    today: LocalDate,
+    holidayCalendar: HolidayCalendar,
+    onDateSelected: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val firstOffset = (month.atDay(1).dayOfWeek.value + 6) % 7
+    val dayCount = month.lengthOfMonth()
+    val rowCount = (firstOffset + dayCount + 6) / 7
+    Column(modifier = modifier) {
+        repeat(rowCount) { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                repeat(7) { column ->
+                    val day = row * 7 + column - firstOffset + 1
+                    val date = if (day in 1..dayCount) month.atDay(day) else null
+                    val dayTasks = date?.let { tasksByDay[it].orEmpty() }.orEmpty()
+                    val selected = date != null && date == selectedDate
+                    val isToday = date == today
+                    val holidayKind = date?.let { holidayCalendar.getKind(it) }
+                        ?: HolidayKind.None
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .then(
+                                if (date == null) {
+                                    Modifier.drawBehind {
+                                        drawRect(Color(0xFFF3EEE3))
+                                        drawDiagonalHatching()
                                     }
+                                } else {
+                                    Modifier.background(
+                                        when {
+                                            selected -> Color(0xFFDCE8F4)
+                                            else -> Color(0xFFFFFDF6)
+                                        },
+                                    )
+                                },
+                            )
+                            .border(
+                                width = if (selected) 1.5.dp else 0.7.dp,
+                                color = when {
+                                    selected -> EasyTodoColors.Blue
+                                    else -> Color(0x338A6D3F)
+                                },
+                            )
+                            .clickable(enabled = date != null) { date?.let(onDateSelected) }
+                            .then(
+                                if (date != null) {
+                                    Modifier.testTag("calendar-day-$date")
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (date != null) {
+                            Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                                HolidayBadge(date = date, kind = holidayKind)
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = if (isToday) {
+                                    Modifier
+                                        .size(26.dp)
+                                        .border(1.5.dp, EasyTodoColors.Red, CircleShape)
+                                } else {
+                                    Modifier.size(26.dp)
+                                },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = date?.dayOfMonth?.toString().orEmpty(),
+                                    color = when {
+                                        date == null -> Color.Transparent
+                                        isToday || date.dayOfWeek.value >= 6 -> EasyTodoColors.Red
+                                        selected -> EasyTodoColors.Blue
+                                        else -> EasyTodoColors.Ink
+                                    },
+                                    fontFamily = FontFamily.Serif,
+                                    fontWeight = if (isToday || selected) {
+                                        FontWeight.Black
+                                    } else {
+                                        FontWeight.Bold
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.height(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                dayTasks.take(4).forEach { task ->
+                                    Box(
+                                        Modifier
+                                            .size(4.dp)
+                                            .background(
+                                                if (task.isCompleted) {
+                                                    EasyTodoColors.Green
+                                                } else {
+                                                    EasyTodoColors.Blue
+                                                },
+                                                CircleShape,
+                                            ),
+                                    )
                                 }
                             }
                         }
@@ -656,3 +684,5 @@ private fun DrawScope.drawDiagonalHatching() {
         }
     }
 }
+
+private const val CALENDAR_MONTH_ANIM_MILLIS = 220

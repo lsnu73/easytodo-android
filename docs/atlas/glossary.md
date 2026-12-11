@@ -1,6 +1,6 @@
 # 术语表
 
-- 最后校验：2026-12-09
+- 最后校验：2026-12-12
 
 | 标准术语 | 用户说法（别名） | 代码锚点 | 一句话含义 | 易混淆项 |
 |---|---|---|---|---|
@@ -57,3 +57,6 @@
 | 同步前台通知 | 「常驻通知」「同步那一栏通知」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:109` 的 `buildNotification` | 前台服务必须保留的常驻通知，显示连接状态并提供取消/重试/设置入口 | 任务提醒系统弹窗 |
 | 同步离线通知 | 「同步断了的通知」「离线提醒」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:169` 的 `publishOfflineNotice` | SSE 停止自动重连后写入应用内通知中心的提醒，带同步设置入口 | 同步前台通知 |
 | 更新安装包 | 「安装包」「下载的更新」「直接安装」 | `app/src/main/java/com/easytodo/wang/data/update/ApkUpdateDownloader.kt:98` 的 `install` | 检查更新后通过 DownloadManager 下载到本机、校验后可交给系统安装器安装的 APK | 发布页；系统安装确认页 |
+| 通知提示音 | 「音效」「提示音」 | `app/src/main/java/com/easytodo/wang/notifications/NotificationTone.kt:17` 的 `playReminder` | 系统提醒投递成功后由应用用 `ToneGenerator` 实时合成的短提示音 | 通知渠道声音、系统通知声音 |
+| 逾期分组 | 「逾期分类」「逾期的待办」 | `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:34` 的今天分组 | 把已过截止时间且未完成的任务集中展示的分组 | 待办逾期通知、过期任务 |
+| 删除主机 | 「移除主机」 | `app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:284` 的 `deleteHost` | 从最近主机和扫描结果中移除主机并清空配对信息 | 删除配对、断开连接 |
