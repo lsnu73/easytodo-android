@@ -280,6 +280,32 @@ class SyncClientController internal constructor(
         SyncService.stop(appContext)
     }
 
+    /** 删除主机及配对信息：移除最近主机与扫描结果；删除当前主机会断开并清空令牌。 */
+    suspend fun deleteHost(rawHostUrl: String) {
+        val url = api.normalizeBaseUrl(rawHostUrl)
+        if (url.isBlank()) return
+        val clearingCurrent = state.token.isNotBlank() && sameSyncHostUrl(state.hostUrl, url)
+        if (clearingCurrent) {
+            stopSse()
+            stopHeartbeat()
+            debounceJob?.cancel()
+            retryJob?.cancel()
+            retryStopped = false
+        }
+        stateMutex.withLock {
+            state = removeSyncHost(state, url)
+            persistLocked()
+        }
+        _runtime.update {
+            it.copy(candidates = it.candidates.filterNot { candidate -> sameSyncHostUrl(candidate.hostUrl, url) })
+        }
+        refreshRuntime()
+        if (clearingCurrent) {
+            _runtime.update { it.copy(connection = SyncConnectionState.IDLE, message = "已删除主机") }
+            SyncService.stop(appContext)
+        }
+    }
+
     suspend fun discover(): List<SyncCandidate> {
         _runtime.update { it.copy(discovering = true, message = "正在发现主机", candidates = emptyList()) }
         val raw = runCatching { discovery.discover() }.getOrDefault(emptyList())

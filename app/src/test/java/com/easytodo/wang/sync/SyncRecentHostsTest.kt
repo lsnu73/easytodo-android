@@ -1,6 +1,7 @@
 package com.easytodo.wang.sync
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,6 +67,55 @@ class SyncRecentHostsTest {
         val infos = recentSyncHostInfos(hosts)
 
         assertEquals(listOf("新", "旧"), infos.map { it.name })
+    }
+
+    @Test
+    fun removeSyncHostClearsCurrentPairingAndRecentRecord() {
+        val state = SyncState(
+            enabled = true,
+            hostUrl = "http://192.168.1.10:58080",
+            hostName = "书房电脑",
+            token = "token",
+            storeId = "store",
+            cursor = 42L,
+            lastSyncedAtMillis = 500L,
+            resetRequired = true,
+            recentHosts = listOf(
+                recent("HTTP://192.168.1.10:58080/", "书房电脑", "token", 100L),
+                recent("http://192.168.1.11:58080", "客厅电脑", "token-2", 200L),
+            ),
+        )
+
+        val removed = removeSyncHost(state, "http://192.168.1.10:58080/")
+
+        assertEquals(listOf("http://192.168.1.11:58080"), removed.recentHosts.map { it.hostUrl })
+        assertFalse(removed.enabled)
+        assertEquals("", removed.token)
+        assertEquals("", removed.hostName)
+        assertEquals("", removed.storeId)
+        assertEquals(0L, removed.cursor)
+        assertFalse(removed.resetRequired)
+    }
+
+    @Test
+    fun removeSyncHostKeepsPairingWhenDeletingAnotherHost() {
+        val state = SyncState(
+            enabled = true,
+            hostUrl = "http://192.168.1.10:58080",
+            hostName = "书房电脑",
+            token = "token",
+            recentHosts = listOf(
+                recent("http://192.168.1.10:58080", "书房电脑", "token", 100L),
+                recent("http://192.168.1.11:58080", "客厅电脑", "token-2", 200L),
+            ),
+        )
+
+        val removed = removeSyncHost(state, "http://192.168.1.11:58080")
+
+        assertEquals("http://192.168.1.10:58080", removed.hostUrl)
+        assertEquals("token", removed.token)
+        assertTrue(removed.enabled)
+        assertEquals(listOf("书房电脑"), removed.recentHosts.map { it.hostName })
     }
 
     private fun recent(url: String, name: String, token: String, time: Long) =

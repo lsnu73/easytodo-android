@@ -126,6 +126,7 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
             val pendingDisconnect = action == SyncHostAction.DISCONNECT && pendingDisconnectHost == host.hostUrl
             val pairingHost = pairingHostUrl == host.hostUrl && state.connection == SyncConnectionState.PAIRING
             val hostError = state.syncHostError(host.hostUrl)
+            val canDeleteHost = action == SyncHostAction.CONNECT && !pairingHost
             SyncHostRow(
                 host = host,
                 errorMessage = hostError,
@@ -166,6 +167,12 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
                     }
                 },
                 onClearPairing = { viewModel.clearPairing() },
+                canDeleteHost = canDeleteHost,
+                onDeleteHost = {
+                    pendingDisconnectHost = ""
+                    manualHosts = manualHosts.filterNot { sameSyncHost(it, host.hostUrl) }
+                    viewModel.deleteHost(host.hostUrl)
+                },
             )
         }
         if (!paired && hosts.isNotEmpty()) {
@@ -391,6 +398,8 @@ private fun SyncHostRow(
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     onClearPairing: () -> Unit,
+    canDeleteHost: Boolean,
+    onDeleteHost: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -449,6 +458,9 @@ private fun SyncHostRow(
                 }
                 SyncHostAction.CONNECT -> {
                     SettingsPaperButton("连接", false, onClick = onConnect)
+                    if (canDeleteHost) {
+                        SettingsPaperButton("删除主机", false, onClick = onDeleteHost)
+                    }
                 }
             }
         }

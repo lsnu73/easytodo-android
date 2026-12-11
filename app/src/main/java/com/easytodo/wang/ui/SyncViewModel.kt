@@ -34,6 +34,8 @@ class SyncViewModel(private val controller: SyncClientController) : ViewModel() 
 
     fun clearPairing() = viewModelScope.launch { controller.resetPairing() }
 
+    fun deleteHost(hostUrl: String) = viewModelScope.launch { controller.deleteHost(hostUrl) }
+
     fun syncNow(onResult: (String?) -> Unit = {}) = viewModelScope.launch {
         onResult(controller.syncNow())
     }

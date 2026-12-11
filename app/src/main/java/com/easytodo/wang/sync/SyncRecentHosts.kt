@@ -31,6 +31,30 @@ internal fun mergeRecentSyncHost(
     return merged.sortedByDescending { it.lastUsedAtMillis }.take(limit)
 }
 
+/**
+ * 删除一台主机：始终从最近主机中移除；若它是当前已配对主机，
+ * 同时清空令牌与游标，下次连接必须重新输入 PIN 配对。
+ */
+internal fun removeSyncHost(state: SyncState, rawHostUrl: String): SyncState {
+    val url = normalizeSyncHostUrl(rawHostUrl)
+    val recentHosts = state.recentHosts.filterNot { sameSyncHostUrl(it.hostUrl, url) }
+    val forgetCurrent = state.token.isNotBlank() && sameSyncHostUrl(state.hostUrl, url)
+    return if (forgetCurrent) {
+        state.copy(
+            enabled = false,
+            token = "",
+            hostName = "",
+            storeId = "",
+            cursor = 0,
+            lastSyncedAtMillis = 0,
+            resetRequired = false,
+            recentHosts = recentHosts,
+        )
+    } else {
+        state.copy(recentHosts = recentHosts)
+    }
+}
+
 /** 生成桌面长按菜单的候选主机：去重、跳过不可用记录，按最近使用时间排序并截断。 */
 internal fun recentSyncHostInfos(
     hosts: List<SyncRecentHost>,
