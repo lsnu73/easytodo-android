@@ -62,7 +62,7 @@ internal class SystemNotificationPresenter(private val context: Context) {
 
         if (instant) {
             builder.setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         }
 
@@ -83,6 +83,7 @@ internal class SystemNotificationPresenter(private val context: Context) {
 
         return try {
             notificationManager.notify(systemNotificationId, builder.build())
+            if (reminder) NotificationTone.playReminder()
             true
         } catch (_: SecurityException) {
             false
@@ -189,8 +190,9 @@ internal class SystemNotificationPresenter(private val context: Context) {
                     "通知",
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
-                    description = "任务提醒与通知横幅"
+                    description = "任务提醒与通知横幅；提示音由应用实时生成"
                     enableVibration(true)
+                    setSound(null, null)
                 },
             )
             manager.createNotificationChannel(

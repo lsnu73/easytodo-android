@@ -11,6 +11,7 @@ import com.easytodo.wang.data.NotificationKind
 import com.easytodo.wang.data.NotificationRepository
 import com.easytodo.wang.data.TaskRepository
 import com.easytodo.wang.data.TodoTask
+import com.easytodo.wang.notifications.dueNotificationKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -172,22 +173,27 @@ internal suspend fun scanTaskNotifications(
     zoneId: ZoneId,
 ): List<AppNotification> {
     val published = mutableListOf<AppNotification>()
-    val today = Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
     tasks.filter { !it.isDeleted && !it.isCompleted && it.dueAtMillis != null }
         .forEach { task ->
             val dueAt = requireNotNull(task.dueAtMillis)
             val dueDate = Instant.ofEpochMilli(dueAt).atZone(zoneId).toLocalDate()
-            when {
-                dueDate.isBefore(today) -> notificationRepository.publish(
-                    kind = NotificationKind.OVERDUE,
-                    title = task.title,
-                    message = "任务已逾期，请尽快处理。",
-                    taskId = task.id,
-                    dueAtMillis = dueAt,
-                    sourceKey = "overdue:${task.id}:$dueDate",
-                    action = NotificationAction("完成任务", NotificationActionKind.COMPLETE_TASK, task.id),
-                )?.let(published::add)
-                dueDate == today && dueAt <= now -> notificationRepository.publish(
+            when (dueNotificationKind(task, now, zoneId, requireReached = true)) {
+                NotificationKind.OVERDUE -> {
+                    // 逾期后移除同一任务的“待办到期”，准时提醒下两者不会同时出现。
+                    notificationRepository.notifications.value
+                        .filter { it.taskId == task.id && it.kind == NotificationKind.TODO_DUE }
+                        .forEach { notificationRepository.delete(it.id) }
+                    notificationRepository.publish(
+                        kind = NotificationKind.OVERDUE,
+                        title = task.title,
+                        message = "任务已逾期，请尽快处理。",
+                        taskId = task.id,
+                        dueAtMillis = dueAt,
+                        sourceKey = "overdue:${task.id}:$dueDate",
+                        action = NotificationAction("完成任务", NotificationActionKind.COMPLETE_TASK, task.id),
+                    )?.let(published::add)
+                }
+                NotificationKind.TODO_DUE -> notificationRepository.publish(
                     kind = NotificationKind.TODO_DUE,
                     title = task.title,
                     message = "任务今天到期。",
@@ -196,6 +202,7 @@ internal suspend fun scanTaskNotifications(
                     sourceKey = "due:${task.id}:$dueDate",
                     action = NotificationAction("完成任务", NotificationActionKind.COMPLETE_TASK, task.id),
                 )?.let(published::add)
+                else -> Unit
             }
 
             val reminderAt = task.nextReminderAtMillis() ?: return@forEach

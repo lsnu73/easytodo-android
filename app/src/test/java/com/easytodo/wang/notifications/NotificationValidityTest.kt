@@ -54,6 +54,16 @@ class NotificationValidityTest {
     }
 
     @Test
+    fun onTimeTaskDueTodayUsesOverdueInsteadOfDue() {
+        val task = task(dueAt = now).copy(reminder = ReminderRule(mode = ReminderMode.ON_TIME))
+        val overdue = notification(NotificationKind.OVERDUE, task, now)
+        val due = notification(NotificationKind.TODO_DUE, task, now)
+
+        assertTrue(isTaskNotificationCurrent(overdue, task, now, zoneId))
+        assertFalse(isTaskNotificationCurrent(due, task, now, zoneId))
+    }
+
+    @Test
     fun staleTaskNotificationsKeepsUnhandledReminderAndSelectsHandledOnes() {
         val activeTask = task(dueAt = now + 60_000L)
         val reminderAt = requireNotNull(activeTask.nextReminderAtMillis())
@@ -85,11 +95,12 @@ class NotificationValidityTest {
         )
         val task = task(dueAt = now + 60_000L)
         val due = notification(NotificationKind.TODO_DUE, task, now).copy(id = "n-due")
+        val overdue = notification(NotificationKind.OVERDUE, task, now).copy(id = "n-overdue")
         val completed = task.copy(completedAtMillis = now)
 
-        val stale = staleTaskNotifications(listOf(taskless, due), listOf(completed), now, zoneId)
+        val stale = staleTaskNotifications(listOf(taskless, due, overdue), listOf(completed), now, zoneId)
 
-        assertEquals(listOf("n-due"), stale.map { it.id })
+        assertEquals(listOf("n-due", "n-overdue"), stale.map { it.id })
     }
 
     private fun task(dueAt: Long): TodoTask = TodoTask(

@@ -171,6 +171,61 @@ class NotificationViewModelTest {
         assertEquals(2, repository.notifications.value.count { it.kind == NotificationKind.REMINDER })
     }
 
+    @Test
+    fun onTimeReminderPublishesOverdueInsteadOfDueAfterDueTime() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(now, ReminderRule(mode = ReminderMode.ON_TIME))
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+
+        assertEquals(1, repository.notifications.value.count { it.kind == NotificationKind.OVERDUE })
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.TODO_DUE })
+        assertEquals(1, repository.notifications.value.count { it.kind == NotificationKind.REMINDER })
+    }
+
+    @Test
+    fun onTimeReminderDoesNotPublishDueBeforeItsDueTime() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(now + 2 * 60 * 60_000L, ReminderRule(mode = ReminderMode.ON_TIME))
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.TODO_DUE })
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.OVERDUE })
+    }
+
+    @Test
+    fun onTimeTaskKeepsOnlyOneOverdueNotificationAfterDateRollover() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(now, ReminderRule(mode = ReminderMode.ON_TIME))
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+        scanTaskNotifications(listOf(task), now + 24 * 60 * 60_000L, repository, zoneId)
+
+        assertEquals(1, repository.notifications.value.count { it.kind == NotificationKind.OVERDUE })
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.TODO_DUE })
+    }
+
+    @Test
+    fun overdueScanRemovesSupersededDueNotification() = runBlocking {
+        val repository = NotificationRepository(InMemoryNotificationStorage(), { now })
+        val task = task(now, ReminderRule(mode = ReminderMode.ON_TIME))
+        val dueDate = java.time.Instant.ofEpochMilli(now).atZone(zoneId).toLocalDate()
+        repository.publish(
+            kind = NotificationKind.TODO_DUE,
+            title = task.title,
+            message = "任务今天到期。",
+            taskId = task.id,
+            dueAtMillis = now,
+            sourceKey = "due:${task.id}:$dueDate",
+        )
+
+        scanTaskNotifications(listOf(task), now, repository, zoneId)
+
+        assertTrue(repository.notifications.value.none { it.kind == NotificationKind.TODO_DUE })
+        assertEquals(1, repository.notifications.value.count { it.kind == NotificationKind.OVERDUE })
+    }
+
     private fun task(
         dueAt: Long,
         reminder: ReminderRule,

@@ -178,3 +178,13 @@
   - 违反代价：用户取消一次后需要重新下载安装包，更新流程增加等待和流量消耗，直接安装入口失效。
   - 强制点：`app/src/main/java/com/easytodo/wang/data/update/UpdateDownloadStore.kt:38` 的下载记录持久化；`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:176` 的启动恢复、`:185` 的状态查询与 `:626` 的“安装 vX”按钮；`app/src/main/java/com/easytodo/wang/data/update/ApkUpdateDownloader.kt:120` 的 `discard` 只在文件丢失、校验失败、版本落后或开始新下载时调用，用户取消安装不会触发清理。
   - 代码索引：见 [atlas/features/设置资料卷.md](../../atlas/features/设置资料卷.md)
+
+- **INV-036** 提醒规则为“准时”的任务到达截止时间后，只能保留“待办逾期”通知，不得同时生成或保留“待办到期”通知。
+  - 违反代价：同一任务在通知中心出现到期和逾期两条提示，用户会重复处理同一件事，未读数量也会虚高。
+  - 强制点：`app/src/main/java/com/easytodo/wang/notifications/NotificationValidity.kt:14` 的 `dueNotificationKind`；`app/src/main/java/com/easytodo/wang/ui/NotificationViewModel.kt:169` 的 `scanTaskNotifications` 生成逾期时删除同任务的到期记录；`NotificationViewModelTest` 与 `NotificationValidityTest` 覆盖该规则。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
+
+- **INV-037** 任务完成、删除、延期或截止时间变化后，必须删除该任务的全部关联应用内通知，包括提醒、到期和逾期，不得只取消系统通知而保留记录。
+  - 违反代价：已完成的逾期任务继续留在通知中心，用户点击通知会看到已完成的任务，通知中心无法反映当前任务状态。
+  - 强制点：`app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt:101` 的 `cancelStaleTaskNotifications` 对失效任务通知统一调用 `delete`；`app/src/main/java/com/easytodo/wang/notifications/NotificationValidity.kt:53` 的 `staleTaskNotifications` 提供失效集合。
+  - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)

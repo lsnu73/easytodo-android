@@ -104,12 +104,9 @@ class EasyTodoApplication : Application() {
         staleTaskNotifications(notificationRepository.notifications.value, tasks, now, zoneId)
             .forEach { notification ->
                 notificationPresenter.cancel(notification)
-                if (notification.kind == NotificationKind.REMINDER) {
-                    // 提醒已被处理（完成/延期/删除）时从应用内通知中心移除；未处理的提醒仍保留。
-                    notificationRepository.delete(notification.id)
-                } else if (notification.systemNotificationPosted == false) {
-                    notificationRepository.markSystemNotificationPosted(notification.id)
-                }
+                // 任务完成、删除、延期或时间被修改后，关联通知不再有效，
+                // 统一从应用内通知中心移除，避免已完成的逾期任务继续留下提醒。
+                notificationRepository.delete(notification.id)
             }
     }
 

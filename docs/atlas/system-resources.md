@@ -71,7 +71,7 @@
 - WorkManager：注册每 15 分钟的补救任务和一次性重排任务，用于重新扫描通知和重排闹钟。
 - BroadcastReceiver：`ReminderReceiver` 接收闹钟，`NotificationActionReceiver` 接收完成/推迟动作，`ReminderRescheduleReceiver` 在开机、时间修改、时区修改和应用更新后重排；`WidgetActionReceiver` 在小组件刷新、勾选完成、日期/时间/时区修改和应用更新后刷新桌面小组件。
 - 桌面小组件：`TodayWidgetProvider` 和 `WeekWidgetProvider` 注册为桌面 AppWidget，系统约每 30 分钟以及日期/时间/时区变化时触发刷新；小组件复用应用私有目录中的任务 JSON 文件，不新增数据文件。
-- NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道；启动同步前台服务时创建最低重要度的“同步前台”渠道（`sync_foreground_v2`），并删除旧“同步”渠道。
+- NotificationChannel：应用启动时创建“通知”和“静默通知”两个系统通知渠道；“通知”渠道不设置系统声音，任务提醒的提示音由应用在投递成功后合成。启动同步前台服务时创建最低重要度的“同步前台”渠道（`sync_foreground_v2`），并删除旧“同步”渠道。
 - DownloadManager：关于页检查到新版本且发布附带 APK 时，应用向系统 DownloadManager 登记下载，文件保存到应用外部私有目录 `Download/`，并显示系统下载通知；页面关闭后下载继续。
 - FileProvider：`androidx.core.content.FileProvider` 以 `${applicationId}.fileprovider` 暴露 `Download/` 目录中的更新安装包，授权给系统安装器一次性读取。
 - 前台服务：`SyncService`（`dataSync` 类型）在启用局域网同步时显示“待办同步”常驻通知，正文显示连接状态，提供“取消连接/重新尝试”和“同步设置”动作；通知被移除或通知权限关闭时写入应用内提醒；SSE 停止重连时写入“同步离线”应用内通知。断开同步时停止。
