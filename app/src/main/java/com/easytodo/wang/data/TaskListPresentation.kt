@@ -32,7 +32,22 @@ object TaskListPresentation {
         val items = mutableListOf<TaskListItem>()
         when (filter) {
             TaskFilter.TODAY -> {
-                items += active.filter { !it.isCompleted }.map { TaskListItem.Task(it) }
+                val todayTasks = active.filter { !it.isCompleted }
+                val todayOverdue = todayTasks.filter { task ->
+                    task.dueAtMillis?.let { it < nowMillis } == true
+                }
+                val previousOverdue = TaskQueries.overdueTasks(tasks, nowMillis, zoneId, query)
+                    .filter { it.kind == TaskKind.TASK }
+                    .filterNot { TaskRelations.isBlocked(it, tasks) }
+                val overdue = (todayOverdue + previousOverdue)
+                    .distinctBy { it.id }
+                    .sortedWith(activeTaskOrder())
+                val overdueIds = overdue.mapTo(mutableSetOf()) { it.id }
+                if (overdue.isNotEmpty()) {
+                    items += TaskListItem.Group("逾期")
+                    items += overdue.map { TaskListItem.Task(it) }
+                }
+                items += todayTasks.filterNot { it.id in overdueIds }.map { TaskListItem.Task(it) }
                 val completed = tasks.filter {
                     it.kind == TaskKind.TASK && !it.isDeleted && it.isCompleted &&
                         TaskQueries.completedOn(it, today, zoneId)
@@ -53,6 +68,10 @@ object TaskListPresentation {
         val allItems = items.filterIsInstance<TaskListItem.Task>().map { it.task }
         return TaskPresentation(items, allItems.associate { "${it.id}:${it.dueAtMillis}" to chips(it, tasks, nowMillis, zoneId) })
     }
+
+    /** 把列表中已过截止时间且未完成的任务分到“逾期”组，保持原有顺序。 */
+    fun splitOverdue(tasks: List<TodoTask>, nowMillis: Long): Pair<List<TodoTask>, List<TodoTask>> =
+        tasks.partition { !it.isCompleted && it.dueAtMillis != null && it.dueAtMillis < nowMillis }
 
     fun chips(
         task: TodoTask,

@@ -559,7 +559,7 @@ private fun PaperPileStage(
         com.easytodo.wang.data.HolidayCalendar { date -> it.isWorkday(date) }
     } ?: com.easytodo.wang.data.WeekendHolidayCalendar
     val dayTasks = selectedDate?.let { date ->
-        com.easytodo.wang.data.TaskQueries.tasksOnDate(
+        com.easytodo.wang.data.TaskQueries.dayPaperTasks(
             tasks = state.allTasks,
             date = date,
             query = state.query,
@@ -625,7 +625,7 @@ private fun PaperPileStage(
     }
 
     fun selectDate(date: LocalDate) {
-        val tasks = com.easytodo.wang.data.TaskQueries.tasksOnDate(
+        val tasks = com.easytodo.wang.data.TaskQueries.dayPaperTasks(
             tasks = state.allTasks,
             date = date,
             query = state.query,
@@ -1194,31 +1194,75 @@ private fun DayPaper(
                 }
             },
         )
+        val (overdue, remaining) = com.easytodo.wang.data.TaskListPresentation.splitOverdue(
+            tasks,
+            System.currentTimeMillis(),
+        )
         LazyColumn(
             modifier = Modifier.fillMaxSize().listRuling(),
             contentPadding = PaddingValues(start = 52.dp, end = 8.dp, bottom = 16.dp),
         ) {
-            items(tasks.size, key = { "${tasks[it].id}:${tasks[it].dueAtMillis}" }) { index ->
-                val task = tasks[index]
-                TaskRow(
-                    task = task,
-                    chips = com.easytodo.wang.data.TaskListPresentation.chips(
-                        task,
-                        allTasks,
-                        System.currentTimeMillis(),
-                        java.time.ZoneId.systemDefault(),
-                        timeOnly = true,
-                    ),
-                    selected = false,
-                    showRestore = false,
-                    onToggle = { onToggle(task) },
-                    onDelete = { onDelete(task) },
-                    onRestore = { onRestore(task) },
-                    onEdit = { onEdit(task) },
+            if (overdue.isNotEmpty()) {
+                item(key = "day-group-overdue") {
+                    Text(
+                        text = "逾期:",
+                        modifier = Modifier.fillMaxWidth().height(42.dp).padding(top = 10.dp)
+                            .testTag("day-paper-overdue"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = EasyTodoColors.Red,
+                    )
+                }
+                items(overdue.size, key = { "overdue-${overdue[it].id}:${overdue[it].dueAtMillis}" }) { index ->
+                    DayPaperTaskRow(
+                        task = overdue[index],
+                        allTasks = allTasks,
+                        onToggle = onToggle,
+                        onDelete = onDelete,
+                        onRestore = onRestore,
+                        onEdit = onEdit,
+                    )
+                }
+            }
+            items(remaining.size, key = { "${remaining[it].id}:${remaining[it].dueAtMillis}" }) { index ->
+                DayPaperTaskRow(
+                    task = remaining[index],
+                    allTasks = allTasks,
+                    onToggle = onToggle,
+                    onDelete = onDelete,
+                    onRestore = onRestore,
+                    onEdit = onEdit,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun DayPaperTaskRow(
+    task: TodoTask,
+    allTasks: List<TodoTask>,
+    onToggle: (TodoTask) -> Unit,
+    onDelete: (TodoTask) -> Unit,
+    onRestore: (TodoTask) -> Unit,
+    onEdit: (TodoTask) -> Unit,
+) {
+    TaskRow(
+        task = task,
+        chips = com.easytodo.wang.data.TaskListPresentation.chips(
+            task,
+            allTasks,
+            System.currentTimeMillis(),
+            java.time.ZoneId.systemDefault(),
+            timeOnly = true,
+        ),
+        selected = false,
+        showRestore = false,
+        onToggle = { onToggle(task) },
+        onDelete = { onDelete(task) },
+        onRestore = { onRestore(task) },
+        onEdit = { onEdit(task) },
+    )
 }
 
 @Composable

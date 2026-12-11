@@ -77,6 +77,41 @@ object TaskQueries {
         return active + completed
     }
 
+    /** 今天之前到期且仍未完成的任务；步骤只保留当前可执行的一步，供“逾期”分组使用。 */
+    fun overdueTasks(
+        tasks: List<TodoTask>,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        query: String = "",
+    ): List<TodoTask> {
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+        val keyword = query.trim()
+        return tasks
+            .filter { !it.isDeleted && !it.isCompleted && it.dueAtMillis != null && it.matchesQuery(keyword) }
+            .filter {
+                Instant.ofEpochMilli(requireNotNull(it.dueAtMillis)).atZone(zoneId).toLocalDate()
+                    .isBefore(today)
+            }
+            .filter { isCurrentStep(it, tasks) }
+            .sortedWith(activeTaskOrder())
+    }
+
+    /** 当日纸任务：今天额外并入更早日期的逾期任务，避免逾期待办只在过去日期里可见。 */
+    fun dayPaperTasks(
+        tasks: List<TodoTask>,
+        date: LocalDate,
+        query: String = "",
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        holidayCalendar: HolidayCalendar = WeekendHolidayCalendar,
+    ): List<TodoTask> {
+        val base = tasksOnDate(tasks, date, query, nowMillis, zoneId, holidayCalendar)
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+        if (date != today) return base
+        val baseIds = base.mapTo(mutableSetOf()) { it.id }
+        return overdueTasks(tasks, nowMillis, zoneId, query).filterNot { it.id in baseIds } + base
+    }
+
     fun expandCalendarTasks(
         tasks: List<TodoTask>,
         startDate: LocalDate,

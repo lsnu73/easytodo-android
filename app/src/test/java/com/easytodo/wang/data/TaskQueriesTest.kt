@@ -152,6 +152,38 @@ class TaskQueriesTest {
     }
 
     @Test
+    fun overdueTasksIncludeOnlyEarlierUnfinishedTasks() {
+        val tasks = listOf(
+            task("yesterday", atDate(today.minusDays(1))),
+            task("today", atDate(today)),
+            task("completed", atDate(today.minusDays(1)), completed = true),
+            task("deleted", atDate(today.minusDays(1)), deleted = true),
+        )
+
+        assertEquals(
+            listOf("yesterday"),
+            TaskQueries.overdueTasks(tasks, now, zoneId).map { it.title },
+        )
+    }
+
+    @Test
+    fun dayPaperForTodayMergesOverdueTasksWithoutDuplicatingTodayOccurrence() {
+        val overdue = task("overdue", atDate(today.minusDays(1)))
+        val recurring = task(
+            title = "daily",
+            dueAtMillis = atDate(today.minusDays(1)),
+            recurrence = RecurrenceRule.DAILY,
+        )
+        val scheduledToday = task("today", atDate(today))
+        val tasks = listOf(overdue, recurring, scheduledToday)
+
+        val day = TaskQueries.dayPaperTasks(tasks, today, nowMillis = now, zoneId = zoneId)
+
+        assertEquals(listOf("overdue", "daily", "today"), day.map { it.title })
+        assertEquals(1, day.count { it.id == recurring.id })
+    }
+
+    @Test
     fun searchMatchesTitleAndNoteIgnoringCase() {
         val tasks = listOf(task("Weekly Report", null, note = "Write Summary"))
 

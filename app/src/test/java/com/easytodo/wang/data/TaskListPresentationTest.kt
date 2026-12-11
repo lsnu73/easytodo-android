@@ -108,6 +108,45 @@ class TaskListPresentationTest {
         assertTrue(visible.items.any { it is TaskListItem.Task && it.task.id == "blocked" })
     }
 
+    @Test
+    fun todayPlacesOverdueTasksInLeadingGroup() {
+        val yesterday = task("yesterday", today.minusDays(1).atTime(9, 0))
+        val earlierToday = task("earlier", today.atTime(9, 0))
+        val laterToday = task("later", today.atTime(15, 0))
+
+        val presentation = TaskListPresentation.build(
+            listOf(yesterday, earlierToday, laterToday),
+            TaskFilter.TODAY,
+            nowMillis = now,
+            zoneId = zone,
+        )
+
+        assertEquals(
+            listOf("逾期", "yesterday", "earlier", "later"),
+            presentation.items.map {
+                when (it) {
+                    is TaskListItem.Group -> it.title
+                    is TaskListItem.Task -> it.task.title
+                }
+            },
+        )
+    }
+
+    @Test
+    fun splitOverdueSeparatesPastDueUnfinishedTasks() {
+        val past = task("past", today.atTime(9, 0))
+        val future = task("future", today.atTime(15, 0))
+        val completedPast = task("completed", today.atTime(8, 0), completed = true)
+
+        val (overdue, rest) = TaskListPresentation.splitOverdue(
+            listOf(past, future, completedPast),
+            now,
+        )
+
+        assertEquals(listOf("past"), overdue.map { it.id })
+        assertEquals(listOf("future", "completed"), rest.map { it.id })
+    }
+
     private fun task(
         id: String,
         due: java.time.LocalDateTime,
