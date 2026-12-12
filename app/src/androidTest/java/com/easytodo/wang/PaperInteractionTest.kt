@@ -56,8 +56,6 @@ class PaperInteractionTest {
         val suffix = System.currentTimeMillis().toString()
         val taskTitle = "开会$suffix"
         composeRule.onNodeWithTag("task-title-input").performTextInput("明天下午3点$taskTitle")
-        composeRule.onNodeWithText("已识别：明天 下午3点").assertExists()
-        composeRule.onNodeWithText("任务标题：$taskTitle").assertExists()
         clickText("保存")
 
         clickTag("paper-preview-CALENDAR")

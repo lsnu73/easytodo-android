@@ -41,6 +41,38 @@ data class ReminderHint(
     }
 }
 
+enum class ParsedSegmentKind {
+    Time,
+    Reminder,
+    Recurrence,
+}
+
+// 片段范围使用原始输入的下标，左闭右开。
+data class ParsedSegment(
+    val start: Int,
+    val endExclusive: Int,
+    val kind: ParsedSegmentKind,
+)
+
+data class ParsedTextPiece(
+    val text: String,
+    val kind: ParsedSegmentKind?,
+)
+
+fun splitParsedText(text: String, segments: List<ParsedSegment>): List<ParsedTextPiece> {
+    val pieces = mutableListOf<ParsedTextPiece>()
+    var cursor = 0
+    segments.sortedBy { it.start }.forEach { segment ->
+        val start = segment.start.coerceIn(cursor, text.length)
+        val end = segment.endExclusive.coerceIn(start, text.length)
+        if (start > cursor) pieces += ParsedTextPiece(text.substring(cursor, start), null)
+        if (end > start) pieces += ParsedTextPiece(text.substring(start, end), segment.kind)
+        cursor = end
+    }
+    if (cursor < text.length) pieces += ParsedTextPiece(text.substring(cursor), null)
+    return pieces
+}
+
 data class NaturalTimeResult(
     val time: ZonedDateTime?,
     val matchedText: String?,
@@ -50,6 +82,7 @@ data class NaturalTimeResult(
     val reminder: ReminderHint?,
     val recurrence: RecurrenceHint,
     val hasExplicitTime: Boolean,
+    val segments: List<ParsedSegment> = emptyList(),
 )
 
 object NaturalTimeParser {
@@ -58,7 +91,11 @@ object NaturalTimeParser {
         now: ZonedDateTime,
         dateOnlyTime: LocalTime = LocalTime.of(9, 0),
     ): NaturalTimeResult {
-        var remainder = input.trim()
+        var begin = 0
+        while (begin < input.length && input[begin].isWhitespace()) begin++
+        var finish = input.length
+        while (finish > begin && input[finish - 1].isWhitespace()) finish--
+        var remainder = input.substring(begin, finish)
         if (remainder.isEmpty()) {
             return NaturalTimeResult(
                 time = null,
@@ -72,6 +109,9 @@ object NaturalTimeParser {
             )
         }
 
+        // remainder 每个字符在原始输入中的下标，删除片段时据此还原高亮范围。
+        val origins = (begin until finish).toMutableList()
+        val segments = mutableListOf<ParsedSegment>()
         val matched = mutableListOf<String>()
         var time: ZonedDateTime? = null
         var sawExplicitDate = false
@@ -79,19 +119,31 @@ object NaturalTimeParser {
         var recurrence = RecurrenceHint.None
         var hasExplicitTime = false
 
+        fun consume(range: IntRange, kind: ParsedSegmentKind) {
+            segments += ParsedSegment(origins[range.first], origins[range.last] + 1, kind)
+            origins.subList(range.first, range.last + 1).clear()
+            remainder = remainder.removeRange(range)
+        }
+
         // "每周三"保留"周"给星期规则，其余重复词直接移除。
         for ((pattern, rule) in TimeRules.recurrenceWords) {
             val match = pattern.find(remainder) ?: continue
             recurrence = rule
-            remainder = if (
+            if (
                 match.value == "每周" &&
                 match.range.last + 1 < remainder.length &&
                 TimeRules.weekdayIndex.containsKey(remainder[match.range.last + 1])
             ) {
-                remainder.substring(0, match.range.first) + "周" +
+                segments += ParsedSegment(
+                    origins[match.range.first],
+                    origins[match.range.last],
+                    ParsedSegmentKind.Recurrence,
+                )
+                origins.subList(match.range.first, match.range.last).clear()
+                remainder = remainder.substring(0, match.range.first) + "周" +
                     remainder.substring(match.range.last + 1)
             } else {
-                remainder.removeRange(match.range)
+                consume(match.range, ParsedSegmentKind.Recurrence)
             }
             matched.add(match.value)
             break
@@ -101,7 +153,7 @@ object NaturalTimeParser {
         for ((pattern, hint) in TimeRules.reminderHints) {
             val match = pattern.find(remainder) ?: continue
             reminder = hint(match)
-            remainder = remainder.removeRange(match.range)
+            consume(match.range, ParsedSegmentKind.Reminder)
             matched.add(match.value)
             break
         }
@@ -112,7 +164,7 @@ object NaturalTimeParser {
             val match = pattern.find(remainder) ?: continue
             dayOffset = offset
             hasRelativeDay = true
-            remainder = remainder.removeRange(match.range)
+            consume(match.range, ParsedSegmentKind.Time)
             matched.add(match.value)
             sawExplicitDate = true
             break
@@ -136,7 +188,7 @@ object NaturalTimeParser {
 
             if (festivalMatch != null && resolvedFestival != null) {
                 time = resolvedFestival
-                remainder = remainder.removeRange(festivalMatch.range)
+                consume(festivalMatch.range, ParsedSegmentKind.Time)
                 matched.add(festivalMatch.value)
                 sawExplicitDate = true
             } else if (nextWeek != null) {
@@ -151,21 +203,21 @@ object NaturalTimeParser {
                     mondayOfThisWeek.plusDays(7L * weeks).toEpochDay() -
                         now.toLocalDate().toEpochDay()
                 }.toInt()
-                remainder = remainder.removeRange(nextWeek.range)
+                consume(nextWeek.range, ParsedSegmentKind.Time)
                 matched.add(nextWeek.value)
                 sawExplicitDate = true
             } else if (weekend != null) {
                 val today = now.dayOfWeek.value
                 dayOffset = ((6 - today) + 7) % 7
                 if (dayOffset == 0) dayOffset = 7
-                remainder = remainder.removeRange(weekend.range)
+                consume(weekend.range, ParsedSegmentKind.Time)
                 matched.add(weekend.value)
                 sawExplicitDate = true
             } else if (weekday != null) {
                 val target = TimeRules.weekdayIndex.getValue(weekday.groupValues[1][0])
                 dayOffset = (target - weekdayIndex(now) + 7) % 7
                 if (dayOffset == 0) dayOffset = 7
-                remainder = remainder.removeRange(weekday.range)
+                consume(weekday.range, ParsedSegmentKind.Time)
                 matched.add(weekday.value)
                 sawExplicitDate = true
             }
@@ -197,7 +249,7 @@ object NaturalTimeParser {
             } else {
                 candidate
             }
-            remainder = remainder.removeRange(absoluteDate.range)
+            consume(absoluteDate.range, ParsedSegmentKind.Time)
             matched.add(absoluteDate.value)
             sawExplicitDate = true
         }
@@ -224,7 +276,7 @@ object NaturalTimeParser {
             if (!sawExplicitDate && parsedClock <= now) {
                 time = parsedClock.plusDays(1)
             }
-            remainder = remainder.removeRange(clock.range)
+            consume(clock.range, ParsedSegmentKind.Time)
             matched.add(clock.value)
         } else if (time != null) {
             val absolute = requireNotNull(time)
@@ -269,6 +321,7 @@ object NaturalTimeParser {
             reminder = reminder ?: parsedTime?.let { ReminderHint.OnTime },
             recurrence = recurrence,
             hasExplicitTime = hasExplicitTime,
+            segments = segments,
         )
     }
 

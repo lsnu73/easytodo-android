@@ -56,10 +56,16 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.easytodo.wang.data.RecurrenceRule
@@ -69,8 +75,10 @@ import com.easytodo.wang.data.ReminderUnit
 import com.easytodo.wang.data.TodoTask
 import com.easytodo.wang.data.time.NaturalTimeParser
 import com.easytodo.wang.data.time.NaturalTimeStatus
+import com.easytodo.wang.data.time.ParsedSegmentKind
 import com.easytodo.wang.data.time.RecurrenceHint
 import com.easytodo.wang.data.time.ReminderHint
+import com.easytodo.wang.data.time.splitParsedText
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -165,6 +173,21 @@ fun TaskEditorScreen(
     val recognized = parsed?.takeIf { it.status != NaturalTimeStatus.NotRecognized }
     val saveTitle = recognized?.cleanedText ?: title
     val canSave = saveTitle.isNotBlank() && (!parsedPast || pastConfirmed) && !deleting
+    val parsedSegments = parsed?.segments.orEmpty()
+    val titleHighlight = remember(parsedSegments) {
+        VisualTransformation { value ->
+            TransformedText(
+                buildAnnotatedString {
+                    splitParsedText(value.text, parsedSegments).forEach { piece ->
+                        withStyle(piece.kind?.let(::parsedHighlightStyle) ?: SpanStyle()) {
+                            append(piece.text)
+                        }
+                    }
+                },
+                OffsetMapping.Identity,
+            )
+        }
+    }
 
     // 标题或细节任一有内容即可拆解，允许用户把自然语言全部写在细节里。
     fun generateWithAi() {
@@ -344,6 +367,7 @@ fun TaskEditorScreen(
                         textDecoration = titleDecoration,
                     ),
                     cursorBrush = SolidColor(EasyTodoColors.Red),
+                    visualTransformation = titleHighlight,
                     modifier = Modifier.fillMaxWidth().testTag("task-title-input"),
                     decorationBox = { innerTextField ->
                         Box {
@@ -415,35 +439,19 @@ fun TaskEditorScreen(
                 )
             }
 
-            recognized?.let { result ->
+            if (parsedPast) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    result.matchedText?.let {
-                        Text(
-                            text = "已识别：$it",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = EasyTodoColors.Blue,
-                        )
-                    }
-                    if (result.cleanedText != title) {
-                        Text(
-                            text = "任务标题：${result.cleanedText}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = EasyTodoColors.Ink2,
-                        )
-                    }
-                    if (parsedPast) {
-                        Text(
-                            text = "时间在过去，是否设为下周同时刻？",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = EasyTodoColors.Red,
-                        )
-                        TextButton(
-                            enabled = !pastConfirmed && !deleting,
-                            onClick = { pastConfirmed = true },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                        ) {
-                            Text(if (pastConfirmed) "已设为下周同时刻" else "设为下周同时刻")
-                        }
+                    Text(
+                        text = "时间在过去，是否设为下周同时刻？",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = EasyTodoColors.Red,
+                    )
+                    TextButton(
+                        enabled = !pastConfirmed && !deleting,
+                        onClick = { pastConfirmed = true },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    ) {
+                        Text(if (pastConfirmed) "已设为下周同时刻" else "设为下周同时刻")
                     }
                 }
             }
@@ -623,119 +631,127 @@ fun TaskEditorScreen(
     }
 
     if (showReminderPicker) {
-        AlertDialog(
-            onDismissRequest = { showReminderPicker = false },
-            title = { Text("提醒") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    ReminderMode.entries.forEach { mode ->
-                        TextButton(
-                            onClick = {
-                                showReminderPicker = false
-                                if (mode == ReminderMode.CUSTOM) {
-                                    customAmount = reminder.customAmount.coerceAtLeast(1)
-                                    customUnit = reminder.customUnit
-                                    showCustomReminder = true
-                                } else {
-                                    reminder = ReminderRule(mode = mode)
-                                    manualReminder = true
-                                    onDraftChange(currentDraft())
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = if (mode == ReminderMode.CUSTOM) {
-                                    "自定义数量单位"
-                                } else {
-                                    ReminderRule(mode = mode).displayName
-                                },
-                            )
+        PaperOptionDialog(
+            title = "提醒",
+            options = ReminderMode.entries.map { mode ->
+                PaperDialogAction(
+                    label = if (mode == ReminderMode.CUSTOM) {
+                        "自定义数量单位"
+                    } else {
+                        ReminderRule(mode = mode).displayName
+                    },
+                    onClick = {
+                        showReminderPicker = false
+                        if (mode == ReminderMode.CUSTOM) {
+                            customAmount = reminder.customAmount.coerceAtLeast(1)
+                            customUnit = reminder.customUnit
+                            showCustomReminder = true
+                        } else {
+                            reminder = ReminderRule(mode = mode)
+                            manualReminder = true
+                            onDraftChange(currentDraft())
                         }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showReminderPicker = false }) { Text("取消") }
-            },
+                    },
+                )
+            } + PaperDialogAction(
+                label = ConfirmDialogCopy.Cancel,
+                onClick = { showReminderPicker = false },
+            ),
+            onDismiss = { showReminderPicker = false },
         )
     }
 
     if (showCustomReminder) {
-        AlertDialog(
-            onDismissRequest = { showCustomReminder = false },
-            title = { Text("自定义提醒") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(
+        PaperOptionDialog(
+            title = "自定义提醒",
+            body = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PaperDialogButton(
+                        action = PaperDialogAction(
+                            label = "−",
                             onClick = { customAmount = (customAmount - 1).coerceAtLeast(1) },
-                        ) { Text("−") }
-                        Text(
-                            text = customAmount.toString(),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        TextButton(
+                        ),
+                        modifier = Modifier.width(56.dp),
+                    )
+                    Text(
+                        text = customAmount.toString(),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        color = EasyTodoColors.Ink,
+                    )
+                    PaperDialogButton(
+                        action = PaperDialogAction(
+                            label = "+",
                             onClick = { customAmount = (customAmount + 1).coerceAtMost(999) },
-                        ) { Text("+") }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ReminderUnit.entries.forEach { unit ->
-                            TextButton(onClick = { customUnit = unit }) {
-                                Text(
-                                    text = when (unit) {
-                                        ReminderUnit.MINUTE -> "分钟"
-                                        ReminderUnit.HOUR -> "小时"
-                                        ReminderUnit.DAY -> "天"
-                                    },
-                                    color = if (unit == customUnit) EasyTodoColors.Red else EasyTodoColors.Ink2,
-                                )
-                            }
-                        }
+                        ),
+                        modifier = Modifier.width(56.dp),
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ReminderUnit.entries.forEach { unit ->
+                        PaperDialogButton(
+                            action = PaperDialogAction(
+                                label = when (unit) {
+                                    ReminderUnit.MINUTE -> "分钟"
+                                    ReminderUnit.HOUR -> "小时"
+                                    ReminderUnit.DAY -> "天"
+                                },
+                                primary = unit == customUnit,
+                                onClick = { customUnit = unit },
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    reminder = ReminderRule(
-                        mode = ReminderMode.CUSTOM,
-                        customAmount = customAmount.coerceAtLeast(1),
-                        customUnit = customUnit,
-                    )
-                    manualReminder = true
-                    showCustomReminder = false
-                    onDraftChange(currentDraft())
-                }) { Text("确定") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCustomReminder = false }) { Text("取消") }
-            },
+            options = listOf(
+                PaperDialogAction(
+                    label = "确定",
+                    primary = true,
+                    onClick = {
+                        reminder = ReminderRule(
+                            mode = ReminderMode.CUSTOM,
+                            customAmount = customAmount.coerceAtLeast(1),
+                            customUnit = customUnit,
+                        )
+                        manualReminder = true
+                        showCustomReminder = false
+                        onDraftChange(currentDraft())
+                    },
+                ),
+                PaperDialogAction(label = ConfirmDialogCopy.Cancel, onClick = { showCustomReminder = false }),
+            ),
+            onDismiss = { showCustomReminder = false },
         )
     }
 
     if (showRecurrencePicker) {
-        AlertDialog(
-            onDismissRequest = { showRecurrencePicker = false },
-            title = { Text("重复") },
-            text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    RecurrenceRule.entries.forEach { rule ->
-                        TextButton(
-                            onClick = {
-                                recurrence = rule
-                                manualRecurrence = true
-                                showRecurrencePicker = false
-                                onDraftChange(currentDraft())
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(rule.label) }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showRecurrencePicker = false }) { Text("取消") }
-            },
+        PaperOptionDialog(
+            title = "重复",
+            options = RecurrenceRule.entries.map { rule ->
+                PaperDialogAction(
+                    label = rule.label,
+                    onClick = {
+                        recurrence = rule
+                        manualRecurrence = true
+                        showRecurrencePicker = false
+                        onDraftChange(currentDraft())
+                    },
+                )
+            } + PaperDialogAction(
+                label = ConfirmDialogCopy.Cancel,
+                onClick = { showRecurrencePicker = false },
+            ),
+            onDismiss = { showRecurrencePicker = false },
         )
     }
     if (showAiPrivacy) {
@@ -1087,6 +1103,21 @@ private fun AnnotationButton(
 
 private fun Long.formatForEditor(zoneId: ZoneId): String =
     Instant.ofEpochMilli(this).atZone(zoneId).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+
+private fun parsedHighlightStyle(kind: ParsedSegmentKind): SpanStyle = when (kind) {
+    ParsedSegmentKind.Time -> SpanStyle(
+        color = EasyTodoColors.Blue,
+        background = EasyTodoColors.Blue.copy(alpha = 0.18f),
+    )
+    ParsedSegmentKind.Reminder -> SpanStyle(
+        color = Color(0xFF8A6D1F),
+        background = EasyTodoColors.Brass.copy(alpha = 0.30f),
+    )
+    ParsedSegmentKind.Recurrence -> SpanStyle(
+        color = EasyTodoColors.Green,
+        background = EasyTodoColors.Green.copy(alpha = 0.18f),
+    )
+}
 
 private fun ReminderHint.toReminderRule(): ReminderRule = when {
     amount == 0 -> ReminderRule(mode = ReminderMode.ON_TIME)

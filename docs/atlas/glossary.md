@@ -1,6 +1,6 @@
 # 术语表
 
-- 最后校验：2026-12-12
+- 最后校验：2026-12-13
 
 | 标准术语 | 用户说法（别名） | 代码锚点 | 一句话含义 | 易混淆项 |
 |---|---|---|---|---|
@@ -14,13 +14,15 @@
 | 当日纸 | 「日历右边的纸」「显示当天任务的纸」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1176` 的 `DayPaper` | 点击日历日期后抽出的任务列表纸 | 任务编辑纸 |
 | 级联关闭 | 「点空白收回」「聚焦后收右侧」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1418` 的 `onBlankPaperTap` | 点击某张纸空白处，收回它右侧的纸 | 单张纸的关闭按钮 |
 | 右滑返回 | 「向右滑动关闭」「滑动返回」「右滑关闭当前层级」 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:1374` 的 `onHorizontalSwipeBack` | 窄屏级联中向右拖动，按详情、时间线、当日纸顺序关闭一层 | 空白点击关闭；画布内部的右滑手势 |
-| 中文时间解析 | 「日期词语解析」「自然语言时间」 | `app/src/main/java/com/easytodo/wang/data/time/NaturalTimeParser.kt:55` 的 `NaturalTimeParser` | 从标题中识别中文日期、时刻、提醒和重复词 | 手动日期时间选择 |
+| 中文时间解析 | 「日期词语解析」「自然语言时间」 | `app/src/main/java/com/easytodo/wang/data/time/NaturalTimeParser.kt:89` 的 `NaturalTimeParser.parse` | 从标题中识别中文日期、时刻、提醒和重复词 | 手动日期时间选择 |
+| 识别片段 | 「高亮的词」「颜色不一样的词」 | `app/src/main/java/com/easytodo/wang/data/time/NaturalTimeParser.kt:51` 的 `ParsedSegment` | 原始标题中被识别为时间、提醒或重复词的字符区间，编辑纸据此就地高亮 | 清理后的标题 |
 | 节假日日历 | 「WiFi 图标」「节假日刷新」「假/班角标」 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCalendar.kt:75` 的 `HolidayCalendar` | 官方放假/调休数据、缓存、刷新额度与日格角标 | 普通月历；WiFi 按钮不是装饰 |
 | 提醒规则 | 「提醒」「提前 5 分钟」「自定义提醒」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:23` 的 `ReminderRule` | 任务截止时间前的提醒偏移配置 | 延期提醒使用独立时间字段 |
 | 重复规则 | 「重复」「每天/每周」「只工作日/只节假日」 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt:67` 的 `RecurrenceRule` | 任务完成滚动到下一实例的规则 | 日历未来虚拟实例不落库 |
 | 重复任务删除范围 | 「仅删本次」「仅删未来」「全部删除」「删除该条/未来所有/已完成全部」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:93` 的 `RecurrenceDeleteScope` | 未完成重复任务删除时的三种范围：跳过当前实例、终止重复、整条删除 | 普通任务删除；回收站恢复 |
 | 步骤删除范围 | 「删除当前步骤」「删除当前及之后步骤」「只删当前」「连后面一起删」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:792` 的 `StepDeleteDialog` | 删除存在后续步骤的任务时的两种范围：只删除当前任务，或同时删除当前任务和后续步骤 | 重复任务删除范围；清空回收站 |
 | 确认弹窗 | 「模态弹窗」「弹窗」「确认框」 | `app/src/main/java/com/easytodo/wang/ui/PaperConfirmDialog.kt:143` 的 `PaperConfirmDialog` | 居中标题与正文、整宽按钮的确认对话框；正文支持加粗和正常/弱化/红色三种色调，两个按钮并排、三个及以上纵向堆叠 | 设置页级联纸；系统通知弹窗；表单与选项弹窗 |
+| 选项弹窗 | 「选提醒的弹窗」「选重复的弹窗」 | `app/src/main/java/com/easytodo/wang/ui/PaperConfirmDialog.kt:211` 的 `PaperOptionDialog` | 与确认弹窗同纸面样式的单选列表弹窗，用于提醒和重复选择 | 确认弹窗；系统默认模态弹窗 |
 | 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:129` 的 `SettingsScreen` | AI、权限、同步、关于四卷完整档案纸组成的应用内设置层 | 已删除快捷键与桌面组件卷 |
 | 最近任务开关 | 「隐藏最近任务」「最近任务隐藏」 | `app/src/main/java/com/easytodo/wang/data/AppSettings.kt:14` 的 `hideFromRecents` | 控制主界面是否出现在系统最近任务列表的设置项，默认开启 | 电池优化、自启动 |
 | 关系画布 | 「画布」「白板」「连线」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:223` 的 `CanvasPaper` | 可放置、拖动、缩放和连接任务关系的持久化画布 | 普通任务列表、步骤族画布 |

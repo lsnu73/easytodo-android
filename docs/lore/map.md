@@ -22,7 +22,9 @@
 - 级联依赖：`TaskScreens` 的时间线任务与编辑任务决定 `PaperPileStage` 的纸张数量、左侧让位和返回顺序；新增层级或关闭入口时必须同时更新 `closeTopPaper`、右滑和系统返回。
 - 日历依赖：`CalendarPaper` 在 `TaskPaperContent` 中提前返回，不使用普通任务纸的 `TaskPaperHeader`；修改公共标题栏不会改变日历标题。
 - 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。
-- 解析依赖：`TaskEditorScreen` 使用 `NaturalTimeParser` 清理标题并显示提醒/重复提示；保存路径必须同时写入 `TodoTask` 的时间、提醒和重复字段，不能只更新界面状态。
+- 解析依赖：`TaskEditorScreen` 使用 `NaturalTimeParser` 清理标题，并依据 `ParsedSegment` 在标题输入框内高亮识别片段；保存路径必须同时写入 `TodoTask` 的时间、提醒和重复字段，不能只更新界面状态。
+- 高亮依赖：`ParsedSegment` 保存的是原始输入下标，`splitParsedText` 按此切片；高亮通过 `VisualTransformation` 实现且输出文本与输入长度一致。若改成插入标记、改写文字或在清理文本上重新查找，必须同时替换 `OffsetMapping`，否则光标与输入法组合会错位。见 [decisions/2026-12-13-编辑标题就地高亮识别片段.md](decisions/2026-12-13-编辑标题就地高亮识别片段.md)。
+- 选项弹窗依赖：提醒和重复选择共用 `PaperOptionDialog`，与 `PaperConfirmDialog` 共用 `PaperDialogAction` 与 `PaperDialogButton`；修改按钮样式会同时影响确认与选项弹窗，新增弹窗类型时先判断能否复用现有纸面结构。见 [decisions/2026-12-13-编辑纸选项弹窗复用纸面样式.md](decisions/2026-12-13-编辑纸选项弹窗复用纸面样式.md)。
 - 草稿依赖：`TaskEditorScreen` 必须持续上推 `TaskEditorDraft`，舞台的所有关闭入口统一保存；新增关闭方式时不能绕过 `saveAndDismissEditor`。
 - 关闭回调依赖：右滑、空白点击和切纸共用的 `closeTopPaper` 由 `pointerInput(Unit)` 长期持有，其读取的 `editorOpen`、`editorTask`、`timelineTask` 必须是 `rememberUpdatedState` 持有者，`editorDraft`、`selectedDate` 必须无 key；新增关闭路径状态时按 INV-014 检查，否则保存会被静默跳过。
 - 时间线依赖：`TaskTimelineScreen` 的行序、父子边和前置边共同决定 `RailLayout` 的车道与交叉计数；时间线必须使用父任务优先的 `timelineFamily`，使用 `stepFamily` 会把父任务排到子步骤之后并让图道退化为单线。修改任一侧时必须同步检查图道和点击命中区域。时间线空白点击与画布模式外层右滑返回也是关联点：空白点击只能消费事件，不能关闭纸张；时间线画布必须停用纸堆外层右滑返回。

@@ -6,12 +6,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -205,7 +208,59 @@ fun PaperConfirmDialog(
 }
 
 @Composable
-private fun PaperDialogButton(action: PaperDialogAction, modifier: Modifier = Modifier) {
+fun PaperOptionDialog(
+    title: String,
+    options: List<PaperDialogAction>,
+    onDismiss: () -> Unit,
+    body: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 28.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = title,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(TitleToMessageSpacing))
+                body?.let { content ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        content = content,
+                    )
+                    Spacer(Modifier.height(MessageToActionsSpacing))
+                }
+                if (options.size == 2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(ActionSpacing)) {
+                        options.forEach { option -> PaperDialogButton(option, Modifier.weight(1f)) }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(ActionSpacing)) {
+                        options.forEach { option -> PaperDialogButton(option) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PaperDialogButton(action: PaperDialogAction, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(10.dp)
     var decorated = modifier.fillMaxWidth().height(46.dp).clip(shape)
     decorated = if (action.primary) {
