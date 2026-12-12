@@ -100,6 +100,7 @@ import com.easytodo.wang.data.ReminderRule
 import com.easytodo.wang.data.TaskRelations
 import com.easytodo.wang.data.TodoTask
 import com.easytodo.wang.data.holiday.HolidayCalendar
+import com.easytodo.wang.ui.theme.DamagedPaperSheet
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import com.easytodo.wang.ui.theme.PaperHeader
 import com.easytodo.wang.ui.theme.PaperSheet
@@ -110,6 +111,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val TopBarActionSize = 36.dp
+private val TrashContentStart = 14.dp
 private const val MobileCascadeLeft = 0.12f
 private const val MobileCascadeWidth = 0.80f
 private const val MobileCascadePreviousLeft = 0.02f
@@ -747,10 +749,12 @@ private fun PaperPileStage(
                 CanvasPaperSurface(modifier = sheetModifier, content = sheetContent)
             } else if (view == PaperView.CALENDAR && !isCenter) {
                 CalendarPaperSurface(modifier = sheetModifier, content = sheetContent)
+            } else if (view == PaperView.TRASH) {
+                DamagedPaperSheet(modifier = sheetModifier, content = sheetContent)
             } else {
                 PaperSheet(
                     modifier = sheetModifier,
-                    pitch = if (isCenter && state.view !in listOf(PaperView.CALENDAR, PaperView.TRASH)) 0.dp else 42.dp,
+                    pitch = if (isCenter && state.view != PaperView.CALENDAR) 0.dp else 42.dp,
                     content = sheetContent,
                 )
             }
@@ -1073,7 +1077,12 @@ private fun TaskPaperHeader(view: PaperView, count: Int, canAdd: Boolean, onAdd:
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
                 .background(if (calendar) EasyTodoColors.Red else Color.Transparent)
-                .padding(start = 52.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                .padding(
+                    start = if (view == PaperView.TRASH) TrashContentStart else 52.dp,
+                    end = 8.dp,
+                    top = 4.dp,
+                    bottom = 4.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1125,8 +1134,10 @@ private fun TaskListPaper(
     val presentation = remember(state.tasks, state.allTasks, state.filter, state.query) {
         com.easytodo.wang.data.TaskListPresentation.build(state.allTasks, state.filter, state.query)
     }
+    val trash = state.view == PaperView.TRASH
+    val contentStart = if (trash) TrashContentStart else 52.dp
     if (presentation.items.isEmpty()) {
-        Box(Modifier.fillMaxSize().listRuling()) {
+        Box(Modifier.fillMaxSize().then(if (trash) Modifier else Modifier.listRuling())) {
             EmptyPaperState(
                 message = when (state.view) {
                     PaperView.TRASH -> "回收站为空"
@@ -1135,12 +1146,13 @@ private fun TaskListPaper(
                 hint = if (state.view == PaperView.TRASH) "回收站为空" else "点击添加待办",
                 canAdd = state.view != PaperView.TRASH,
                 onAdd = onAdd,
+                contentStart = contentStart,
             )
         }
     } else {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().listRuling(),
-            contentPadding = PaddingValues(start = 52.dp, end = 8.dp, bottom = 16.dp),
+            modifier = Modifier.fillMaxSize().then(if (trash) Modifier else Modifier.listRuling()),
+            contentPadding = PaddingValues(start = contentStart, end = if (trash) 12.dp else 8.dp, bottom = 16.dp),
         ) {
             items(presentation.items.size, key = { index ->
                 when (val item = presentation.items[index]) {
@@ -1363,9 +1375,15 @@ private fun TaskCompletionCircle(completed: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun EmptyPaperState(message: String, hint: String, canAdd: Boolean, onAdd: () -> Unit) {
+private fun EmptyPaperState(
+    message: String,
+    hint: String,
+    canAdd: Boolean,
+    onAdd: () -> Unit,
+    contentStart: Dp = 52.dp,
+) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(start = 52.dp, end = 18.dp),
+        modifier = Modifier.fillMaxSize().padding(start = contentStart, end = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -27,19 +27,27 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -184,6 +192,102 @@ fun PaperSheet(
             content = content,
         )
     }
+}
+
+// 沿四条边按固定种子咬出小缺口，返回闭合多边形的 x、y 交替序列。
+internal fun damagedPaperPolygon(
+    width: Float,
+    height: Float,
+    notch: Float,
+    step: Float,
+    seed: Int = 20261212,
+): FloatArray {
+    val random = Random(seed)
+    val points = mutableListOf<Float>()
+
+    fun edge(fromX: Float, fromY: Float, toX: Float, toY: Float, inwardX: Float, inwardY: Float) {
+        points += fromX
+        points += fromY
+        val length = hypot(toX - fromX, toY - fromY)
+        if (length <= 0f || step <= 0f) return
+        val count = (length / step).toInt()
+        if (count < 2) return
+        val directionX = (toX - fromX) / length
+        val directionY = (toY - fromY) / length
+        for (index in 1 until count) {
+            if (random.nextFloat() >= 0.45f) continue
+            val position = (index + random.nextFloat() * 0.4f) / count
+            val centerX = fromX + (toX - fromX) * position
+            val centerY = fromY + (toY - fromY) * position
+            val half = step * 0.18f
+            val depth = notch * (0.35f + random.nextFloat() * 0.65f)
+            points += centerX - directionX * half
+            points += centerY - directionY * half
+            points += centerX + inwardX * depth
+            points += centerY + inwardY * depth
+            points += centerX + directionX * half
+            points += centerY + directionY * half
+        }
+    }
+
+    edge(0f, 0f, width, 0f, 0f, 1f)
+    edge(width, 0f, width, height, -1f, 0f)
+    edge(width, height, 0f, height, 0f, -1f)
+    edge(0f, height, 0f, 0f, 1f, 0f)
+    return points.toFloatArray()
+}
+
+private fun damagedPaperShape(notch: Dp, step: Dp): Shape = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val polygon = damagedPaperPolygon(
+            width = size.width,
+            height = size.height,
+            notch = with(density) { notch.toPx() },
+            step = with(density) { step.toPx() },
+        )
+        val path = Path().apply {
+            moveTo(polygon[0], polygon[1])
+            var index = 2
+            while (index + 1 < polygon.size) {
+                lineTo(polygon[index], polygon[index + 1])
+                index += 2
+            }
+            close()
+        }
+        return Outline.Generic(path)
+    }
+}
+
+// 回收站使用的素色纸面：没有横格、装订线和打孔，边缘带破损缺口。
+@Composable
+fun DamagedPaperSheet(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = remember { damagedPaperShape(notch = 4.dp, step = 54.dp) }
+    val noise = remember { createNoiseBitmap() }
+    Column(
+        modifier = modifier
+            .shadow(12.dp, shape)
+            .clip(shape)
+            .drawBehind {
+                drawRect(
+                    Brush.verticalGradient(
+                        colors = listOf(EasyTodoColors.Paper, EasyTodoColors.Paper2),
+                    ),
+                )
+                drawRect(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0x61FFFFFF), Color.Transparent),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height * 0.22f),
+                    ),
+                )
+                drawNoise(noise, alpha = 26)
+            }
+            .border(0.5.dp, EasyTodoColors.PaperBorder, shape),
+        content = content,
+    )
 }
 
 @Composable
