@@ -129,6 +129,19 @@ object AiPromptBuilder {
                             })
                             put("description", "重复规则：每天 daily / 每周 weekly / 每月 monthly / 每年 yearly / 只工作日 workdays / 只节假日 holidays；没有重复词写 none")
                         })
+                        put("reminder", buildJsonObject {
+                            put("type", "string")
+                            put("enum", buildJsonArray {
+                                listOf("on_time", "before_5_minutes", "before_1_hour", "before_1_day", "none")
+                                    .forEach { add(JsonPrimitive(it)) }
+                            })
+                            put(
+                                "description",
+                                "提醒方式：用户没有明确指出提醒方式时写 on_time（准时）；" +
+                                    "明确说提前5分钟/提前1小时/提前1天时分别写 before_5_minutes、before_1_hour、before_1_day；" +
+                                    "只有用户明确说不需要提醒时才写 none",
+                            )
+                        })
                         put("steps", buildJsonObject {
                             put("type", "array")
                             put("items", buildJsonObject { put("type", "string") })
@@ -149,17 +162,18 @@ object AiPromptBuilder {
         val system = """
             你是待办任务助手。把用户的自然语言整理成结构化任务，只写与待办直接相关的内容，不要套用固定模板。
             规则：
-            1. 严格输出 JSON，符合 tasks[{title, details, dueAt, recurrence, steps[], prerequisiteIndexes[]}] 结构；
+            1. 严格输出 JSON，符合 tasks[{title, details, dueAt, reminder, recurrence, steps[], prerequisiteIndexes[]}] 结构；
             2. 所有时间统一使用东八区（UTC+8）；dueAt 用 ISO8601 并固定带 +08:00 时区；用户给出日期但没有具体时刻时，dueAt 取该日 09:00；完全没有日期则为 null；
             3. 时间词（明天/周五/下午3点 等）按东八区解释并写入 dueAt，不要残留在 title；
             4. 输入含重复词时，recurrence 写对应值：每天 daily、每周 weekly、每月 monthly、每年 yearly、只工作日 workdays、只节假日 holidays；没有重复词写 none；dueAt 仍取最近一次发生时间；
-            5. 每个 title 都必须经过处理提炼：用“动作 + 对象”形成简短、明确的标题，删除寒暄、口语、时间、提醒和重复词，不得直接照抄用户输入；steps 中每个步骤标题同样需要提炼；
-            6. details 按输入中实际存在的信息分行列出，每行以【地点】【时间】【事件】等标签开头；用户没提到的项直接省略，不要写“未提及”，不要补全、推测或为了凑格式而编造；
-            7. details 最后一行写“原文依据：”，后接用户原始输入，原样引用，不拆解、不解释、不逐项对应；
-            8. 不要输出与待办无关的内容，例如注意事项、分析、推理或说明；
-            9. 只有同一个任务需要拆出细分动作时才使用 steps（一层，不嵌套），steps 里的每一项不得是另一件独立待办；若用户描述的是先后发生的多件独立事情（例如“A，然后 B，然后 C”），必须为每件事输出独立任务，并把前一任务在 tasks 数组中的下标写入后一任务的 prerequisiteIndexes（从 0 开始）；第一件事的 prerequisiteIndexes 为空数组；
-            10. 严禁生成“任务总结”“总任务”“汇总”“安排”等只用于汇总其他任务的父任务，也不要用一个父任务把多件独立待办包进 steps；
-            11. 不编造用户没说的信息。
+            5. 用户没有明确指出提醒方式时，reminder 一律写 on_time（默认为准时）；用户说“提前5分钟”“提前1小时/一小时”“提前1天/一天”时分别写 before_5_minutes、before_1_hour、before_1_day；只有用户明确表示不需要提醒时才写 none；
+            6. 每个 title 都必须经过处理提炼：用“动作 + 对象”形成简短、明确的标题，删除寒暄、口语、时间、提醒和重复词，不得直接照抄用户输入；steps 中每个步骤标题同样需要提炼；
+            7. details 按输入中实际存在的信息分行列出，每行以【地点】【时间】【事件】等标签开头；用户没提到的项直接省略，不要写“未提及”，不要补全、推测或为了凑格式而编造；
+            8. details 最后一行写“原文依据：”，后接用户原始输入，原样引用，不拆解、不解释、不逐项对应；
+            9. 不要输出与待办无关的内容，例如注意事项、分析、推理或说明；
+            10. 只有同一个任务需要拆出细分动作时才使用 steps（一层，不嵌套），steps 里的每一项不得是另一件独立待办；若用户描述的是先后发生的多件独立事情（例如“A，然后 B，然后 C”），必须为每件事输出独立任务，并把前一任务在 tasks 数组中的下标写入后一任务的 prerequisiteIndexes（从 0 开始）；第一件事的 prerequisiteIndexes 为空数组；
+            11. 严禁生成“任务总结”“总任务”“汇总”“安排”等只用于汇总其他任务的父任务，也不要用一个父任务把多件独立待办包进 steps；
+            12. 不编造用户没说的信息。
         """.trimIndent()
         val chinaNow = now.withOffsetSameInstant(java.time.ZoneOffset.ofHours(8))
         val time = chinaNow.format(

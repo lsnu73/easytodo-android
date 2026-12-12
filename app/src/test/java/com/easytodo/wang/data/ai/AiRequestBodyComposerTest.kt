@@ -104,6 +104,18 @@ class AiRequestBodyComposerTest {
     }
 
     @Test
+    fun promptDeclaresReminderFieldWithOnTimeDefault() {
+        val (system, _) = AiPromptBuilder.build("明天开会", null, java.time.OffsetDateTime.parse("2026-12-06T04:00:00Z"))
+        assertTrue(system.contains("on_time"))
+        assertTrue(system.contains("默认为准时"))
+        val schema = AiPromptBuilder.structuredOutputSchema
+        val items = ((schema["properties"] as JsonObject)["tasks"] as JsonObject)["items"] as JsonObject
+        val reminder = (items["properties"] as JsonObject)["reminder"] as JsonObject
+        val values = (reminder["enum"] as kotlinx.serialization.json.JsonArray).map { (it as JsonPrimitive).content }
+        assertEquals(listOf("on_time", "before_5_minutes", "before_1_hour", "before_1_day", "none"), values)
+    }
+
+    @Test
     fun promptUsesChinaTimeAndIncludesDetails() {
         val (system, user) = AiPromptBuilder.build("明天开会", "地点：二楼", java.time.OffsetDateTime.parse("2026-11-29T20:30:00Z"))
         assertTrue(system.contains("东八区"))

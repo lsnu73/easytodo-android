@@ -1,5 +1,6 @@
 package com.easytodo.wang.data.ai
 
+import com.easytodo.wang.data.ReminderMode
 import com.easytodo.wang.data.TaskKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -73,5 +74,46 @@ class AiTaskGeneratorTest {
         val drafts = AiTaskGenerator.parseTasks("""{"tasks":[{"title":"任务","dueAt":"昨天"}]}""", null)
         assertEquals(1, drafts.size)
         assertEquals(null, drafts[0].dueAtMillis)
+    }
+
+    @Test
+    fun defaultsReminderToOnTimeWhenNotSpecified() {
+        val drafts = AiTaskGenerator.parseTasks(
+            """
+                {"tasks":[
+                  {"title":"开会","dueAt":"2026-12-01T15:00:00+08:00","steps":["准备资料"]},
+                  {"title":"买牛奶"}
+                ]}
+            """.trimIndent(),
+            null,
+        )
+
+        assertEquals(3, drafts.size)
+        assertEquals(ReminderMode.ON_TIME, drafts[0].reminder.mode)
+        assertEquals(ReminderMode.NONE, drafts[1].reminder.mode)
+        assertEquals(ReminderMode.NONE, drafts[2].reminder.mode)
+    }
+
+    @Test
+    fun parsesExplicitReminderModesAndRespectsNone() {
+        val drafts = AiTaskGenerator.parseTasks(
+            """
+                {"tasks":[
+                  {"title":"早起","dueAt":"2026-12-01T07:00:00+08:00","reminder":"before_5_minutes"},
+                  {"title":"坐车","dueAt":"2026-12-01T08:00:00+08:00","reminder":"before_1_hour"},
+                  {"title":"交表","dueAt":"2026-12-02T09:00:00+08:00","reminder":"before_1_day"},
+                  {"title":"散步","dueAt":"2026-12-01T20:00:00+08:00","reminder":"none"},
+                  {"title":"读书","dueAt":"2026-12-01T21:00:00+08:00","reminder":"whatever"}
+                ]}
+            """.trimIndent(),
+            null,
+        )
+
+        assertEquals(5, drafts.size)
+        assertEquals(ReminderMode.BEFORE_5_MINUTES, drafts[0].reminder.mode)
+        assertEquals(ReminderMode.BEFORE_1_HOUR, drafts[1].reminder.mode)
+        assertEquals(ReminderMode.BEFORE_1_DAY, drafts[2].reminder.mode)
+        assertEquals(ReminderMode.NONE, drafts[3].reminder.mode)
+        assertEquals(ReminderMode.ON_TIME, drafts[4].reminder.mode)
     }
 }

@@ -188,3 +188,8 @@
   - 违反代价：已完成的逾期任务继续留在通知中心，用户点击通知会看到已完成的任务，通知中心无法反映当前任务状态。
   - 强制点：`app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt:101` 的 `cancelStaleTaskNotifications` 对失效任务通知统一调用 `delete`；`app/src/main/java/com/easytodo/wang/notifications/NotificationValidity.kt:53` 的 `staleTaskNotifications` 提供失效集合。
   - 代码索引：见 [atlas/features/通知中心.md](../../atlas/features/通知中心.md)
+
+- **INV-038** AI 拆解生成任务时，只要任务有截止时间，用户未明确说明提醒方式就必须使用“准时”；只有用户明确表示不需要提醒时才使用“不提醒”；没有截止时间的任务不得设置提醒。
+  - 违反代价：AI 生成的任务静默缺少提醒，用户按“默认准时”的预期等待却不会收到提示；或给无时间任务写入无法触发的提醒，造成通知中心与任务状态不一致。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/ai/AiRequestBodyComposer.kt:132` 的 `reminder` Schema 枚举与 `:169` 的提示词第 5 条；`app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt:207` 的 `toSyncReminder` 对缺省、未知和空时间回落；`AiTaskGeneratorTest` 的 `defaultsReminderToOnTimeWhenNotSpecified`、`parsesExplicitReminderModesAndRespectsNone` 与 `AiRequestBodyComposerTest` 的 `promptDeclaresReminderFieldWithOnTimeDefault` 覆盖该规则。
+  - 代码索引：见 [atlas/features/AI任务生成.md](../../atlas/features/AI任务生成.md)

@@ -38,6 +38,7 @@
 - 代码索引：见 [atlas/features/AI任务生成.md](../../atlas/features/AI任务生成.md)
 - 易错点：修改请求字段时必须同步检查传输专属字段保护和 `response_format` 降级；修改密钥存储方式时必须检查明文迁移和跨设备恢复限制；自定义参数必须原样发送（INV-027），多级路径写入不得丢失子字段。
 - 提示词依赖：系统提示词与结构化 Schema 以电脑端 PromptBuilder.cs 为基础，两端必须同步修改；否则同一模型在手机和电脑上会返回不同字段结构。见 [decisions/2026-12-03-AI提示词与电脑端保持一致.md](decisions/2026-12-03-AI提示词与电脑端保持一致.md)。手机端额外增加 `prerequisiteIndexes` 和禁止汇总父任务规则，属于有意分叉，见 [decisions/2026-12-06-AI顺序任务改用前置链并禁止汇总父任务.md](decisions/2026-12-06-AI顺序任务改用前置链并禁止汇总父任务.md)。
+- 提醒依赖：AI 返回的 `reminder` 枚举由 `AiTaskGenerator.toSyncReminder` 映射为 `ReminderRule`，缺省或未知值按“有截止时间则准时、无截止时间则不提醒”回落。修改默认提醒方式时必须同时改 Schema 枚举、提示词第 5 条和解析回落三处，否则模型输出与客户端行为会不一致（INV-038）。见 [decisions/2026-12-13-AI拆解默认准时提醒.md](decisions/2026-12-13-AI拆解默认准时提醒.md)。
 
 ## 画布与任务关系模块  `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt`
 

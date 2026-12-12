@@ -44,8 +44,8 @@ app/
                         │   │   ├── AiKeyCipher.kt — [AI任务生成] Android Keystore AES-GCM 密钥加解密
                         │   │   ├── AiModelListClient.kt — [AI任务生成] 模型列表、连接测试和鉴权
                         │   │   ├── AiModels.kt — [AI任务生成] 厂商、模型、参数、思考阶梯和内置模板
-                        │   │   ├── AiRequestBodyComposer.kt — [AI任务生成] 请求分层合并、多级参数路径、thinking 结构补齐、传输字段保护、`prerequisiteIndexes` 和禁止汇总父任务提示词
-                        │   │   └── AiTaskGenerator.kt — [AI任务生成] 标题/细节任一输入、生成请求、格式降级、错误摘要、recurrence 与前置下标解析、本地降级（次：本地任务管理）
+                        │   │   ├── AiRequestBodyComposer.kt — [AI任务生成] 请求分层合并、多级参数路径、thinking 结构补齐、传输字段保护、`reminder`、`prerequisiteIndexes` 和禁止汇总父任务提示词
+                        │   │   └── AiTaskGenerator.kt — [AI任务生成] 标题/细节任一输入、生成请求、格式降级、错误摘要、reminder/recurrence 与前置下标解析、本地降级（次：本地任务管理）
                         │   ├── holiday/
                         │   │   ├── HolidayApiClient.kt — [日历视图] 节假日 API 请求、10 秒超时和响应解析
                         │   │   ├── HolidayCache.kt — [日历视图] 节假日缓存 JSON 原子读写与损坏降级
@@ -162,8 +162,8 @@ app/
 | `app/src/main/java/com/easytodo/wang/data/ai/AiConfigRepository.kt` | [AI任务生成](features/AI任务生成.md) | 设置资料卷 | 配置状态、明文迁移和串行持久化 |
 | `app/src/main/java/com/easytodo/wang/data/ai/AiKeyCipher.kt` | [AI任务生成](features/AI任务生成.md) | — | Android Keystore AES-GCM 密钥加解密 |
 | `app/src/main/java/com/easytodo/wang/data/ai/AiModelListClient.kt` | [AI任务生成](features/AI任务生成.md) | — | 模型列表、连接测试和鉴权 |
-| `app/src/main/java/com/easytodo/wang/data/ai/AiRequestBodyComposer.kt` | [AI任务生成](features/AI任务生成.md) | — | 请求分层合并、多级参数路径、thinking 结构补齐、传输字段保护、`prerequisiteIndexes` 和禁止汇总父任务提示词 |
-| `app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt` | [AI任务生成](features/AI任务生成.md) | 本地任务管理 | 标题/细节任一输入、生成请求、格式降级、错误摘要、recurrence 与前置下标解析、本地降级 |
+| `app/src/main/java/com/easytodo/wang/data/ai/AiRequestBodyComposer.kt` | [AI任务生成](features/AI任务生成.md) | — | 请求分层合并、多级参数路径、thinking 结构补齐、传输字段保护、`reminder`、`prerequisiteIndexes` 和禁止汇总父任务提示词 |
+| `app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt` | [AI任务生成](features/AI任务生成.md) | 本地任务管理 | 标题/细节任一输入、生成请求、格式降级、错误摘要、reminder/recurrence 与前置下标解析、本地降级 |
 | `app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt` | [通知中心](features/通知中心.md) | 本地任务管理、日历视图、AI任务生成、画布视图、设置资料卷、局域网同步 | 装配通知渠道、Worker、调度器、投递器、失效任务通知删除、同步控制器和各 Repository |
 | `app/src/main/java/com/easytodo/wang/MainActivity.kt` | [通知中心](features/通知中心.md) | 手机端任务列表与编辑、日历视图、AI任务生成、桌面小组件、局域网同步、设置资料卷 | 创建 ViewModel、处理系统通知/添加任务/打开同步设置意图、发布最近主机快捷方式、根页面、前后台状态、最近任务可见性、刷新小组件和启动同步前台服务 |
 | `app/src/main/java/com/easytodo/wang/AppForeground.kt` | [通知中心](features/通知中心.md) | — | 保存当前进程是否有可见 Activity |

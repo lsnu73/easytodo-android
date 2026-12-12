@@ -165,6 +165,11 @@ class AiTaskGenerator(
                     ?.takeIf { it.isNotBlank() && it != "null" }
                     ?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
                 val recurrence = (task["recurrence"] as? JsonPrimitive)?.contentOrNull?.toSyncRecurrence() ?: RecurrenceRule.NONE
+                val reminder = (task["reminder"] as? JsonPrimitive)?.contentOrNull
+                    ?.trim()
+                    ?.lowercase()
+                    ?.toSyncReminder(dueAt != null)
+                    ?: ReminderRule(if (dueAt != null) ReminderMode.ON_TIME else ReminderMode.NONE)
                 val prerequisiteClientIds = (task["prerequisiteIndexes"] as? JsonArray)
                     ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.toIntOrNull() }
                     .orEmpty()
@@ -176,6 +181,7 @@ class AiTaskGenerator(
                     title = title,
                     note = returnedDetails.ifBlank { inputDetails.orEmpty() },
                     dueAtMillis = dueAt,
+                    reminder = reminder,
                     recurrence = recurrence,
                     prerequisiteClientIds = prerequisiteClientIds,
                 )
@@ -195,6 +201,16 @@ class AiTaskGenerator(
             "workdays" -> RecurrenceRule.WORKDAYS
             "holidays" -> RecurrenceRule.HOLIDAYS
             else -> RecurrenceRule.NONE
+        }
+
+        // 用户未明确提醒方式时默认为准时；没有时间的任务无从“准时”，保持不提醒。
+        private fun String.toSyncReminder(hasDueTime: Boolean): ReminderRule = when (this) {
+            "on_time" -> ReminderRule(ReminderMode.ON_TIME)
+            "before_5_minutes" -> ReminderRule(ReminderMode.BEFORE_5_MINUTES)
+            "before_1_hour" -> ReminderRule(ReminderMode.BEFORE_1_HOUR)
+            "before_1_day" -> ReminderRule(ReminderMode.BEFORE_1_DAY)
+            "none" -> ReminderRule()
+            else -> ReminderRule(if (hasDueTime) ReminderMode.ON_TIME else ReminderMode.NONE)
         }
 
         private fun ReminderHint.toRule(): ReminderRule = when {
