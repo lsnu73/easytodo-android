@@ -119,6 +119,14 @@ class WidgetTaskModelTest {
     }
 
     @Test
+    fun weekMarksOnlyTodayColumn() {
+        val days = WidgetTaskModel.week(emptyList(), now, zoneId)
+
+        assertEquals(listOf(2), days.mapIndexedNotNull { index, day -> if (day.isToday) index else null })
+        assertEquals(today, days.single { it.isToday }.date)
+    }
+
+    @Test
     fun weekGroupsTasksByDayAndSortsByTime() {
         val monday = LocalDate.of(2026, 11, 30)
         val tasks = listOf(

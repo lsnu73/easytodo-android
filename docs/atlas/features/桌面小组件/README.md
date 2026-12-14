@@ -1,20 +1,20 @@
 # 桌面小组件
 
-- 最后校验：2026-12-07（@ `main`）
+- 最后校验：2026-12-14（@ `main`）
 - 状态：开发中
 
 ## 1. 业务需求
 
-用户在手机桌面直接查看当天待办和本周待办，不必打开应用；可以在小组件中添加任务、刷新数据，并在小组件中勾选完成任务。小组件读取与主应用相同的本地任务数据，添加和完成操作写回同一存储。
+用户在手机桌面直接查看当天待办和本周待办，不必打开应用；可以在小组件中添加任务、刷新数据，并在小组件中勾选完成任务。一周待办小组件把今天的日期显示为红色，与其他日期的墨色区分。小组件读取与主应用相同的本地任务数据，添加和完成操作写回同一存储。
 
 ## 2. 入口与调用链
 
 - 系统入口：用户在桌面添加 `TodayWidgetProvider` 或 `WeekWidgetProvider`。两者在 `AndroidManifest.xml` 注册，元数据分别指向 `res/xml/today_widget_info.xml` 和 `res/xml/week_widget_info.xml`；元数据同时声明组件预览布局与预览图，Android 12+ 的选择器显示组件样式而不是应用图标，旧版本使用静态预览图。系统按约 30 分钟周期和日期/时间/时区变化广播触发刷新。
-- 外观：两个小组件使用应用纸张色。`res/drawable/widget_background.xml` 是 Paper 到 Paper2 的竖向渐变加 PaperBorder 边框，不绘制打孔、装订线等装饰；标题、任务和时间使用 `widget_text`（Ink）与 `widget_secondary`（Ink2）；添加和刷新按钮是白底细边框圆。一周视图的每个任务项使用 `widget_week_item` 色块背景，项与项之间用上下外边距留出纸色间隔；今日视图的任务行不添加底色。
+- 外观：两个小组件使用应用纸张色。`res/drawable/widget_background.xml` 是 Paper 到 Paper2 的竖向渐变加 PaperBorder 边框，不绘制打孔、装订线等装饰；标题、任务和时间使用 `widget_text`（Ink）与 `widget_secondary`（Ink2）；一周视图的今日日期使用 `widget_today` 红色，其余日期使用 `widget_text`；添加和刷新按钮是白底细边框圆。一周视图的每个任务项使用 `widget_week_item` 色块背景，项与项之间用上下外边距留出纸色间隔；今日视图的任务行不添加底色。
 - 选择器预览：`res/xml/today_widget_info.xml` 和 `res/xml/week_widget_info.xml` 的 `previewLayout` 分别指向 `res/layout/widget_today_preview_layout.xml` 和 `res/layout/widget_week_preview_layout.xml`，这两个布局用示例任务展示实际外观；旧版本使用的静态预览图 `res/drawable/widget_today_preview.xml`、`res/drawable/widget_week_preview.xml` 使用同一纸张色、边框和任务项底色。
 - 首次添加与系统刷新：`BaseWidgetProvider.onUpdate`（`app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt:onUpdate`）调用 `goAsync`，在 IO 协程中执行 `WidgetUpdater.refreshFromStorage`（`app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:refreshFromStorage`）：读取 `TaskRepository`，再经 `app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:WidgetUpdater.updateAll` 构建两个小组件的 `RemoteViews` 并调用 `AppWidgetManager.updateAppWidget`。
 - 今日视图：`WidgetTaskModel.today`（`app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt:today`）取出当天任务实例、按时间升序排序并截断到 6 条；`WidgetUpdater.buildTodayViews`（`app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:buildTodayViews`）渲染标题栏（“今天”、添加、刷新）与任务行。每行从左到右为完成圆圈、标题、时间、步骤序号。
-- 一周视图：`WidgetTaskModel.week`（`app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt:week`）生成周一至周日 7 列，每天任务按时间升序并截断到 3 条；`WidgetUpdater.buildWeekViews`（`app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:buildWeekViews`）用 `RemoteViews.addView` 向水平容器添加 7 个列布局，列内第一行是日期，其余行是“时间 + 标题”。
+- 一周视图：`WidgetTaskModel.week`（`app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt:week`）生成周一至周日 7 列，每天任务按时间升序并截断到 3 条，并用 `WidgetWeekDay.isToday` 标记与当前本地日期相同的一列；`WidgetUpdater.buildWeekViews`（`app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:buildWeekViews`）用 `RemoteViews.addView` 向水平容器添加 7 个列布局，列内第一行是日期，今日日期文字色设为 `widget_today`，其余日期设为 `widget_text`，其余行是“时间 + 标题”。
 - 任务选择规则：`WidgetTaskModel.itemsOn`（`app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt:itemsOn`）只包含未删除、未完成且有截止时间的任务；主任务和步骤都参与；重复任务在其到期日早于目标日期时由 `RecurrenceCalculator.occurrencesBetween` 展开当天实例；步骤通过 `TaskRelations.stepPosition` 生成“第 N 步”。
 - 刷新按钮：`WidgetUpdater.refreshIntent` 指向 `WidgetActionReceiver`（`app/src/main/java/com/easytodo/wang/widget/WidgetActionReceiver.kt:WidgetActionReceiver`）的 `ACTION_REFRESH`，执行与系统刷新相同的读取流程。日期变化、时间修改、时区修改和应用更新广播也由该接收器处理。
 - 添加按钮：`WidgetUpdater.addTaskIntent` 打开 `WidgetAddTaskActivity`（`app/src/main/java/com/easytodo/wang/widget/WidgetAddTaskActivity.kt:WidgetAddTaskActivity`）。该 Activity 使用透明主题 `Theme.EasyTodo.WidgetDialog`，内容为 `WidgetAddTaskDialog`（`app/src/main/java/com/easytodo/wang/widget/WidgetAddTaskDialog.kt:WidgetAddTaskDialog`）。
@@ -30,11 +30,11 @@
 | 文件 | 角色 | 关键符号 | 依赖与备注 |
 |---|---|---|
 | `app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt` | 两个 AppWidgetProvider | `BaseWidgetProvider` | `BaseWidgetProvider.onUpdate` 统一走异步刷新 |
-| `app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt` | 视图构建与全局刷新 | `WidgetUpdater` | 今日/一周 RemoteViews、PendingIntent、任务变化刷新入口 |
+| `app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt` | 视图构建与全局刷新 | `WidgetUpdater` | 今日/一周 RemoteViews、一周今日日期颜色、PendingIntent、任务变化刷新入口 |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetActionReceiver.kt` | 广播接收 | `WidgetActionReceiver` | 刷新、条件完成、日期/时间/时区变化 |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetAddTaskActivity.kt` | 添加弹窗宿主 | `WidgetAddTaskActivity` | 透明主题 Activity，保存后重排提醒并刷新 |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetAddTaskDialog.kt` | 添加表单界面 | `WidgetAddTaskDialog` | 标题、细节、时间、提醒、重复 |
-| `app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt` | 任务选择纯函数 | `WidgetTaskItem` | 当天/本周实例、排序、步骤序号、截断计数 |
+| `app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt` | 任务选择纯函数 | `WidgetTaskItem` | 当天/本周实例、排序、今日列标记、步骤序号、截断计数 |
 | `app/src/main/java/com/easytodo/wang/data/widget/WidgetAddTaskState.kt` | 表单状态纯函数 | `WidgetAddTaskState` | 中文解析与手动覆盖、保存参数 |
 | `app/src/main/java/com/easytodo/wang/MainActivity.kt` | 主应用同步 | `MainActivity` | 启动与每次任务变化刷新小组件 |
 | `app/src/main/res/layout/widget_today.xml` | 今日小组件布局 | — | 标题栏、任务容器、空状态、溢出提示 |
@@ -43,12 +43,12 @@
 | `app/src/main/res/layout/widget_week_column.xml` | 一周列布局 | — | 日期行、3 条带底色任务、溢出提示 |
 | `app/src/main/res/drawable/widget_week_item_background.xml` | 一周任务项底色 | — | 任务项纸色块，项间由外边距留出间隔 |
 | `app/src/main/res/layout/widget_today_preview_layout.xml` | 今日组件预览布局 | — | 带示例任务，供 Android 12+ 组件选择器渲染 |
-| `app/src/main/res/layout/widget_week_preview_layout.xml` | 一周组件预览布局 | — | 带示例任务和任务项底色，供 Android 12+ 组件选择器渲染 |
+| `app/src/main/res/layout/widget_week_preview_layout.xml` | 一周组件预览布局 | — | 带示例任务、任务项底色和红色今日日期，供 Android 12+ 组件选择器渲染 |
 | `app/src/main/res/values/widget_preview_styles.xml` | 预览样式 | — | 仅预览布局使用的星期、日期和任务项样式 |
 | `app/src/main/res/xml/today_widget_info.xml` | 今日组件元数据 | — | 默认 4×2、可缩放、30 分钟刷新、组件预览布局与预览图 |
 | `app/src/main/res/xml/week_widget_info.xml` | 一周组件元数据 | — | 默认 5×3、可缩放、30 分钟刷新、组件预览布局与预览图 |
 | `app/src/main/res/drawable/widget_today_preview.xml` | 今日组件静态预览图 | — | Android 12 以下选择器显示，使用与组件一致的纸张色和形状 |
-| `app/src/main/res/drawable/widget_week_preview.xml` | 一周组件静态预览图 | — | Android 12 以下选择器显示，使用与组件一致的纸张色、任务项底色和形状 |
+| `app/src/main/res/drawable/widget_week_preview.xml` | 一周组件静态预览图 | — | Android 12 以下选择器显示，使用与组件一致的纸张色、任务项底色、红色今日日期和形状 |
 
 ## 4. 数据流 / 关键流程
 

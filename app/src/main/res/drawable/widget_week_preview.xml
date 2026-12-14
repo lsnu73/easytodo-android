@@ -50,7 +50,7 @@
     </group>
     <group android:translateX="50">
         <path android:fillColor="#FF6B5B48" android:pathData="M14,30H26A2,2 0 0 1 26,34H14A2,2 0 0 1 14,30Z" />
-        <path android:fillColor="#FF33291F" android:pathData="M14,45H26A2,2 0 0 1 26,49H14A2,2 0 0 1 14,45Z" />
+        <path android:fillColor="#FFB03A3A" android:pathData="M14,45H26A2,2 0 0 1 26,49H14A2,2 0 0 1 14,45Z" />
         <path android:fillColor="#FFEFE7D2" android:pathData="M0,53H40V67H0Z" />
         <path android:fillColor="#FF33291F" android:pathData="M8,58H32A2,2 0 0 1 32,62H8A2,2 0 0 1 8,58Z" />
         <path android:fillColor="#FFEFE7D2" android:pathData="M0,71H40V85H0Z" />

@@ -12,6 +12,7 @@
     <color name="widget_background_end">#FFEFE7D2</color>
     <color name="widget_border">#FFD8CCB0</color>
     <color name="widget_text">#FF33291F</color>
+    <color name="widget_today">#FFB03A3A</color>
     <color name="widget_secondary">#FF6B5B48</color>
     <color name="widget_button">#FFFFFFFF</color>
     <color name="widget_button_border">#FFD8CCB0</color>

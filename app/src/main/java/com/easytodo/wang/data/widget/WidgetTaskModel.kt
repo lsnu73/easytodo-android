@@ -33,6 +33,7 @@ data class WidgetWeekDay(
     val dateLabel: String,
     val items: List<WidgetTaskItem>,
     val hiddenCount: Int,
+    val isToday: Boolean = false,
 )
 
 object WidgetTaskModel {
@@ -65,7 +66,8 @@ object WidgetTaskModel {
         holidayCalendar: HolidayCalendar = WeekendHolidayCalendar,
         maxItemsPerDay: Int = WEEK_MAX_ITEMS_PER_DAY,
     ): List<WidgetWeekDay> {
-        val monday = weekStart(Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate())
+        val todayDate = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+        val monday = weekStart(todayDate)
         return (0L..6L).map { offset ->
             val date = monday.plusDays(offset)
             val items = itemsOn(tasks, date, zoneId, holidayCalendar)
@@ -75,6 +77,7 @@ object WidgetTaskModel {
                 dateLabel = date.format(dateFormat),
                 items = items.take(maxItemsPerDay),
                 hiddenCount = (items.size - maxItemsPerDay).coerceAtLeast(0),
+                isToday = date == todayDate,
             )
         }
     }

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import com.easytodo.wang.EasyTodoApplication
 import com.easytodo.wang.MainActivity
 import com.easytodo.wang.R
@@ -137,6 +138,13 @@ object WidgetUpdater {
         days.forEach { day ->
             val column = RemoteViews(context.packageName, R.layout.widget_week_column)
             column.setTextViewText(R.id.widget_week_date, day.dateLabel)
+            column.setTextColor(
+                R.id.widget_week_date,
+                ContextCompat.getColor(
+                    context,
+                    if (day.isToday) R.color.widget_today else R.color.widget_text,
+                ),
+            )
             itemIds.forEachIndexed { index, id ->
                 val item = day.items.getOrNull(index)
                 if (item == null) {

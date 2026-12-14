@@ -82,7 +82,7 @@
         </LinearLayout>
 
         <LinearLayout style="@style/WidgetWeekColumn">
-            <TextView style="@style/WidgetWeekDate" android:text="12/2" />
+            <TextView style="@style/WidgetWeekDate" android:text="12/2" android:textColor="@color/widget_today" />
             <TextView style="@style/WidgetWeekItem" android:text="10:00 例会" />
         </LinearLayout>
 
