@@ -60,6 +60,6 @@
 - 技术红线：任务写入必须串行执行，启用同步时先写发件箱再写任务表；同步结果必须经 `TaskRepository.applySyncResponse` 写入并保留远端 `updatedAt`；远端应用不得产生发件箱操作。
 - 网络边界：任务、设置和通知默认不上传；启用局域网同步后仅待办任务上传到用户自己的 Windows 主机；日历访问节假日 API，用户主动使用 AI 拆解时向配置的服务商发送标题和细节，失败不得绕过 Repository 写路径。
 
-## 与 lore 的边界
+## 与规则、理由、坑点的边界
 
-模块间隐性依赖与历史决策见 [../lore/map.md](../lore/map.md)。
+模块间隐性依赖、历史决策与坑点见 [map](map.md)；硬约束见 [invariants](invariants.md)；功能归属见 [file-map](file-map.md)。
