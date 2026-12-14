@@ -22,8 +22,10 @@
 - 决策依据：见 [手机端复刻桌面纸张布局](features/纸堆舞台与窄屏排列/decisions/手机端复刻桌面纸张布局.md)
 - 易错点：新增纸张时必须同步修改 `PaperView`、ViewModel 数量统计和舞台槽位；编辑纸必须通过 ViewModel 保存，不能直接访问存储；当日纸的时间芯片使用 `timeOnly`，其他视图不得跟着去掉日期。
 - 级联依赖：`TaskScreens` 的时间线任务与编辑任务决定 `PaperPileStage` 的纸张数量、左侧让位和返回顺序；新增层级或关闭入口时必须同时更新 `closeTopPaper`、右滑和系统返回。
-- 日历依赖：`CalendarPaper` 在 `TaskPaperContent` 中提前返回，不使用普通任务纸的 `TaskPaperHeader`；修改公共标题栏不会改变日历标题。
-- 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。回收站不走 `PaperSheet`，而由 `PaperPileStage` 单独选择 `DamagedPaperSheet`；修改纸面外壳时两处都要检查。回收站页眉与列表共用 `TrashContentStart`，只改其中一处会造成标题与任务行错位。见 [回收站纸面改用破损素纸](features/木纹桌面与活页纸外观/decisions/回收站纸面改用破损素纸.md)。
+- 日历依赖：`CalendarPaper` 在 `TaskPaperContent` 中提前返回，不使用普通任务纸的 `TaskPaperHeader`；修改公共标题栏不会改变日历标题。过去日期任务点依赖 `TaskQueries.pastCalendarTasksByDay` 与 `TaskUiState.allTasks`，修改 `tasksOnDate` 或日历传入的任务集合时必须同步检查过去日期小点与当日纸。
+- 视觉依赖：`TaskScreens` 与 `TaskEditorScreen` 共用 `PaperVisuals`；修改横格间距时必须同步检查任务行高，修改色板时必须同时检查木桌和纸面控件的对比度。普通任务纸页眉、列表、当日纸与纸面装订线共用 `PaperBindingLineX`，修改装订线位置时必须同步更新 `PaperPunchHoleX` 与上述边距，否则正文与装订线错位。回收站不走 `PaperSheet`，而由 `PaperPileStage` 单独选择 `DamagedPaperSheet`；修改纸面外壳时两处都要检查。回收站页眉与列表共用 `TrashContentStart`，只改其中一处会造成标题与任务行错位。见 [回收站纸面改用破损素纸](features/木纹桌面与活页纸外观/decisions/回收站纸面改用破损素纸.md)。
+- 任务芯片依赖：`TaskListPresentation.chips` 输出 `TaskChipKind`，`TaskRow` 负责宽度测量、紧凑切换和底色文字色映射；新增芯片类型时必须同时更新类型枚举、`chips`、`chipBackground`、`chipContentColor` 和紧凑标签映射，否则新芯片会共用默认配色或无法缩写。见 [任务芯片按标题宽度切换紧凑标签](features/手机端任务列表与编辑/decisions/任务芯片按标题宽度切换紧凑标签.md)。
+- 输入法依赖：`MainActivity` 在 `AndroidManifest.xml` 配置 `adjustResize`，`PaperPileStage` 只按 IME 与导航栏高度差缩短 `editor-paper`；不要给 Scaffold 根容器或 `TaskEditorScreen` 滚动列补 `imePadding`，否则整页被上挤触动 INV-039。
 - 解析依赖：`TaskEditorScreen` 使用 `NaturalTimeParser` 清理标题，并依据 `ParsedSegment` 在标题输入框内高亮识别片段；保存路径必须同时写入 `TodoTask` 的时间、提醒和重复字段，不能只更新界面状态。
 - 高亮依赖：`ParsedSegment` 保存的是原始输入下标，`splitParsedText` 按此切片；高亮通过 `VisualTransformation` 实现且输出文本与输入长度一致。若改成插入标记、改写文字或在清理文本上重新查找，必须同时替换 `OffsetMapping`，否则光标与输入法组合会错位。见 [编辑标题就地高亮识别片段](features/中文时间解析/decisions/编辑标题就地高亮识别片段.md)。
 - 选项弹窗依赖：提醒和重复选择共用 `PaperOptionDialog`，与 `PaperConfirmDialog` 共用 `PaperDialogAction` 与 `PaperDialogButton`；修改按钮样式会同时影响确认与选项弹窗，新增弹窗类型时先判断能否复用现有纸面结构。见 [编辑纸选项弹窗复用纸面样式](features/手机端任务列表与编辑/decisions/编辑纸选项弹窗复用纸面样式.md)。
@@ -73,6 +75,7 @@
 - 决策依据：见 [桌面小组件采用RemoteViews与透明弹窗](features/桌面小组件/decisions/桌面小组件采用RemoteViews与透明弹窗.md)
 - 易错点：应用未启动时小组件必须先 `TaskRepository.load()` 再读写，否则会用空列表覆盖 tasks.json；勾选完成必须走 `completeTaskIfDueAt`（INV-011）；RemoteViews 不允许 `<View>` 等任意控件；完成按钮的 PendingIntent requestCode 必须包含任务实例时间，否则不同日期的同一重复任务会互相覆盖 extras。
 - 同步依赖：`MainActivity` 收集 `TaskRepository.tasks` 刷新小组件；修改 Repository 的加载方式、写入串行化或状态发布方式时，必须同步检查小组件刷新是否仍然生效。
+- 今日日期配色依赖：一周组件的 `widget_today` 同时用于实际列布局、`previewLayout` 和静态预览图；修改今日日期颜色或布局时必须三处一起改，否则违反 INV-033。
 
 ### 局域网同步模块  `app/src/main/java/com/easytodo/wang/sync/`
 

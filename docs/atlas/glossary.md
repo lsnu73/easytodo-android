@@ -1,6 +1,6 @@
 # 术语表
 
-- 最后校验：2026-12-13
+- 最后校验：2026-12-14
 
 | 标准术语 | 用户说法（别名） | 代码锚点 | 一句话含义 | 易混淆项 |
 |---|---|---|---|---|
@@ -63,3 +63,6 @@
 | 通知提示音 | 「音效」「提示音」 | `app/src/main/java/com/easytodo/wang/notifications/NotificationTone.kt:playReminder` | 系统提醒投递成功后由应用用 `ToneGenerator` 实时合成的短提示音 | 通知渠道声音、系统通知声音 |
 | 逾期分组 | 「逾期分类」「逾期的待办」 | `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:build` | 把已过截止时间且未完成的任务集中展示的分组 | 待办逾期通知、过期任务 |
 | 删除主机 | 「移除主机」 | `app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:deleteHost` | 从最近主机和扫描结果中移除主机并清空配对信息 | 删除配对、断开连接 |
+| 任务芯片 | 「时间芯片」「提醒芯片」「重复芯片」「小标签」 | `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:TaskChip` | 任务行右侧显示时间、提醒、重复、步骤和关系的彩色标签，不显示图标 | 分组标题；通知状态小字 |
+| 紧凑标签 | 「宽度不足时的短标签」「缩写标签」 | `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:compactChips` | 任务标题空间不足时替换任务芯片显示的短字标签，准时变准，每天、每周、每年、只工作日、只节假日分别变天、周、年、公、假 | 完整任务芯片；标题截断 |
+| 历史任务点 | 「过去日期小点」「日历上的小点」 | `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:pastCalendarTasksByDay` | 日历中过去日期格下方的小点，数量表示当天任务数，包含已完成任务和重复实例，最多 8 个 | 今天与未来日期的活动任务点 |

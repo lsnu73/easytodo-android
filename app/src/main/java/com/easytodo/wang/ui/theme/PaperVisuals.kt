@@ -99,6 +99,9 @@ fun Modifier.deskBackground(): Modifier {
     }
 }
 
+val PaperBindingLineX = 30.dp
+val PaperPunchHoleX = 13.dp
+
 @Composable
 fun Modifier.paperBackground(pitch: Dp = 42.dp): Modifier {
     val noise = remember { createNoiseBitmap() }
@@ -129,12 +132,12 @@ fun Modifier.paperBackground(pitch: Dp = 42.dp): Modifier {
         }
         drawLine(
             color = Color(0x85B84E46),
-            start = Offset(46.dp.toPx(), 0f),
-            end = Offset(46.dp.toPx(), size.height),
+            start = Offset(PaperBindingLineX.toPx(), 0f),
+            end = Offset(PaperBindingLineX.toPx(), size.height),
             strokeWidth = 1.5.dp.toPx(),
         )
 
-        val holeX = 23.5.dp.toPx()
+        val holeX = PaperPunchHoleX.toPx()
         val holeRadius = 7.5.dp.toPx()
         listOf(0.17f, 0.5f, 0.83f).forEach { fraction ->
             val holeY = size.height * fraction
@@ -302,7 +305,7 @@ fun PaperHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = if (compact) 50.dp else 64.dp)
-                .padding(start = if (compact) 52.dp else 64.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = if (compact) PaperBindingLineX else 64.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Text(

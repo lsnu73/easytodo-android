@@ -229,3 +229,9 @@
   - 强制点：`app/src/main/java/com/easytodo/wang/data/ai/AiRequestBodyComposer.kt:structuredOutputSchema` 的 `reminder` Schema 枚举与  的提示词第 5 条；`app/src/main/java/com/easytodo/wang/data/ai/AiTaskGenerator.kt:localFallback` 的 `toSyncReminder` 对缺省、未知和空时间回落；`AiTaskGeneratorTest` 的 `defaultsReminderToOnTimeWhenNotSpecified`、`parsesExplicitReminderModesAndRespectsNone` 与 `AiRequestBodyComposerTest` 的 `promptDeclaresReminderFieldWithOnTimeDefault` 覆盖该规则。
   - 代码索引：见 [features/AI任务生成/README.md](features/AI任务生成/README.md)
   - 修订缘由：空 —— 未修订。
+
+- **INV-039** 输入法弹出时编辑纸必须只缩短自身高度让出键盘区域，舞台、纸张位置和木纹背景不得整体上移或压缩；不得在页面根容器或编辑正文外层使用 `imePadding`。
+  - 违反代价：整个页面被往上挤，舞台和木纹背景被压缩，编辑纸下方露出纯色遮挡，用户看不到页面完整结构。
+  - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:PaperPileStage` 用 `WindowInsets.ime.getBottom` 减去 `WindowInsets.navigationBars.getBottom` 计算 `editorHeight`，只作用于 `editor-paper`；`AndroidManifest.xml` 的 `MainActivity` 设置 `windowSoftInputMode="adjustResize"`；`app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:TaskEditorScreen` 不调用 `imePadding`。
+  - 代码索引：见 [features/纸堆舞台与窄屏排列/README.md](features/纸堆舞台与窄屏排列/README.md)
+  - 修订缘由：空 —— 未修订。

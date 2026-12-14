@@ -12,12 +12,12 @@
 | `app/src/main/java/com/easytodo/wang/data/TaskOutbox.kt` | [本地任务管理](features/本地任务管理/README.md) | 局域网同步 | 待发操作的操作 ID、完整任务快照、入队时间与 JSON 原子持久化 |
 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt` | [分步任务与依赖](features/分步任务与依赖/README.md) | 本地任务管理、画布视图 | 阻塞判断、后续步骤、未完成阻塞项、步骤族、时间线父任务优先行序、循环、连线与修改时间冲突校验 |
 | `app/src/main/java/com/easytodo/wang/data/RailLayout.kt` | [分步任务与依赖](features/分步任务与依赖/README.md) | — | 时间线正向边车道分配、交叉计数、3 轨道上限和超限降级 |
-| `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt` | [本地任务管理](features/本地任务管理/README.md) | 手机端任务列表与编辑、日历视图 | 列表分组、今天逾期分组、阻塞过滤、状态标签；当日纸可只显示时间和拆分逾期 |
+| `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt` | [本地任务管理](features/本地任务管理/README.md) | 手机端任务列表与编辑、日历视图 | 列表分组、今天逾期分组、阻塞过滤、带类型的任务芯片与紧凑标签；当日纸可只显示时间和拆分逾期 |
 | `app/src/main/java/com/easytodo/wang/data/AiTaskDraft.kt` | [AI任务生成](features/AI任务生成/README.md) | 本地任务管理 | AI 主任务、一层步骤与前置任务的写入草稿 |
 | `app/src/main/java/com/easytodo/wang/data/CanvasLayoutStore.kt` | [画布视图](features/画布视图/README.md) | — | 画布布局模型与 JSON 原子持久化 |
 | `app/src/main/java/com/easytodo/wang/data/CanvasLayoutMath.kt` | [画布视图](features/画布视图/README.md) | 分步任务与依赖 | 响应式重置、自动缩放、视口空位查找和不重叠放置 |
 | `app/src/main/java/com/easytodo/wang/data/TaskStorage.kt` | [本地任务管理](features/本地任务管理/README.md) | — | JSON 文件持久化与损坏备份 |
-| `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | [本地任务管理](features/本地任务管理/README.md) | 日历视图 | 筛选、搜索、排序、重复实例展开、逾期任务和当日纸任务合并 |
+| `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | [本地任务管理](features/本地任务管理/README.md) | 日历视图 | 筛选、搜索、排序、重复实例展开、逾期任务、当日纸任务合并和过去日历任务集合 |
 | `app/src/main/java/com/easytodo/wang/data/RecurrenceCalculator.kt` | [本地任务管理](features/本地任务管理/README.md) | 日历视图 | 下一次发生、指定日匹配和区间展开 |
 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCalendar.kt` | [日历视图](features/日历视图/README.md) | 本地任务管理 | 节假日状态、自动加载、手动刷新、缓存有效期和每日额度 |
 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayApiClient.kt` | [日历视图](features/日历视图/README.md) | — | 节假日 API 请求、10 秒超时和响应解析 |
@@ -52,7 +52,7 @@
 | `app/src/main/java/com/easytodo/wang/MainActivity.kt` | [通知中心](features/通知中心/README.md) | 手机端任务列表与编辑、日历视图、AI任务生成、桌面小组件、局域网同步、设置资料卷 | 创建 ViewModel、处理系统通知/添加任务/打开同步设置意图、发布最近主机快捷方式、根页面、前后台状态、最近任务可见性、刷新小组件和启动同步前台服务 |
 | `app/src/main/java/com/easytodo/wang/AppForeground.kt` | [通知中心](features/通知中心/README.md) | — | 保存当前进程是否有可见 Activity |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt` | [桌面小组件](features/桌面小组件/README.md) | — | 今日与一周 AppWidgetProvider、统一异步刷新 |
-| `app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt` | [桌面小组件](features/桌面小组件/README.md) | 本地任务管理 | RemoteViews 构建、PendingIntent 和全局刷新入口 |
+| `app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt` | [桌面小组件](features/桌面小组件/README.md) | 本地任务管理 | RemoteViews 构建、一周今日日期颜色、PendingIntent 和全局刷新入口 |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetActionReceiver.kt` | [桌面小组件](features/桌面小组件/README.md) | 本地任务管理、通知中心 | 刷新、条件完成、日期/时间/时区变化处理 |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetAddTaskActivity.kt` | [桌面小组件](features/桌面小组件/README.md) | 本地任务管理 | 透明弹窗宿主、保存任务并重排提醒 |
 | `app/src/main/java/com/easytodo/wang/widget/WidgetAddTaskDialog.kt` | [桌面小组件](features/桌面小组件/README.md) | 中文时间解析、本地任务管理 | 标题、细节、时间、提醒和重复表单 |
@@ -69,17 +69,17 @@
 | `app/src/main/java/com/easytodo/wang/ui/NotificationViewModel.kt` | [通知中心](features/通知中心/README.md) | 本地任务管理 | 任务变化扫描、每分钟提醒扫描、到期/逾期类型选择、清理同一任务的到期记录、未读统计、完成待办时删除通知和删除通知及其待办 |
 | `app/src/main/java/com/easytodo/wang/ui/NotificationCenterScreen.kt` | [通知中心](features/通知中心/README.md) | 局域网同步 | 顶栏搜索、信封卡片列表、展开正文、完成待办/删除、同步离线通知的“同步设置”和清空 |
 | `app/src/main/java/com/easytodo/wang/ui/NotificationPresentation.kt` | [通知中心](features/通知中心/README.md) | 局域网同步 | 通知类型到展示码、状态小字和色调的纯映射，信封两位序号 |
-| `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列/README.md) | 手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观 | 七纸槽位、移动动画、连续搜索、顶栏同步图标与结果提示、任务行、重复任务与步骤删除范围、回收站破损纸与左移边距、当日纸与逾期分组、草稿保存、三级级联、时间线空白点击和时间线画布手势分流 |
+| `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列/README.md) | 手机端任务列表与编辑、日历视图、画布视图、设置资料卷、木纹桌面与活页纸外观 | 七纸槽位、移动动画、连续搜索、顶栏同步图标与结果提示、任务行与紧凑芯片测量、重复任务与步骤删除范围、普通纸与回收站左移边距、当日纸与逾期分组、草稿保存、三级级联与 88% 当前纸宽度、编辑纸输入法高度、时间线空白点击和时间线画布手势分流 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列/README.md) | 设置资料卷 | 纸张动画时长、缓动曲线和任务/资料共享尺寸 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperConfirmDialog.kt` | [分步任务与依赖](features/分步任务与依赖/README.md) | 手机端任务列表与编辑、纸堆舞台与窄屏排列、局域网同步、设置资料卷、画布视图 | 共用确认弹窗与纸面选项弹窗：居中标题与正文、加粗片段、正常/弱化/红色分段色调、按钮按数量并排或堆叠、单选列表；`ConfirmDialogCopy` 提供标题、按钮文案和正文模板 |
-| `app/src/main/java/com/easytodo/wang/ui/CalendarPaper.kt` | [日历视图](features/日历视图/README.md) | 纸堆舞台与窄屏排列、木纹桌面与活页纸外观 | 单字标题、台历月视图、非中央台历预览、抬手翻月与滑入滑出动画、日期格、任务点、WiFi 刷新和节假日角标 |
-| `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑/README.md) | 中文时间解析、AI任务生成、分步任务与依赖 | 作文纸详情、标题就地高亮、时间/提醒/重复、纸面选项弹窗、草稿上提、编辑任务时的步骤、AI 隐私确认与等待动画、完成、重复任务与步骤删除范围弹窗 |
+| `app/src/main/java/com/easytodo/wang/ui/CalendarPaper.kt` | [日历视图](features/日历视图/README.md) | 纸堆舞台与窄屏排列、木纹桌面与活页纸外观 | 单字标题、台历月视图、非中央台历预览、抬手翻月与滑入滑出动画、日期格、今天与过去日期任务点、WiFi 刷新和节假日角标 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑/README.md) | 中文时间解析、AI任务生成、分步任务与依赖 | 作文纸详情、新建“添”与编辑“详”页眉、标题就地高亮、时间/提醒/重复、纸面选项弹窗、草稿上提、编辑任务时的步骤、AI 隐私确认与等待动画、完成、重复任务与步骤删除范围弹窗 |
 | `app/src/main/java/com/easytodo/wang/data/time/NaturalTimeParser.kt` | [中文时间解析](features/中文时间解析/README.md) | 手机端任务列表与编辑 | 中文日期、时刻、提醒和重复词规则，识别片段在原始输入中的位置 |
 | `app/src/main/java/com/easytodo/wang/data/time/QuickTaskParser.kt` | [中文时间解析](features/中文时间解析/README.md) | 画布视图 | 包装解析器，画布新建待办输出标题、截止时间、提醒和重复规则 |
-| `app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt` | [桌面小组件](features/桌面小组件/README.md) | 本地任务管理、分步任务与依赖、中文时间解析 | 今日/一周任务选择、排序、步骤序号、截断计数和时间格式 |
+| `app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt` | [桌面小组件](features/桌面小组件/README.md) | 本地任务管理、分步任务与依赖、中文时间解析 | 今日/一周任务选择、排序、今日列标记、步骤序号、截断计数和时间格式 |
 | `app/src/main/java/com/easytodo/wang/data/widget/WidgetAddTaskState.kt` | [桌面小组件](features/桌面小组件/README.md) | 中文时间解析、本地任务管理 | 添加表单状态、中文时间自动填充与手动覆盖 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/Theme.kt` | [手机端任务列表与编辑](features/手机端任务列表与编辑/README.md) | 木纹桌面与活页纸外观 | 色板、字体和形状 |
-| `app/src/main/java/com/easytodo/wang/ui/theme/PaperVisuals.kt` | [木纹桌面与活页纸外观](features/木纹桌面与活页纸外观/README.md) | 手机端任务列表与编辑 | 程序化木桌、活页纸、破损素纸、紧凑页眉和控件配色 |
+| `app/src/main/java/com/easytodo/wang/ui/theme/PaperVisuals.kt` | [木纹桌面与活页纸外观](features/木纹桌面与活页纸外观/README.md) | 手机端任务列表与编辑 | 程序化木桌、活页纸、装订线与打孔位置常量、破损素纸、紧凑页眉和控件配色 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/ArchivePaper.kt` | [设置资料卷](features/设置资料卷/README.md) | 木纹桌面与活页纸外观 | 牛皮纸、四孔、档号、回形针、资料标签、条码、预览四孔和关于页印章 |
 | `app/src/main/java/com/easytodo/wang/ui/theme/SettingsVisuals.kt` | [设置资料卷](features/设置资料卷/README.md) | 木纹桌面与活页纸外观 | 红色分块标记、延伸横线、方格表单、满高分隔线操作区和纸片按钮 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt` | [局域网同步](features/局域网同步/README.md) | 本地任务管理 | 配对、连接、SSE、心跳、发件箱对账、重试、离线状态、删除主机、结果应用与手动同步结果 |

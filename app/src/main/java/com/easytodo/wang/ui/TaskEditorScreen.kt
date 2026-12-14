@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -298,7 +297,6 @@ fun TaskEditorScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .imePadding()
                 .drawBehind {
                     val lineX = 32.dp.toPx()
                     val lineTop = 150.dp.toPx()
@@ -866,11 +864,11 @@ private fun DetailSheetHeader(
         modifier = Modifier
             .fillMaxWidth()
             .height(74.dp)
-            .padding(start = 52.dp, end = 10.dp),
+            .padding(start = 18.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "详",
+            text = if (isNewTask) "添" else "详",
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.Black,
             color = EasyTodoColors.Red,

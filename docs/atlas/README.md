@@ -1,7 +1,7 @@
 # EasyTodo Android · 项目地图（atlas）
 
 > 录「代码做什么、在哪、为什么」：功能正文 + 规则 + 理由 + 坑点 + 隐性依赖。
-> 最后校验：2026-12-13
+> 最后校验：2026-12-14
 > 状态：开发中
 
 ## 一句话
@@ -81,7 +81,7 @@ EasyTodo Android 是 Windows 版 easyTodo 的安卓本地待办应用，用于�
 
 ## 规则、理由与坑点在哪里
 
-硬约束见 [invariants.md](invariants.md)；取舍见各功能目录下的 `decisions/`，坑见 `pitfalls/`，隐性依赖见 [map.md](map.md)。功能正文的这三节只放链接 + 一句话结论。约束编号 INV-001…INV-038 全局唯一、只增不复用。
+硬约束见 [invariants.md](invariants.md)；取舍见各功能目录下的 `decisions/`，坑见 `pitfalls/`，隐性依赖见 [map.md](map.md)。功能正文的这三节只放链接 + 一句话结论。约束编号 INV-001…INV-039 全局唯一、只增不复用。
 
 ## 协作约定
 
