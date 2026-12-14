@@ -206,6 +206,7 @@ fun CalendarPaper(
     onDateSelected: (LocalDate) -> Unit,
     holidayCalendar: HolidayCalendar? = null,
     onMessage: (String) -> Unit = {},
+    allTasks: List<TodoTask> = tasks,
 ) {
     var month by remember { mutableStateOf(YearMonth.now()) }
     val today = LocalDate.now()
@@ -358,6 +359,8 @@ fun CalendarPaper(
             MonthGrid(
                 month = targetMonth,
                 tasksByDay = tasksByDay,
+                allTasks = allTasks,
+                zoneId = zoneId,
                 selectedDate = selectedDate,
                 today = today,
                 holidayCalendar = effectiveHolidayCalendar,
@@ -372,6 +375,8 @@ fun CalendarPaper(
 private fun MonthGrid(
     month: YearMonth,
     tasksByDay: Map<LocalDate?, List<TodoTask>>,
+    allTasks: List<TodoTask>,
+    zoneId: ZoneId,
     selectedDate: LocalDate?,
     today: LocalDate,
     holidayCalendar: HolidayCalendar,
@@ -381,6 +386,18 @@ private fun MonthGrid(
     val firstOffset = (month.atDay(1).dayOfWeek.value + 6) % 7
     val dayCount = month.lengthOfMonth()
     val rowCount = (firstOffset + dayCount + 6) / 7
+    val pastTasksByDay = remember(month, allTasks, today, zoneId, holidayCalendar) {
+        com.easytodo.wang.data.TaskQueries.pastCalendarTasksByDay(
+            tasks = allTasks,
+            startDate = month.atDay(1),
+            endDate = month.atEndOfMonth(),
+            today = today,
+            zoneId = zoneId,
+            holidayCalendar = com.easytodo.wang.data.HolidayCalendar { date ->
+                holidayCalendar.isWorkday(date)
+            },
+        )
+    }
     Column(modifier = modifier) {
         repeat(rowCount) { row ->
             Row(
@@ -391,7 +408,11 @@ private fun MonthGrid(
                 repeat(7) { column ->
                     val day = row * 7 + column - firstOffset + 1
                     val date = if (day in 1..dayCount) month.atDay(day) else null
-                    val dayTasks = date?.let { tasksByDay[it].orEmpty() }.orEmpty()
+                    val dayTasks = when {
+                        date == null -> emptyList()
+                        date.isBefore(today) -> pastTasksByDay[date].orEmpty()
+                        else -> tasksByDay[date].orEmpty()
+                    }
                     val selected = date != null && date == selectedDate
                     val isToday = date == today
                     val holidayKind = date?.let { holidayCalendar.getKind(it) }
@@ -466,15 +487,18 @@ private fun MonthGrid(
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
+                            val shownDots = dayTasks.take(CALENDAR_MAX_DOTS)
+                            val dotSize = if (shownDots.size > 4) 3.dp else 4.dp
+                            val dotSpacing = if (shownDots.size > 4) 1.dp else 2.dp
                             Row(
                                 modifier = Modifier.height(6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(dotSpacing),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                dayTasks.take(4).forEach { task ->
+                                shownDots.forEach { task ->
                                     Box(
                                         Modifier
-                                            .size(4.dp)
+                                            .size(dotSize)
                                             .background(
                                                 if (task.isCompleted) {
                                                     EasyTodoColors.Green
@@ -686,3 +710,4 @@ private fun DrawScope.drawDiagonalHatching() {
 }
 
 private const val CALENDAR_MONTH_ANIM_MILLIS = 220
+private const val CALENDAR_MAX_DOTS = 8

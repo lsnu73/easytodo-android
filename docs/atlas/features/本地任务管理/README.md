@@ -1,6 +1,6 @@
 # 本地任务管理
 
-- 最后校验：2026-12-12（@ `main`）
+- 最后校验：2026-12-14（@ `main`）
 - 状态：开发中
 
 ## 1. 业务需求
@@ -23,7 +23,7 @@
 - 清空回收站：`emptyTrash`（`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:emptyTrash`）从存储中移除所有已删除任务。
 - 同步写入：远端结果通过 `applySyncResponse`（`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:applySyncResponse`）应用：`resetRequired` 时用主机集合替换本地并叠回未发送的发件箱操作，否则按 `updatedAt` 做记录级 LWW；保留远端 `updatedAtMillis` 与删除标记，不产生新的发件箱操作。发件箱读取与确认见 `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:pendingOperations` 和 `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:acknowledgeOperations`；详见 [局域网同步](../局域网同步/README.md)。
 - 本地写入顺序：`mutate`（`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:mutate`）先比较新旧任务，由 `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:enqueueLocalChanges` 写 sync-outbox.json，成功后再写任务表；发件箱写失败时任务表不变。
-- 查询：`TaskQueries.filterTasks`（`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:filterTasks`）按今天、明天、近 7 天、未定时、已完成、回收站和关键词筛选；日期视图会展开重复任务的未来实例。`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:overdueTasks` 取出更早日期未完成且当前步骤可执行的逾期任务，`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:dayPaperTasks` 在选中今天时把逾期任务并入当日纸并按任务 ID 去重。
+- 查询：`TaskQueries.filterTasks`（`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:filterTasks`）按今天、明天、近 7 天、未定时、已完成、回收站和关键词筛选；日期视图会展开重复任务的未来实例。`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:overdueTasks` 取出更早日期未完成且当前步骤可执行的逾期任务，`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:dayPaperTasks` 在选中今天时把逾期任务并入当日纸并按任务 ID 去重。`TaskQueries.pastCalendarTasksByDay`（`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:pastCalendarTasksByDay`）取结束日期与昨天中的较早者，逐日调用 `tasksOnDate` 返回过去日期的任务集合，包含已完成任务和重复实例，跳过已删除任务，区间没有过去日期时返回空表。
 - 完成日期归属：`TaskQueries.completedOn`（`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:completedOn`）对有截止时间的任务按截止日期判断，对未定时任务按完成日期判断；`tasksOnDate` 使用同一规则生成当日已完成记录。
 - 日历范围：`TaskQueries.expandCalendarTasks`（`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:expandCalendarTasks`）按日期区间生成虚拟实例，不修改原始任务记录。
 - 失败路径：空白标题抛出 `IllegalArgumentException`；损坏 JSON 会备份并返回空列表；写入失败不会更新 `StateFlow`。
@@ -38,8 +38,9 @@
 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt` | 关系纯函数 | `TaskRelations` | 阻塞判断、步骤族、循环与时间冲突校验 |
 | `app/src/main/java/com/easytodo/wang/data/AiTaskDraft.kt` | AI 写入草稿 | `AiTaskDraft` | 临时 ID 关联主任务、一层步骤和前置任务 |
 | `app/src/main/java/com/easytodo/wang/data/TaskStorage.kt` | JSON 持久化 | `TaskStorage` | 临时文件同步后替换正式文件 |
-| `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | 筛选、排序与重复展开 | `TaskFilter` | 日期视图返回带实例时间的任务副本；提供逾期任务和当日纸任务合并 |
+| `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | 筛选、排序与重复展开 | `TaskFilter` | 日期视图返回带实例时间的任务副本；提供逾期任务、当日纸任务合并和过去日历任务集合 |
 | `app/src/main/java/com/easytodo/wang/data/RecurrenceCalculator.kt` | 重复规则纯函数 | `WeekendHolidayCalendar` | 下一次发生、指定日匹配和区间展开 |
+| `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt` | 列表展示与任务芯片 | `TaskChip` | 分组、逾期拆分、阻塞过滤、芯片类型和紧凑标签纯函数 |
 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCalendar.kt` | 工作日/节假日判定 | `HolidayKind` | 通过 `HolidayCalendar` 接口注入 Repository 与查询层 |
 
 ## 4. 数据流 / 关键流程

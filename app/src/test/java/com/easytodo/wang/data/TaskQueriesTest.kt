@@ -192,6 +192,77 @@ class TaskQueriesTest {
         assertTrue(TaskQueries.filterTasks(tasks, TaskFilter.ALL, "missing").isEmpty())
     }
 
+    @Test
+    fun pastCalendarTasksGroupPastDaysAndSkipTodayAndFuture() {
+        val yesterday = today.minusDays(1)
+        val dayBefore = today.minusDays(2)
+        val tasks = listOf(
+            task("dayBefore", atDate(dayBefore)),
+            task("yesterdayActive", atDate(yesterday)),
+            task("yesterdayDone", atDate(yesterday), completed = true),
+            task("today", atDate(today)),
+            task("future", atDate(today.plusDays(1))),
+            task("deleted", atDate(yesterday), deleted = true),
+        )
+
+        val result = TaskQueries.pastCalendarTasksByDay(
+            tasks = tasks,
+            startDate = dayBefore,
+            endDate = today.plusDays(1),
+            today = today,
+            nowMillis = now,
+            zoneId = zoneId,
+        )
+
+        assertEquals(setOf(dayBefore, yesterday), result.keys)
+        assertEquals(listOf("dayBefore"), result.getValue(dayBefore).map { it.title })
+        assertEquals(
+            setOf("yesterdayActive", "yesterdayDone"),
+            result.getValue(yesterday).map { it.title }.toSet(),
+        )
+    }
+
+    @Test
+    fun pastCalendarTasksIncludeRecurringInstancesAndUndatedCompleted() {
+        val recurring = task(
+            title = "每日站会",
+            dueAtMillis = atDate(today.minusDays(4)),
+            recurrence = RecurrenceRule.DAILY,
+        )
+        val completedUndated = task("undatedDone", null, completed = true).copy(
+            completedAtMillis = atDate(today.minusDays(2)),
+        )
+
+        val result = TaskQueries.pastCalendarTasksByDay(
+            tasks = listOf(recurring, completedUndated),
+            startDate = today.minusDays(3),
+            endDate = today.minusDays(1),
+            today = today,
+            zoneId = zoneId,
+        )
+
+        assertEquals(today.minusDays(3), result.keys.min())
+        assertEquals(today.minusDays(1), result.keys.max())
+        assertEquals(3, result.values.count { tasks -> tasks.any { it.id == "每日站会" } })
+        assertEquals(
+            listOf("undatedDone"),
+            result.getValue(today.minusDays(2)).map { it.title }.filter { it == "undatedDone" },
+        )
+    }
+
+    @Test
+    fun pastCalendarTasksReturnEmptyWhenNoPastDatesInRange() {
+        val result = TaskQueries.pastCalendarTasksByDay(
+            tasks = listOf(task("today", atDate(today))),
+            startDate = today,
+            endDate = today.plusDays(6),
+            today = today,
+            zoneId = zoneId,
+        )
+
+        assertTrue(result.isEmpty())
+    }
+
     private fun atDate(date: LocalDate): Long =
         date.atTime(12, 0).atZone(zoneId).toInstant().toEpochMilli()
 

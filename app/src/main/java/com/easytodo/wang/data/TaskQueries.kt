@@ -112,6 +112,35 @@ object TaskQueries {
         return overdueTasks(tasks, nowMillis, zoneId, query).filterNot { it.id in baseIds } + base
     }
 
+    /** 日历格里过去日期的小点来源：按当日纸同一套任务集合（含已完成与重复实例）取每天的实际待办。 */
+    fun pastCalendarTasksByDay(
+        tasks: List<TodoTask>,
+        startDate: LocalDate,
+        endDate: LocalDate,
+        today: LocalDate,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        holidayCalendar: HolidayCalendar = WeekendHolidayCalendar,
+    ): Map<LocalDate, List<TodoTask>> {
+        val last = minOf(endDate, today.minusDays(1))
+        if (last.isBefore(startDate)) return emptyMap()
+        val result = mutableMapOf<LocalDate, List<TodoTask>>()
+        var date = startDate
+        while (!date.isAfter(last)) {
+            val dayTasks = tasksOnDate(
+                tasks = tasks,
+                date = date,
+                query = "",
+                nowMillis = nowMillis,
+                zoneId = zoneId,
+                holidayCalendar = holidayCalendar,
+            )
+            if (dayTasks.isNotEmpty()) result[date] = dayTasks
+            date = date.plusDays(1)
+        }
+        return result
+    }
+
     fun expandCalendarTasks(
         tasks: List<TodoTask>,
         startDate: LocalDate,
