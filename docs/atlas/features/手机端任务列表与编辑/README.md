@@ -1,12 +1,12 @@
 # 手机端任务列表与编辑
 
-- 最后校验：2026-12-13（@ `main`）
+- 最后校验：2026-12-14（@ `main`）
 - 状态：开发中
 
 
 ## 1. 业务需求
 
-用户需要在手机上查看、搜索和完成任务，并在中央纸右侧添加或编辑任务。顶栏搜索跨纸张匹配任务标题并显示结果下拉层，选中结果后可继续下一次搜索；编辑纸复刻电脑端作文纸详情，可修改标题、备注、截止时间、提醒和重复规则，时间显示到分钟。关闭编辑纸时自动保存当前草稿，添加标题时支持中文日期、提醒和重复词识别并直接写入任务。“今天”纸把更早日期未完成和今天已过截止时间的任务放在“逾期”分组，其余任务按原顺序排列。涉及父子步骤或前置依赖的任务先打开分步时间线，可切换为步骤族画布，再打开节点详情。
+用户需要在手机上查看、搜索和完成任务，并在中央纸右侧添加或编辑任务。顶栏搜索跨纸张匹配任务标题并显示结果下拉层，选中结果后可继续下一次搜索；编辑纸复刻电脑端作文纸详情，可修改标题、备注、截止时间、提醒和重复规则，时间显示到分钟。关闭编辑纸时自动保存当前草稿，添加标题时支持中文日期、提醒和重复词识别并直接写入任务。“今天”纸把更早日期未完成和今天已过截止时间的任务放在“逾期”分组，其余任务按原顺序排列。任务行右侧的时间、提醒、重复、步骤和关系芯片不再使用图标，按类型使用不同底色；标题宽度不足时提醒和重复芯片自动换成单字短标签。新建任务纸页眉显示“添”，编辑任务纸页眉显示“详”。涉及父子步骤或前置依赖的任务先打开分步时间线，可切换为步骤族画布，再打开节点详情。
 
 ## 2. 入口与调用链
 
@@ -32,6 +32,9 @@
 - AI 拆解：新建任务纸点击“AI 拆解”，标题或细节任一有内容即可使用；生成期间按钮显示转圈和“AI 处理中…”，首次使用弹出共用确认弹窗（标题「AI 任务拆解」，正文「任务标题与细节将发送到您在设置中配置的 AI 服务商。是否继续？」，按钮「同意并继续」（金色）与「取消」），确认后调用 `TaskViewModel.generateWithAi`；成功或降级结果关闭编辑纸并通过 Snackbar 反馈，详见 [AI任务生成](../AI任务生成/README.md)。
 - 步骤：父任务详情显示直接步骤，点击步骤切换完成状态；每行右侧可点开「设置时间」为该子任务单独选择截止时间；步骤列表只在编辑已有任务时显示，添加窗口不显示；普通列表不显示步骤行。
 - 列表展示：`TaskListPresentation` 负责今天/近 7 天分组、完成组、阻塞过滤和时间/提醒/重复/步骤标签。“今天”纸先输出“逾期”分组：`TaskQueries.overdueTasks`（`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:overdueTasks`）取更早日期未完成且未被阻塞的任务，再并入今天已过截止时间的任务，按任务 ID 去重后按截止时间排序；其余今天任务保持原有顺序，已完成任务仍放在末尾“已完成”分组（`app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:TaskListPresentation`）。
+- 任务芯片：`TaskListPresentation.chips`（`app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:chips`）为时间、提醒、重复、步骤序号、步骤进度和关系生成 `TaskChip`，用 `TaskChipKind` 区分类型；提醒和重复芯片只显示文字，不显示图标。`TaskRow`（`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:TaskRow`）在 `BoxWithConstraints` 中测量标题和完整芯片宽度，当完整芯片会把标题压到实际标题宽度以下时调用 `TaskListPresentation.useCompactChips` 与 `TaskListPresentation.compactChips`；`compactReminderText` 把准时缩为“准”，`compactRecurrenceText` 把每天、每周、每年、只工作日、只节假日分别缩为“天”“周”“年”“公”“假”，每月保持原标签。芯片区域至少给标题保留 48dp，空间仍不足时芯片横向滚动；时间、提醒、重复、步骤和逾期芯片使用不同底色与文字色。
+- 编辑纸页眉：`DetailSheetHeader`（`app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:DetailSheetHeader`）在新建任务时显示大号红字“添”，编辑已有任务时显示“详”，左侧内边距为 18dp，与日历和画布页眉的字形位置对齐。
+- 键盘让位：编辑纸输入标题或备注时不移动舞台和木纹背景，只缩短编辑纸自身高度；具体计算见 [纸堆舞台与窄屏排列](../纸堆舞台与窄屏排列/README.md) 与 [INV-039](../../invariants.md)。
 - 关闭：系统返回和右滑按“详情 → 时间线 → 当日纸 → 中央纸”逐级返回；时间线、编辑纸和当日纸都有返回或关闭按钮，点击中央纸空白关闭全部右侧纸。
 - 失败路径：清理后的标题为空白时保存按钮禁用；Repository 拒绝空白标题；清空回收站取消后不修改数据。
 
@@ -44,11 +47,11 @@
 | `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | 页面状态宿主 | `PendingTimeEdit` | 管理时间线、编辑纸、设置分类和通知页，组装保存与时间冲突回调 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskTimelineScreen.kt` | 分步时间线与步骤族画布 | `TaskTimelineScreen` | RailLayout 图道、完成状态、画布切换和节点详情入口 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt` | 界面状态 | `TaskUiState` | 合并任务、纸张、数量和搜索词，透传提醒/重复 |
-| `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | 搜索、任务行与级联编辑 | `SearchResultRow` | 全局搜索、草稿保存、完成、删除、重复任务与步骤删除范围、恢复和空白点击关闭 |
+| `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | 搜索、任务行与级联编辑 | `SearchResultRow` | 全局搜索、草稿保存、完成、删除、重复任务与步骤删除范围、恢复、空白点击关闭、任务芯片测量与紧凑标签、编辑纸输入法高度 |
 | `app/src/main/java/com/easytodo/wang/ui/FeedbackSnackbar.kt` | 操作提示 | `FeedbackSnackbarMillis` | Snackbar 统一定时 3 秒后消失 |
-| `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | 作文纸详情 | `TaskEditorDraft` | 标题、备注、时间、提醒、重复、草稿上提、标题高亮、纸面选项弹窗、步骤、AI 拆解、完成、重复任务与步骤删除范围弹窗 |
+| `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt` | 作文纸详情 | `TaskEditorDraft` | 标题、备注、时间、提醒、重复、草稿上提、标题高亮、纸面选项弹窗、步骤、AI 拆解、完成、重复任务与步骤删除范围弹窗、新建“添”与编辑“详”页眉、18dp 页眉左距 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperConfirmDialog.kt` | 共用弹窗 | `DialogTextTone` | 确认弹窗与选项弹窗的纸面样式、标题、正文与按钮文案；时间冲突、重复任务删除、步骤删除范围和 AI 隐私确认的文案来源，按钮按数量并排或堆叠 |
-| `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt` | 列表展示 | `TaskChip` | 今天/近 7 天分组、今天“逾期”分组、阻塞过滤和状态标签 |
+| `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt` | 列表展示 | `TaskChip` | 今天/近 7 天分组、今天“逾期”分组、阻塞过滤、状态芯片类型与紧凑标签纯函数 |
 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt` | 关系判断 | `TaskRelations` | 步骤进度、阻塞和前置关系 |
 | `app/src/main/java/com/easytodo/wang/data/time/NaturalTimeParser.kt` | 中文时间解析 | `NaturalTimeStatus` | 日期、时刻、提醒和重复词规则，识别片段在原始输入中的位置 |
 | `app/src/main/java/com/easytodo/wang/data/TodoTask.kt` | 任务字段 | `ReminderMode` | 提醒规则与重复规则持久化模型 |
@@ -87,6 +90,7 @@
 - 重复任务采用滚动实例模型，编辑未来虚拟实例会修改原任务截止时间；删除范围只影响当前任务记录，不保留每次删除的历史。
 - 步骤删除范围弹窗只覆盖同父级后续子步骤和前置链后置任务；父任务的直接子步骤仍随父任务一起删除。
 - 列表没有滑动删除、拖拽排序和批量操作。
+- 任务行空间不足时只缩写提醒和重复芯片中的部分标签，每月保持“每月”；缩写后仍放不下时芯片区横向滚动。
 - 一层步骤和前置依赖已实现，复杂任务树与独立依赖管理页尚未提供。
 - 步骤族画布只展示当前步骤族，不写入全局布局；选择器仍列出全部未放置任务，放置族外任务会扩大家族。
 
@@ -94,11 +98,14 @@
 
 - [INV-028](../../invariants.md) —— 未完成重复任务的三种删除范围由编辑纸选择，Repository 不记录选择。
 - [INV-030](../../invariants.md) —— 存在后续步骤或后置任务时，删除前必须先选删除范围。
+- [INV-039](../../invariants.md) —— 输入法弹出时只缩短编辑纸高度，舞台和木纹背景保持原位。
 
 ## 9. 设计理由
 
 - [编辑纸选项弹窗复用纸面样式](decisions/编辑纸选项弹窗复用纸面样式.md) —— 提醒与重复选择复用同一纸面选项弹窗，不另造弹窗样式。
+- [任务芯片按标题宽度切换紧凑标签](decisions/任务芯片按标题宽度切换紧凑标签.md) —— 标题空间不足时才缩写芯片，判断依据是完整芯片挤占后的标题可用宽度。
 
 ## 10. 已知坑点
 
 - [编辑草稿未上提导致关闭时丢失](pitfalls/编辑草稿未上提导致关闭时丢失.md) —— 所有关闭入口必须读上提的草稿并走统一保存函数。
+- [输入法弹出挤压整页](../纸堆舞台与窄屏排列/pitfalls/输入法弹出挤压整页.md) —— 输入法让位必须只作用于编辑纸，不能给页面外层加 imePadding。

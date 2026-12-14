@@ -76,8 +76,111 @@ class TaskListPresentationTest {
             parentId = "root",
         )
         val chips = TaskListPresentation.chips(task, listOf(task("root", today.atTime(7, 0)), task), now, zone)
-        assertEquals(listOf("08:00", "⏰ 提前5分钟", "↻ 每天", "1/1", "⛓ 有先后"), chips.map { it.text })
+        assertEquals(listOf("08:00", "提前5分钟", "每天", "1/1", "⛓ 有先后"), chips.map { it.text })
+        assertEquals(
+            listOf(
+                TaskChipKind.TIME,
+                TaskChipKind.REMINDER,
+                TaskChipKind.RECURRENCE,
+                TaskChipKind.STEP_INDEX,
+                TaskChipKind.RELATION,
+            ),
+            chips.map { it.kind },
+        )
         assertTrue(chips.first().overdue)
+    }
+
+    @Test
+    fun reminderAndRecurrenceChipsCarryCompactLabels() {
+        val task = task("compact", today.atTime(8, 0), recurrence = RecurrenceRule.WORKDAYS).copy(
+            reminder = ReminderRule(ReminderMode.ON_TIME),
+        )
+        val chips = TaskListPresentation.chips(task, listOf(task), now, zone).associateBy { it.kind }
+
+        assertEquals("准时", chips.getValue(TaskChipKind.REMINDER).text)
+        assertEquals("准", chips.getValue(TaskChipKind.REMINDER).compactText)
+        assertEquals("只工作日", chips.getValue(TaskChipKind.RECURRENCE).text)
+        assertEquals("公", chips.getValue(TaskChipKind.RECURRENCE).compactText)
+    }
+
+    @Test
+    fun compactRecurrenceMapsEachShortLabel() {
+        assertEquals("天", TaskListPresentation.compactRecurrenceText(RecurrenceRule.DAILY))
+        assertEquals("周", TaskListPresentation.compactRecurrenceText(RecurrenceRule.WEEKLY))
+        assertEquals("年", TaskListPresentation.compactRecurrenceText(RecurrenceRule.YEARLY))
+        assertEquals("公", TaskListPresentation.compactRecurrenceText(RecurrenceRule.WORKDAYS))
+        assertEquals("假", TaskListPresentation.compactRecurrenceText(RecurrenceRule.HOLIDAYS))
+    }
+
+    @Test
+    fun compactReminderShortensOnTimeAndKeepsOthers() {
+        assertEquals("准", TaskListPresentation.compactReminderText(ReminderRule(ReminderMode.ON_TIME)))
+        assertEquals("提前5分钟", TaskListPresentation.compactReminderText(ReminderRule(ReminderMode.BEFORE_5_MINUTES)))
+        assertEquals(
+            "提前2小时",
+            TaskListPresentation.compactReminderText(
+                ReminderRule(ReminderMode.CUSTOM, customAmount = 2, customUnit = ReminderUnit.HOUR),
+            ),
+        )
+    }
+
+    @Test
+    fun compactChipsRewritesOnlyReminderAndRecurrence() {
+        val chips = listOf(
+            TaskChip("08:00", kind = TaskChipKind.TIME),
+            TaskChip("准时", kind = TaskChipKind.REMINDER, compactText = "准"),
+            TaskChip("每周", kind = TaskChipKind.RECURRENCE, compactText = "周"),
+            TaskChip("1/2", kind = TaskChipKind.STEP_INDEX),
+        )
+
+        assertEquals(
+            listOf("08:00", "准", "周", "1/2"),
+            TaskListPresentation.compactChips(chips).map { it.text },
+        )
+    }
+
+    @Test
+    fun compactChipsWhenFullLabelsLeaveTitleFittingLessThanNeeded() {
+        assertTrue(
+            TaskListPresentation.useCompactChips(
+                rowWidth = 240f,
+                fixedWidth = 60f,
+                titleWidth = 200f,
+                fullChipWidths = listOf(80f, 90f),
+            ),
+        )
+        assertTrue(
+            TaskListPresentation.useCompactChips(
+                rowWidth = 240f,
+                fixedWidth = 60f,
+                titleWidth = 200f,
+                fullChipWidths = listOf(40f),
+            ),
+        )
+        assertTrue(
+            !TaskListPresentation.useCompactChips(
+                rowWidth = 240f,
+                fixedWidth = 60f,
+                titleWidth = 30f,
+                fullChipWidths = listOf(40f),
+            ),
+        )
+        assertTrue(
+            TaskListPresentation.useCompactChips(
+                rowWidth = 240f,
+                fixedWidth = 60f,
+                titleWidth = 30f,
+                fullChipWidths = listOf(160f),
+            ),
+        )
+        assertTrue(
+            !TaskListPresentation.useCompactChips(
+                rowWidth = 240f,
+                fixedWidth = 60f,
+                titleWidth = 10f,
+                fullChipWidths = emptyList(),
+            ),
+        )
     }
 
     @Test

@@ -5,7 +5,23 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-data class TaskChip(val text: String, val overdue: Boolean = false, val stepIndex: Boolean = false)
+enum class TaskChipKind {
+    TIME,
+    REMINDER,
+    RECURRENCE,
+    STEP_INDEX,
+    STEP_PROGRESS,
+    RELATION,
+}
+
+data class TaskChip(
+    val text: String,
+    val overdue: Boolean = false,
+    val kind: TaskChipKind = TaskChipKind.TIME,
+    val compactText: String = text,
+) {
+    val stepIndex: Boolean get() = kind == TaskChipKind.STEP_INDEX
+}
 
 sealed interface TaskListItem {
     data class Group(val title: String, val completed: Boolean = false) : TaskListItem
@@ -89,15 +105,62 @@ object TaskListPresentation {
                 date.toLocalDate() == today -> date.format(DateTimeFormatter.ofPattern("HH:mm"))
                 else -> date.format(DateTimeFormatter.ofPattern("M/d HH:mm"))
             }
-            result += TaskChip(text, overdue = !task.isCompleted && due < nowMillis)
+            result += TaskChip(text, overdue = !task.isCompleted && due < nowMillis, kind = TaskChipKind.TIME)
         }
-        if (task.reminder.mode != ReminderMode.NONE) result += TaskChip("⏰ ${task.reminder.displayName.replace(" ", "")}")
-        if (task.recurrence != RecurrenceRule.NONE) result += TaskChip("↻ ${task.recurrence.label}")
-        TaskRelations.stepPosition(task, allTasks)?.let { (index, count) -> result += TaskChip("$index/$count", stepIndex = true) }
+        if (task.reminder.mode != ReminderMode.NONE) {
+            val label = task.reminder.displayName.replace(" ", "")
+            result += TaskChip(label, kind = TaskChipKind.REMINDER, compactText = compactReminderText(task.reminder))
+        }
+        if (task.recurrence != RecurrenceRule.NONE) {
+            result += TaskChip(
+                task.recurrence.label,
+                kind = TaskChipKind.RECURRENCE,
+                compactText = compactRecurrenceText(task.recurrence),
+            )
+        }
+        TaskRelations.stepPosition(task, allTasks)?.let { (index, count) ->
+            result += TaskChip("$index/$count", kind = TaskChipKind.STEP_INDEX)
+        }
         val steps = allTasks.filter { it.parentId == task.id && !it.isDeleted }
-        if (steps.isNotEmpty()) result += TaskChip("▤ ${steps.count { it.isCompleted }}/${steps.size} 步")
-        if (task.parentId != null || task.prerequisiteIds.isNotEmpty()) result += TaskChip("⛓ 有先后")
+        if (steps.isNotEmpty()) {
+            result += TaskChip("▤ ${steps.count { it.isCompleted }}/${steps.size} 步", kind = TaskChipKind.STEP_PROGRESS)
+        }
+        if (task.parentId != null || task.prerequisiteIds.isNotEmpty()) {
+            result += TaskChip("⛓ 有先后", kind = TaskChipKind.RELATION)
+        }
         return result
+    }
+
+    /** 宽度不足时提醒芯片使用的短标签：准时 → 准，其余保持原标签。 */
+    fun compactReminderText(reminder: ReminderRule): String = when (reminder.mode) {
+        ReminderMode.ON_TIME -> "准"
+        else -> reminder.displayName.replace(" ", "")
+    }
+
+    /** 宽度不足时重复芯片使用的短标签：每天/每周/每年/只工作日/只节假日各取一字。 */
+    fun compactRecurrenceText(rule: RecurrenceRule): String = when (rule) {
+        RecurrenceRule.DAILY -> "天"
+        RecurrenceRule.WEEKLY -> "周"
+        RecurrenceRule.YEARLY -> "年"
+        RecurrenceRule.WORKDAYS -> "公"
+        RecurrenceRule.HOLIDAYS -> "假"
+        else -> rule.label
+    }
+
+    /** 把芯片换成宽度不足时的短标签，不修改其他芯片。 */
+    fun compactChips(chips: List<TaskChip>): List<TaskChip> =
+        chips.map { chip -> if (chip.compactText == chip.text) chip else chip.copy(text = chip.compactText) }
+
+    /** 完整芯片会把标题压到实际标题宽度以下时，改用短标签。 */
+    fun useCompactChips(
+        rowWidth: Float,
+        fixedWidth: Float,
+        titleWidth: Float,
+        fullChipWidths: List<Float>,
+    ): Boolean {
+        if (fullChipWidths.isEmpty()) return false
+        val titleSpace = rowWidth - fixedWidth - fullChipWidths.sum()
+        return titleSpace < titleWidth
     }
 
     private fun dueDate(task: TodoTask, zoneId: ZoneId): LocalDate =

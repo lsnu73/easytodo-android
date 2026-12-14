@@ -23,11 +23,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -81,12 +85,14 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -103,6 +109,7 @@ import com.easytodo.wang.data.holiday.HolidayCalendar
 import com.easytodo.wang.ui.theme.DamagedPaperSheet
 import com.easytodo.wang.ui.theme.EasyTodoColors
 import com.easytodo.wang.ui.theme.PaperHeader
+import com.easytodo.wang.ui.theme.PaperBindingLineX
 import com.easytodo.wang.ui.theme.PaperSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -113,7 +120,7 @@ import java.util.Locale
 private val TopBarActionSize = 36.dp
 private val TrashContentStart = 14.dp
 private const val MobileCascadeLeft = 0.12f
-private const val MobileCascadeWidth = 0.80f
+private const val MobileCascadeWidth = 1f - MobileCascadeLeft
 private const val MobileCascadePreviousLeft = 0.02f
 private const val MobileCascadeRootOffset = 0.10f
 private const val MobileCascadeRootDeepOffset = 0.30f
@@ -680,6 +687,16 @@ private fun PaperPileStage(
         val detailHeight = if (narrow) stageHeight * 0.78f else minOf(stageHeight * 0.84f, 660.dp)
         val detailX = if (narrow) stageWidth * MobileCascadeLeft else stageWidth * 0.03f
         val detailY = stageHeight * 0.02f
+        val imeOverlap = with(LocalDensity.current) {
+            (WindowInsets.ime.getBottom(this) - WindowInsets.navigationBars.getBottom(this))
+                .coerceAtLeast(0)
+                .toDp()
+        }
+        val editorHeight = if (imeOverlap > 0.dp) {
+            minOf(detailHeight, (stageHeight - imeOverlap - detailY * 2).coerceAtLeast(1.dp))
+        } else {
+            detailHeight
+        }
         val closedX = stageWidth * 0.78f
         val closedY = stageHeight * 0.10f
 
@@ -842,7 +859,7 @@ private fun PaperPileStage(
                     .zIndex(40f)
                     .testTag("editor-paper")
                     .width(detailWidth)
-                    .height(detailHeight),
+                    .height(editorHeight),
             ) {
                 TaskEditorScreen(
                     task = editorTask,
@@ -1017,6 +1034,7 @@ private fun TaskPaperContent(
             onDateSelected = onDateSelected,
             holidayCalendar = holidayCalendar,
             onMessage = onMessage,
+            allTasks = state.allTasks,
         )
         return
     }
@@ -1078,7 +1096,7 @@ private fun TaskPaperHeader(view: PaperView, count: Int, canAdd: Boolean, onAdd:
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
                 .background(if (calendar) EasyTodoColors.Red else Color.Transparent)
                 .padding(
-                    start = if (view == PaperView.TRASH) TrashContentStart else 52.dp,
+                    start = if (view == PaperView.TRASH) TrashContentStart else PaperBindingLineX,
                     end = 8.dp,
                     top = 4.dp,
                     bottom = 4.dp,
@@ -1135,7 +1153,7 @@ private fun TaskListPaper(
         com.easytodo.wang.data.TaskListPresentation.build(state.allTasks, state.filter, state.query)
     }
     val trash = state.view == PaperView.TRASH
-    val contentStart = if (trash) TrashContentStart else 52.dp
+    val contentStart = if (trash) TrashContentStart else PaperBindingLineX
     if (presentation.items.isEmpty()) {
         Box(Modifier.fillMaxSize().then(if (trash) Modifier else Modifier.listRuling())) {
             EmptyPaperState(
@@ -1152,7 +1170,7 @@ private fun TaskListPaper(
     } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize().then(if (trash) Modifier else Modifier.listRuling()),
-            contentPadding = PaddingValues(start = contentStart, end = if (trash) 12.dp else 8.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = contentStart, end = if (trash) 12.dp else 0.dp, bottom = 16.dp),
         ) {
             items(presentation.items.size, key = { index ->
                 when (val item = presentation.items[index]) {
@@ -1212,7 +1230,7 @@ private fun DayPaper(
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize().listRuling(),
-            contentPadding = PaddingValues(start = 52.dp, end = 8.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = PaperBindingLineX, end = 0.dp, bottom = 16.dp),
         ) {
             if (overdue.isNotEmpty()) {
                 item(key = "day-group-overdue") {
@@ -1288,64 +1306,119 @@ private fun TaskRow(
     onRestore: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().height(42.dp)
-            .background(if (selected) Color(0x332F5D8A) else Color.Transparent)
-            .drawBehind {
-                if (selected) drawRect(EasyTodoColors.Blue, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
-            }
-            .clickable(onClick = onEdit)
-            .testTag("task-row-${task.id}"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showRestore) {
-            TextButton(onClick = onRestore, modifier = Modifier.height(30.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text("恢复", style = MaterialTheme.typography.labelMedium)
-            }
-        } else {
-            TaskCompletionCircle(task.isCompleted, onToggle)
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val titleStyle = MaterialTheme.typography.bodyMedium
+    val chipStyle = MaterialTheme.typography.labelSmall
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val rowWidthPx = constraints.maxWidth.toFloat()
+        val fixedWidthPx = with(density) {
+            (if (showRestore) 44.dp.toPx() else 26.dp.toPx()) +
+                (if (showRestore) 0f else 28.dp.toPx()) +
+                8.dp.toPx()
         }
-        Text(
-            text = task.title,
-            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (task.isCompleted) EasyTodoColors.Red else EasyTodoColors.Ink,
-            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            chips.forEach { chip ->
-                Text(
-                    text = chip.text,
-                    modifier = Modifier.padding(horizontal = 2.dp)
-                        .background(
-                            when {
-                                chip.overdue -> Color(0x26B03A3A)
-                                chip.stepIndex -> Color(0x262F5D8A)
-                                else -> Color(0x14587898)
-                            },
-                            RoundedCornerShape(2.dp),
-                        ).padding(horizontal = 3.dp, vertical = 1.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = when {
-                        chip.overdue -> EasyTodoColors.Red
-                        chip.stepIndex -> EasyTodoColors.Blue
-                        else -> EasyTodoColors.Ink2
-                    },
+        val chipOverheadPx = with(density) { 10.dp.toPx() }
+        val minTitleWidthPx = with(density) { 48.dp.toPx() }
+        val compact = remember(rowWidthPx, task.title, chips, showRestore, density, titleStyle, chipStyle) {
+            if (chips.isEmpty()) {
+                false
+            } else {
+                val titleWidthPx = textMeasurer.measure(
+                    text = task.title,
+                    style = titleStyle,
                     maxLines = 1,
+                    softWrap = false,
+                ).size.width.toFloat()
+                val fullChipWidths = chips.map { chip ->
+                    textMeasurer.measure(
+                        text = chip.text,
+                        style = chipStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                    ).size.width.toFloat() + chipOverheadPx
+                }
+                com.easytodo.wang.data.TaskListPresentation.useCompactChips(
+                    rowWidth = rowWidthPx,
+                    fixedWidth = fixedWidthPx,
+                    titleWidth = titleWidthPx,
+                    fullChipWidths = fullChipWidths,
                 )
             }
         }
-        if (!showRestore) {
-            IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.Delete, contentDescription = "删除任务", modifier = Modifier.size(15.dp), tint = EasyTodoColors.Ink3)
+        val displayedChips = if (compact) {
+            com.easytodo.wang.data.TaskListPresentation.compactChips(chips)
+        } else {
+            chips
+        }
+        val chipsMaxWidth = with(density) {
+            (rowWidthPx - fixedWidthPx - minTitleWidthPx).coerceAtLeast(0f).toDp()
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().height(42.dp)
+                .background(if (selected) Color(0x332F5D8A) else Color.Transparent)
+                .drawBehind {
+                    if (selected) drawRect(EasyTodoColors.Blue, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+                }
+                .clickable(onClick = onEdit)
+                .testTag("task-row-${task.id}"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (showRestore) {
+                TextButton(onClick = onRestore, modifier = Modifier.height(30.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text("恢复", style = MaterialTheme.typography.labelMedium)
+                }
+            } else {
+                TaskCompletionCircle(task.isCompleted, onToggle)
+            }
+            Text(
+                text = task.title,
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                style = titleStyle,
+                color = if (task.isCompleted) EasyTodoColors.Red else EasyTodoColors.Ink,
+                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                modifier = Modifier.widthIn(max = chipsMaxWidth).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                displayedChips.forEach { chip ->
+                    Text(
+                        text = chip.text,
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                            .background(chipBackground(chip), RoundedCornerShape(2.dp))
+                            .padding(horizontal = 3.dp, vertical = 1.dp),
+                        style = chipStyle,
+                        color = chipContentColor(chip),
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (!showRestore) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Default.Delete, contentDescription = "删除任务", modifier = Modifier.size(15.dp), tint = EasyTodoColors.Ink3)
+                }
             }
         }
     }
+}
+
+private fun chipBackground(chip: com.easytodo.wang.data.TaskChip): Color = when {
+    chip.overdue -> Color(0x26B03A3A)
+    chip.kind == com.easytodo.wang.data.TaskChipKind.REMINDER -> Color(0x30C9A227)
+    chip.kind == com.easytodo.wang.data.TaskChipKind.RECURRENCE -> Color(0x2E3E7A5E)
+    chip.kind == com.easytodo.wang.data.TaskChipKind.TIME -> Color(0x14587898)
+    chip.kind == com.easytodo.wang.data.TaskChipKind.STEP_INDEX -> Color(0x262F5D8A)
+    else -> Color(0x14587898)
+}
+
+private fun chipContentColor(chip: com.easytodo.wang.data.TaskChip): Color = when {
+    chip.overdue -> EasyTodoColors.Red
+    chip.kind == com.easytodo.wang.data.TaskChipKind.REMINDER -> Color(0xFF8A6D1F)
+    chip.kind == com.easytodo.wang.data.TaskChipKind.RECURRENCE -> EasyTodoColors.Green
+    chip.kind == com.easytodo.wang.data.TaskChipKind.STEP_INDEX -> EasyTodoColors.Blue
+    else -> EasyTodoColors.Ink2
 }
 
 @Composable
@@ -1380,7 +1453,7 @@ private fun EmptyPaperState(
     hint: String,
     canAdd: Boolean,
     onAdd: () -> Unit,
-    contentStart: Dp = 52.dp,
+    contentStart: Dp = PaperBindingLineX,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(start = contentStart, end = 18.dp),
