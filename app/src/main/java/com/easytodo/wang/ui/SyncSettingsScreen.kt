@@ -152,10 +152,10 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
                 action = action,
                 pendingDisconnect = pendingDisconnect,
                 onConnect = {
-                    if (pairedHost) {
-                        viewModel.connect()
-                    } else {
-                        connectTarget = host
+                    when {
+                        pairedHost -> viewModel.connect()
+                        state.hasStoredPairing(host.hostUrl) -> viewModel.connectToRecentHost(host.hostUrl)
+                        else -> connectTarget = host
                     }
                 },
                 onDisconnect = {

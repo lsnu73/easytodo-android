@@ -35,24 +35,41 @@ private fun normalizeHost(url: String): String = url.trim().trimEnd('/')
 internal fun sameSyncHost(a: String, b: String): Boolean =
     normalizeHost(a).equals(normalizeHost(b), ignoreCase = true)
 
-/** 主机列表：已配对主机始终显示在首位，其余为本次扫描发现的主机，按地址去重。 */
+/** 主机列表：已配对主机置顶，其后保留最近连接过的主机，最后是本次扫描发现的主机，按地址去重。 */
 internal fun syncHostEntries(state: SyncRuntimeState): List<SyncHostEntry> {
     val current = normalizeHost(state.hostUrl)
     val entries = mutableListOf<SyncHostEntry>()
-    val currentCandidate = state.candidates.firstOrNull { sameSyncHost(it.hostUrl, current) }
+    fun candidateName(url: String): String? =
+        state.candidates.firstOrNull { sameSyncHost(it.hostUrl, url) }?.deviceName?.takeIf { it.isNotBlank() }
+
+    fun recentName(url: String): String? =
+        state.recentHosts.firstOrNull { sameSyncHost(it.hostUrl, url) }?.name?.takeIf { it.isNotBlank() }
+
     if (current.isNotBlank() && state.token.isNotBlank()) {
-        val name = currentCandidate?.deviceName?.takeIf { it.isNotBlank() }
+        val name = candidateName(current)
             ?: state.hostName.takeIf { it.isNotBlank() }
+            ?: recentName(current)
             ?: current
         entries += SyncHostEntry(name, current)
+    }
+    state.recentHosts.forEach { host ->
+        val url = normalizeHost(host.hostUrl)
+        if (url.isBlank() || entries.any { sameSyncHost(it.hostUrl, url) }) return@forEach
+        val name = candidateName(url) ?: host.name.takeIf { it.isNotBlank() } ?: url
+        entries += SyncHostEntry(name, url)
     }
     state.candidates.forEach { candidate ->
         val url = normalizeHost(candidate.hostUrl)
         if (url.isBlank() || entries.any { sameSyncHost(it.hostUrl, url) }) return@forEach
-        entries += SyncHostEntry(candidate.deviceName.ifBlank { "未知主机" }, url)
+        val name = candidate.deviceName.takeIf { it.isNotBlank() } ?: recentName(url) ?: "未知主机"
+        entries += SyncHostEntry(name, url)
     }
     return entries
 }
+
+/** 当前已配对主机或曾经连接过的主机都保存了设备令牌，可在列表中直接重连而无需重新输入 PIN。 */
+internal fun SyncRuntimeState.hasStoredPairing(hostUrl: String): Boolean =
+    isPairedTo(hostUrl) || recentHosts.any { sameSyncHost(it.hostUrl, hostUrl) }
 
 internal fun SyncRuntimeState.isConnectedTo(hostUrl: String): Boolean =
     enabled && token.isNotBlank() && sameSyncHost(this.hostUrl, hostUrl) &&

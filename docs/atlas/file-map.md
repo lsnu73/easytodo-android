@@ -62,7 +62,7 @@
 | `app/src/main/java/com/easytodo/wang/ui/FeedbackSnackbar.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列/README.md) | 手机端任务列表与编辑、AI任务生成 | 所有 Snackbar 统一定时 3 秒后消失 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperView.kt` | [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列/README.md) | 木纹桌面与活页纸外观 | 七纸顺序、单字标题和筛选映射 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsViewModel.kt` | [设置资料卷](features/设置资料卷/README.md) | — | 设置加载、更新和发布 |
-| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷/README.md) | AI任务生成、通知中心、局域网同步 | 四卷档案纸、槽位、表单、搜索、通知与后台权限、预览标签/四孔、屏幕下方提示浮层（与首页同步结果共用）、模型级联纸、版本检查更新、新版本确认弹窗、下载进度与安装入口 |
+| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | [设置资料卷](features/设置资料卷/README.md) | AI任务生成、通知中心、局域网同步 | 四卷顺序、档案号、槽位、表单、搜索、通知与后台权限、预览标签/四孔、屏幕下方提示浮层（与首页同步结果共用）、模型级联纸、版本检查更新、新版本确认弹窗、下载进度与安装入口 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsAiDocument.kt` | [AI任务生成](features/AI任务生成/README.md) | 设置资料卷 | 厂商卡片、可获取/可用模型两个无边框列表、单行 API Key、高级设置和模型纸内容 |
 | `app/src/main/java/com/easytodo/wang/ui/AiSettingsViewModel.kt` | [AI任务生成](features/AI任务生成/README.md) | 设置资料卷 | 配置编辑、连接测试和模型列表状态 |
 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt` | [画布视图](features/画布视图/README.md) | 纸堆舞台与窄屏排列、分步任务与依赖 | 卡片放置、选择、拖动、任意方向框选、关系连线、步骤族链、右下角图标工具组、新建任务即时连线和布局保存 |
@@ -93,5 +93,5 @@
 | `app/src/main/java/com/easytodo/wang/sync/SyncShortcuts.kt` | [局域网同步](features/局域网同步/README.md) | — | 将最近主机发布为“连接主机：主机名”动态快捷方式 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncShortcutActivity.kt` | [局域网同步](features/局域网同步/README.md) | — | 快捷方式透明跳板，启动同步服务连接主机后立即结束 |
 | `app/src/main/java/com/easytodo/wang/ui/SyncViewModel.kt` | [局域网同步](features/局域网同步/README.md) | — | 同步运行时状态、用户动作与手动同步结果 |
-| `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt` | [局域网同步](features/局域网同步/README.md) | 设置资料卷 | 扫描主机、主机列表、手动添加三角形指示、PIN 配对弹窗、按连接状态切换主机按钮、未连接时删除主机、错误图标与弹窗、设备名弹窗、最近同步与手动同步 |
-| `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt` | [局域网同步](features/局域网同步/README.md) | 设置资料卷 | 已配对主机置顶、扫描候选去重、手动 IP 补全协议与端口、按在线状态判定主机按钮与错误信息纯函数 |
+| `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt` | [局域网同步](features/局域网同步/README.md) | 设置资料卷 | 扫描主机、主机列表、手动添加三角形指示、PIN 配对弹窗、最近主机免 PIN 重连、按连接状态切换主机按钮、未连接时删除主机、错误图标与弹窗、设备名弹窗、最近同步与手动同步 |
+| `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt` | [局域网同步](features/局域网同步/README.md) | 设置资料卷 | 当前配对主机置顶、保留最近主机并合并扫描候选去重、`hasStoredPairing` 判定免 PIN 重连、手动 IP 补全协议与端口、按在线状态判定主机按钮与错误信息纯函数 |

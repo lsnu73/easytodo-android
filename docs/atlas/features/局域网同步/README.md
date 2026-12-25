@@ -1,26 +1,26 @@
 # 局域网同步
 
-- 最后校验：2026-12-12（@ `main`）
+- 最后校验：2026-12-26（@ `main`）
 - 状态：开发中（安卓客户端按 v3 协议实现发件箱上传与确认；Windows 主机为 v3）
 - 关联坑点：[2026-12-02-客户端回传远端结果形成回声同步](pitfalls/客户端回传远端结果形成回声同步.md)、[2026-12-03-连接成功但同步前台服务未启动](pitfalls/连接成功但同步前台服务未启动.md)、[2026-12-03-Android12自定义通知仍显示应用名和图标](../通知中心/pitfalls/Android12自定义通知仍显示应用名和图标.md)、[2026-12-03-通知小图标显示系统默认图标](../通知中心/pitfalls/通知小图标显示系统默认图标.md)
 - 协议版本：3。端点与 JSON 字段形状不变；配对 HMAC 原文前缀仍为 `easytodo-pair-v2`。
 
 ## 1. 业务需求
 
-同一局域网内，一台 Windows 电脑作为唯一同步主机，安卓手机作为客户端，只同步 `TodoTask` 待办数据；不传设置、画布布局、AI 配置、通知状态或凭据。客户端通过“扫描主机”按钮执行 mDNS 与 UDP 广播发现，找到的主机以列表展示主机名和地址；也可展开“手动添加”只输入 IP，端口固定为 58080。点击主机行的“连接”弹出六位 PIN 输入框，配对成功后同一行的按钮变为“断开连接”和“删除配对”，断开需要连续点击两次；未连接的主机行同时提供“删除主机”，点击后移除该主机及其配对信息，下次连接需重新输入 PIN 配对。获得长期设备令牌后建立由手机主动发起的 SSE 长连接。本地每次新增、修改、删除先写入持久化发件箱，再写任务表；同步只上传发件箱中的任务快照，主机确认后才删除对应操作。连接主机后，发件箱中的本地操作与主机变更按记录级 LWW 自动合并，不再询问首次连接偏好。单次最多上传 1000 条，剩余操作继续下一轮；网络或保存失败保留发件箱并稍后重试。SSE 由前台服务保持，通知显示连接状态；停止自动重连后在应用内通知中心提示离线。任务裁决仍在主机，手机只应用权威结果。
+同一局域网内，一台 Windows 电脑作为唯一同步主机，安卓手机作为客户端，只同步 `TodoTask` 待办数据；不传设置、画布布局、AI 配置、通知状态或凭据。客户端通过“扫描主机”按钮执行 mDNS 与 UDP 广播发现，找到的主机以列表展示主机名和地址；也可展开“手动添加”只输入 IP，端口固定为 58080。点击主机行的“连接”弹出六位 PIN 输入框，配对成功后同一行的按钮变为“断开连接”和“删除配对”，断开需要连续点击两次；未连接的主机行同时提供“删除主机”，点击后移除该主机及其配对信息，下次连接需重新输入 PIN 配对。连接新主机不会删除之前连接过的主机，待办同步页的主机列表保留最近连接过的主机并在其后列出扫描发现的主机；最近连接过的主机点击“连接”直接使用已保存的设备令牌重连，不再弹出 PIN 输入框。获得长期设备令牌后建立由手机主动发起的 SSE 长连接。本地每次新增、修改、删除先写入持久化发件箱，再写任务表；同步只上传发件箱中的任务快照，主机确认后才删除对应操作。连接主机后，发件箱中的本地操作与主机变更按记录级 LWW 自动合并，不再询问首次连接偏好。单次最多上传 1000 条，剩余操作继续下一轮；网络或保存失败保留发件箱并稍后重试。SSE 由前台服务保持，通知显示连接状态；停止自动重连后在应用内通知中心提示离线。任务裁决仍在主机，手机只应用权威结果。
 
 连接成功且运行时状态为在线后，主机行只显示主机名和地址，不再显示“已连接”“已同步”等状态小字，按钮为“断开连接”和“删除配对”；已配对主机离线或出错时，主机名右侧显示错误图标，点击弹出“连接错误”对话框查看错误原因：主机名加粗，地址用弱化色，错误信息用红色，底部只有一个金色的“关闭”按钮；按钮恢复为“连接”，并在“连接”旁显示“删除主机”；点击“连接”后到真正在线之前只显示禁用态的“连接中”，不提前显示断开、删除配对与删除主机。“手动添加”折叠区标题左侧用实心三角形指示状态：收起时指向右，展开时指向下。Android 桌面长按应用图标时，动态快捷方式列出最近使用过的主机，菜单文字为“连接主机：主机名”；点击后由透明跳板启动同步前台服务并直接连接，不打开主界面。
 
 ## 2. 入口与调用链
 
-- 设置入口：设置资料卷“资料 03 · 待办同步”纸（`SettingsSection.SYNC`）→ `SyncSettingsDocument`（`app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:SyncSettingsDocument`）→ `SyncViewModel` → `SyncClientController`。页面以“扫描主机”按钮开始，下方是主机列表（已配对主机置顶）与“手动添加”折叠区；点击“连接”弹出六位下划线 PIN 输入框，确认后调用 `pair`。主机行按钮由 `syncHostAction`（`app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostAction`）按运行时状态决定：未配对或已配对但离线/出错时为“连接”并附带“删除主机”；在线时为“断开连接”和“删除配对”，断开需要两次点击（3 秒内第二次点击才执行）；连接过程中为禁用态“连接中”。删除主机调用 `SyncClientController.deleteHost`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:deleteHost`）：移除最近主机与扫描结果，删除当前主机时还会断开连接并清空令牌，下次连接重新走 PIN 配对。已配对主机离线或出错时，`app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostError` 给出错误文本，主机名右侧显示错误图标，点击后弹出共用确认弹窗 `PaperConfirmDialog` 显示原因（标题「连接错误」，正文由 `ConfirmDialogCopy.connectionErrorMessage` 生成），地址行保持正常显示。“手动添加”标题左侧用实心三角形指示展开状态。页面还提供最近同步、手动同步、设备名弹窗修改与设备 ID。
+- 设置入口：设置资料卷“资料 03 · 待办同步”纸（`SettingsSection.SYNC`）→ `SyncSettingsDocument`（`app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:SyncSettingsDocument`）→ `SyncViewModel` → `SyncClientController`。页面以“扫描主机”按钮开始，下方是主机列表（已配对主机置顶，其后保留最近连接过的主机，再接扫描候选）与“手动添加”折叠区；从未连接过的主机点击“连接”弹出六位下划线 PIN 输入框，确认后调用 `pair`；最近连接过的主机由 `hasStoredPairing`（`app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:hasStoredPairing`）判定，点击“连接”调用 `connectToRecentHost` 使用已保存令牌直接重连。主机行按钮由 `syncHostAction`（`app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostAction`）按运行时状态决定：未配对或已配对但离线/出错时为“连接”并附带“删除主机”；在线时为“断开连接”和“删除配对”，断开需要两次点击（3 秒内第二次点击才执行）；连接过程中为禁用态“连接中”。删除主机调用 `SyncClientController.deleteHost`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:deleteHost`）：移除最近主机与扫描结果，删除当前主机时还会断开连接并清空令牌，下次连接重新走 PIN 配对。已配对主机离线或出错时，`app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostError` 给出错误文本，主机名右侧显示错误图标，点击后弹出共用确认弹窗 `PaperConfirmDialog` 显示原因（标题「连接错误」，正文由 `ConfirmDialogCopy.connectionErrorMessage` 生成），地址行保持正常显示。“手动添加”标题左侧用实心三角形指示展开状态。页面还提供最近同步、手动同步、设备名弹窗修改与设备 ID。
 - 首页同步：纸堆顶栏同步按钮 → `PaperPileScreen.onSyncNow` → `EasyTodoApp`（`app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt:EasyTodoApp`）调用 `SyncViewModel.syncNow`（`app/src/main/java/com/easytodo/wang/ui/SyncViewModel.kt:syncNow`）→ `SyncClientController.syncNow`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:syncNow`）；返回 `null` 时显示“同步成功”，否则显示“同步失败：原因”。未启用、未配对或没有主机地址时直接返回“请先在设置中配对并连接主机”。结果用首页与设置页共用的 `SettingsToast`（`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:SettingsToast`）在顶栏下方显示 3 秒，随后自动清除（`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:searchResults`）。
 - 应用装配：`EasyTodoApplication.syncController`（`app/src/main/java/com/easytodo/wang/EasyTodoApplication.kt:syncController`）以应用私有目录的 sync-state.json 创建控制器，并注入带 sync-outbox.json 的 `TaskRepository`；`MainActivity` 创建 `SyncViewModel`（`app/src/main/java/com/easytodo/wang/MainActivity.kt:MainActivity`），并收集 `runtime.recentHosts` 发布桌面快捷方式。
 - 初始化：`SyncClientController.initialize`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:initialize`）读取并补全设备 ID/设备名，确保任务仓库完成发件箱恢复，注册发件箱监听和默认网络回调；已启用且已配对时尝试连接。首次升级后 `recentHosts` 为空且已有配对时，用当前主机补登记一条最近主机。
-- 最近主机：`SyncState.recentHosts`（`app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:recentHosts`）保存主机地址、主机名、设备令牌、`storeId` 与最近使用时间；`mergeRecentSyncHost`（`app/src/main/java/com/easytodo/wang/sync/SyncRecentHosts.kt:mergeRecentSyncHost`）按地址去重、刷新凭证并按时间倒序截断到 5 条。配对成功与每次连接成功都写入最近主机；清除配对时移除该主机，避免快捷方式绕过重新配对。
+- 最近主机：`SyncState.recentHosts`（`app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:recentHosts`）保存主机地址、主机名、设备令牌、`storeId` 与最近使用时间；`mergeRecentSyncHost`（`app/src/main/java/com/easytodo/wang/sync/SyncRecentHosts.kt:mergeRecentSyncHost`）按地址去重、刷新凭证并按时间倒序截断到 5 条。配对成功与每次连接成功都写入最近主机；最近主机同时显示在待办同步页的主机列表中，连接新主机时保留旧主机记录，清除配对或删除主机时才移除对应记录。
 - 桌面快捷方式：`SyncShortcuts.publish`（`app/src/main/java/com/easytodo/wang/sync/SyncShortcuts.kt:publish`）把最近主机转换为最多 3 个动态快捷方式，标签为“连接主机：主机名”，指向透明 Activity `SyncShortcutActivity`（`app/src/main/java/com/easytodo/wang/sync/SyncShortcutActivity.kt:SyncShortcutActivity`）。该 Activity 读取主机地址后调用 `SyncService.connectRecentHost`，启动前台服务并立即结束，不显示主界面。`SyncService` 的 `ACTION_CONNECT_RECENT_HOST` 分支先执行 `initialize`，再调用 `connectToRecentHost`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:connectToRecentHost`）；切换到其他最近主机时重置游标、最近同步时间和 `resetRequired`，随后走全量合并。找不到可用令牌时提示“该主机需要重新配对”。
 - 发件箱写入：`TaskRepository` 的本地写路径在 `mutate`（`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:mutate`）中比较新旧任务，`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:enqueueLocalChanges` 把变化任务追加为 `TaskOutboxOperation`，先写 sync-outbox.json，再写任务表。首次升级没有发件箱时，`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:loadOutboxLocked` 把现有任务登记为待发一次；启动时若任务表缺少发件箱中的操作，先补写任务表。
-- 发现主机：`SyncSettingsDocument` 的“扫描主机”按钮调用 `discover` → `SyncDiscovery`（`app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt:SyncDiscovery`）并行执行 UDP 广播与 NsdManager mDNS 扫描，候选逐个请求 `/health` 校验协议版本 3、`storeId` 与 `deviceId` 后才显示。主机列表由 `syncHostEntries`（`app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostEntries`）生成：已配对主机固定排第一，名称依次取扫描结果、配对时保存的主机名、地址；扫描候选按地址去重。“手动添加”用 `manualHostUrl` 只接受 IP 并补全 `http://` 与端口 58080，加入列表后与扫描结果同样去重。
+- 发现主机：`SyncSettingsDocument` 的“扫描主机”按钮调用 `discover` → `SyncDiscovery`（`app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt:SyncDiscovery`）并行执行 UDP 广播与 NsdManager mDNS 扫描，候选逐个请求 `/health` 校验协议版本 3、`storeId` 与 `deviceId` 后才显示。主机列表由 `syncHostEntries`（`app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostEntries`）生成：当前已配对主机排第一，其后按最近使用时间列出 `recentHosts` 中连接过的主机，最后是扫描候选，三者按地址去重。主机名优先取扫描结果，其次取当前配对名称或最近主机名称，最后回退到地址；扫描候选没有名称且无最近主机记录时显示“未知主机”。“手动添加”用 `manualHostUrl` 只接受 IP 并补全 `http://` 与端口 58080，加入列表后与扫描结果同样去重。
 - 配对：`pair(pin, hostUrl)`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:pair`）先 `/health` 校验协议版本 3，再 `/pair/challenge` 获取一次性挑战；`SyncCrypto.pairProof` 按 `easytodo-pair-v2` 消息做 HMAC-SHA256，提交 `/pair/confirm`；成功后保存令牌、`storeId` 和主机名，清空游标、最近同步时间和重置标记，并把该主机写入最近主机。PIN 输入框在弹窗中显示，输满六位后可点击“连接”提交；配对失败在“最近错误”行显示原因。
 - 连接：`startConnection`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:startConnection`）读取 `/health`，设置主机名，启动前台服务；`storeId` 与本地不同时清空游标、最近同步时间并标记全量重置；连接成功后刷新最近主机记录，随后启动 SSE、30 秒心跳，并按游标、30 天间隔或重置标记触发对账。连接请求完成前状态保持 `CONNECTING`，主机行据此只显示“连接中”。
 - 上行触发：`observeOutbox`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:observeOutbox`）只监听发件箱变化信号，30 秒防抖后对账；应用远端结果不产生发件箱操作，因此界面、通知和桌面小组件刷新不会触发上传。
@@ -51,8 +51,8 @@
 | `app/src/main/java/com/easytodo/wang/sync/SyncShortcuts.kt` | 桌面快捷方式 | `SyncShortcuts` | 把最近主机发布为动态快捷方式，标签为“连接主机：主机名” |
 | `app/src/main/java/com/easytodo/wang/sync/SyncShortcutActivity.kt` | 快捷方式跳板 | `SyncShortcutActivity` | 透明 Activity，启动同步服务连接主机后立即结束 |
 | `app/src/main/java/com/easytodo/wang/ui/SyncViewModel.kt` | 同步界面状态 | `SyncViewModel` | 暴露运行时状态并转发用户动作；手动同步回传结果 |
-| `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt` | 待办同步资料页 | `SyncSettingsDocument` | 扫描主机、主机列表、手动添加（三角形折叠指示）、PIN 配对弹窗、按连接状态切换按钮、错误图标与弹窗、设备名修改、最近同步与手动同步 |
-| `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt` | 主机列表纯函数 | `SyncHostEntry` | 已配对主机置顶、扫描候选去重、手动 IP 补全协议与端口；按 `ONLINE` 判定连接状态并给出主机按钮与错误信息 |
+| `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt` | 待办同步资料页 | `SyncSettingsDocument` | 扫描主机、主机列表、手动添加（三角形折叠指示）、PIN 配对弹窗、最近主机免 PIN 重连、按连接状态切换按钮、错误图标与弹窗、设备名修改、最近同步与手动同步 |
+| `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt` | 主机列表纯函数 | `SyncHostEntry` | 当前配对主机置顶、保留最近主机并合并扫描候选去重、`hasStoredPairing` 判定免 PIN 重连、手动 IP 补全协议与端口；按 `ONLINE` 判定连接状态并给出主机按钮与错误信息 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperConfirmDialog.kt` | 连接错误确认弹窗 | `DialogTextTone` | 共用确认弹窗；主机名加粗、地址弱化、错误红色，单个「关闭」按钮 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | 设置资料卷 | `SettingsSection` | 四卷结构与“待办同步”分类；`SettingsToast` 与首页同步结果共用 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt` | 页面宿主 | `PendingTimeEdit` | 传入同步 ViewModel；处理打开待办同步页、添加任务与首页手动同步结果 |
@@ -65,7 +65,7 @@
 
 ## 4. 数据流 / 关键流程
 
-1. 用户在“待办同步”资料页填写或发现主机地址，输入主机显示的六位 PIN；输满六位自动发起配对。
+1. 用户在“待办同步”资料页填写或发现主机地址，输入主机显示的六位 PIN；输满六位自动发起配对。点击列表中最近连接过的主机“连接”时直接使用已保存令牌重连，不进入 PIN 配对。
 2. 客户端请求挑战并用 PIN 计算证明，主机校验后签发设备令牌；令牌、`storeId` 与主机名写入 sync-state.json。
 3. 客户端读取 `/health` 对齐 `storeId`，启动前台服务、SSE 与心跳；首次同步直接把发件箱中的本地操作与主机集合按 LWW 合并。
 4. 本地任务修改经 `TaskRepository` 先写发件箱、再写任务表；发件箱信号触发 30 秒防抖，随后取最多 1000 条操作上传。
@@ -101,10 +101,10 @@
 - 同步前台通知被用户移除或通知被关闭时，后台 SSE 仍可能继续运行，但用户无法从通知栏看到状态；应用内通知中心的提醒依赖服务存活与运行时代码。
 - 发件箱保留全部未确认操作；长时间离线后操作数量增长，首次上传会按 1000 条分批进行。
 - 主界面默认不出现在最近任务列表，用户只能从桌面图标或通知返回；该行为由权限页“最近任务”开关控制，关闭后应用会出现在最近任务列表，可能被用户清除进程。部分厂商清理工具仍可能强制停止进程。
-- 最近主机桌面快捷方式依赖桌面支持动态快捷方式；只有成功配对或连接过的主机才会出现，最多 3 个。快捷方式把设备令牌保存在 sync-state.json 的最近主机列表中，清除配对会移除对应记录。
+- 最近主机桌面快捷方式依赖桌面支持动态快捷方式；只有成功配对或连接过的主机才会出现，最多 3 个。快捷方式把设备令牌保存在 sync-state.json 的最近主机列表中，清除配对或删除主机会移除对应记录。待办同步页的主机列表同样保留最近主机，最多保留 5 条；最近主机点击“连接”直接使用已保存令牌重连，令牌失效时显示连接错误，需要删除主机后重新配对。
 - 快捷方式通过透明 Activity 启动前台服务，不打开主界面；Android 12+ 可能在进程冷启动时短暂显示系统启动画面，无法完全去掉。
 - 已连接主机行不显示状态小字；离线或错误状态在主机名右侧显示错误图标，点击弹窗查看原因，地址保持显示；非配对主机的配对错误仍只显示在“最近错误”行。
-- 主机按钮只在真正在线时显示“断开连接/删除配对”；连接过程中只显示“连接中”，避免主机未启动时提前出现断开入口；未连接（含离线、出错、未配对）时在“连接”旁显示“删除主机”，删除会移除最近主机与扫描结果，当前主机会清空令牌并要求重新输入 PIN 配对。首页手动同步的结果只显示 3 秒，不写入通知中心。
+- 主机按钮只在真正在线时显示“断开连接/删除配对”；连接过程中只显示“连接中”，避免主机未启动时提前出现断开入口；未连接（含离线、出错、未配对）时在“连接”旁显示“删除主机”，删除会移除最近主机与扫描结果，当前主机会清空令牌并要求重新输入 PIN 配对。首页手动同步的结果只显示 3 秒，不写入通知中心。连接新主机后旧主机仍保留在最近主机和主机列表中；主机列表中的最近主机点击“连接”直接重连，不弹出 PIN 输入框。
 - 未运行双端联调测试；本轮验证基于模拟器与单元测试。
 
 ## 8. 业务规则

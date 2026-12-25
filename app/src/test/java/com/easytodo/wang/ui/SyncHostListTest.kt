@@ -2,6 +2,7 @@ package com.easytodo.wang.ui
 
 import com.easytodo.wang.sync.SyncCandidate
 import com.easytodo.wang.sync.SyncConnectionState
+import com.easytodo.wang.sync.SyncRecentHostInfo
 import com.easytodo.wang.sync.SyncRuntimeState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -164,6 +165,65 @@ class SyncHostListTest {
         assertEquals(null, paired.copy(connection = SyncConnectionState.ONLINE).syncHostError(paired.hostUrl))
         assertEquals(null, paired.syncHostError("http://192.168.1.11:58080"))
         assertEquals(null, paired.copy(token = "").syncHostError(paired.hostUrl))
+    }
+
+    @Test
+    fun recentlyConnectedHostsStayListedAfterConnectingNewHost() {
+        val state = SyncRuntimeState(
+            hostUrl = "http://192.168.1.20:58080",
+            hostName = "新主机",
+            token = "new-token",
+            candidates = listOf(
+                candidate("新主机", "http://192.168.1.20:58080"),
+                candidate("扫描主机", "http://192.168.1.30:58080"),
+            ),
+            recentHosts = listOf(
+                SyncRecentHostInfo("新主机", "http://192.168.1.20:58080", 400L),
+                SyncRecentHostInfo("书房电脑", "http://192.168.1.10:58080", 300L),
+                SyncRecentHostInfo("客厅电脑", "http://192.168.1.11:58080/", 200L),
+                SyncRecentHostInfo("扫描主机旧名", "http://192.168.1.30:58080", 100L),
+            ),
+        )
+
+        val entries = syncHostEntries(state)
+
+        assertEquals(
+            listOf(
+                SyncHostEntry("新主机", "http://192.168.1.20:58080"),
+                SyncHostEntry("书房电脑", "http://192.168.1.10:58080"),
+                SyncHostEntry("客厅电脑", "http://192.168.1.11:58080"),
+                SyncHostEntry("扫描主机", "http://192.168.1.30:58080"),
+            ),
+            entries,
+        )
+    }
+
+    @Test
+    fun recentHostWithoutNameFallsBackToAddress() {
+        val state = SyncRuntimeState(
+            recentHosts = listOf(SyncRecentHostInfo("", "http://192.168.1.10:58080/", 100L)),
+        )
+
+        assertEquals(
+            listOf(SyncHostEntry("http://192.168.1.10:58080", "http://192.168.1.10:58080")),
+            syncHostEntries(state),
+        )
+    }
+
+    @Test
+    fun recentHostCanReconnectWithoutPin() {
+        val state = SyncRuntimeState(
+            hostUrl = "http://192.168.1.20:58080",
+            token = "token-b",
+            recentHosts = listOf(
+                SyncRecentHostInfo("书房电脑", "http://192.168.1.10:58080/", 100L),
+            ),
+        )
+
+        assertTrue(state.hasStoredPairing("http://192.168.1.20:58080"))
+        assertTrue(state.hasStoredPairing("http://192.168.1.10:58080"))
+        assertFalse(state.hasStoredPairing("http://192.168.1.30:58080"))
+        assertFalse(state.copy(token = "").hasStoredPairing("http://192.168.1.20:58080"))
     }
 
     @Test

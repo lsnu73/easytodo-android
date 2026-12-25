@@ -1,6 +1,6 @@
 # 术语表
 
-- 最后校验：2026-12-14
+- 最后校验：2026-12-26
 
 | 标准术语 | 用户说法（别名） | 代码锚点 | 一句话含义 | 易混淆项 |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@
 | 步骤删除范围 | 「删除当前步骤」「删除当前及之后步骤」「只删当前」「连后面一起删」 | `app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:StepDeleteDialog` | 删除存在后续步骤的任务时的两种范围：只删除当前任务，或同时删除当前任务和后续步骤 | 重复任务删除范围；清空回收站 |
 | 确认弹窗 | 「模态弹窗」「弹窗」「确认框」 | `app/src/main/java/com/easytodo/wang/ui/PaperConfirmDialog.kt:PaperConfirmDialog` | 居中标题与正文、整宽按钮的确认对话框；正文支持加粗和正常/弱化/红色三种色调，两个按钮并排、三个及以上纵向堆叠 | 设置页级联纸；系统通知弹窗；表单与选项弹窗 |
 | 选项弹窗 | 「选提醒的弹窗」「选重复的弹窗」 | `app/src/main/java/com/easytodo/wang/ui/PaperConfirmDialog.kt:PaperOptionDialog` | 与确认弹窗同纸面样式的单选列表弹窗，用于提醒和重复选择 | 确认弹窗；系统默认模态弹窗 |
-| 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:SettingsScreen` | AI、权限、同步、关于四卷完整档案纸组成的应用内设置层 | 已删除快捷键与桌面组件卷 |
+| 设置资料卷 | 「设置页」「设置窗口」 | `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:SettingsScreen` | 关于、权限、AI 任务生成、待办同步四卷完整档案纸组成的应用内设置层 | 已删除快捷键与桌面组件卷 |
 | 最近任务开关 | 「隐藏最近任务」「最近任务隐藏」 | `app/src/main/java/com/easytodo/wang/data/AppSettings.kt:hideFromRecents` | 控制主界面是否出现在系统最近任务列表的设置项，默认开启 | 电池优化、自启动 |
 | 关系画布 | 「画布」「白板」「连线」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:CanvasPaper` | 可放置、拖动、缩放和连接任务关系的持久化画布 | 普通任务列表、步骤族画布 |
 | 任务卡片 | 「画布里的待办项」「画布卡片」 | `app/src/main/java/com/easytodo/wang/ui/CanvasPaper.kt:toWorld` | 画布上代表一条待办的可拖动卡片 | 列表中的任务行 |
@@ -52,9 +52,9 @@
 | 同步主机 | 「主机」「电脑端主机」「Windows 主机」 | `app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:SyncClientController` | 同一局域网内作为权威待办数据源的 Windows 电脑 | 安卓客户端；应用内通知中心 |
 | 配对码 | 「六位 PIN」「PIN 码」「配对数字」 | `app/src/main/java/com/easytodo/wang/sync/SyncCrypto.kt:pairProof` | 主机显示的一次性六位数字，用于换取设备令牌 | 设备令牌 |
 | 设备令牌 | 「令牌」「Token」 | `app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:SyncState.token` | 配对成功后主机签发的长期凭据，随请求头发送 | 配对码 |
-| 同步资料页 | 「待办同步」「同步设置」「同步那页」 | `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:SyncSettingsDocument` | 设置资料卷中资料 03 的“待办同步”纸 | 权限页、通知中心 |
-| 主机列表 | 「扫到的主机」「手动添加的主机」 | `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostEntries` | 待办同步页中已配对主机和扫描候选的合并列表，按地址去重 | 同步主机、配对码 |
-| 最近主机 | 「最近使用过的主机」 | `app/src/main/java/com/easytodo/wang/sync/SyncRecentHosts.kt:mergeRecentSyncHost` | 成功配对或连接过的主机记录，保存地址、名称、令牌和最近使用时间 | 配对主机、主机列表 |
+| 同步资料页 | 「待办同步」「同步设置」「同步那页」 | `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:SyncSettingsDocument` | 设置资料卷中资料 04 的“待办同步”纸 | 权限页、通知中心 |
+| 主机列表 | 「扫到的主机」「手动添加的主机」 | `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostEntries` | 待办同步页中已配对主机、最近连接过的主机和扫描候选的合并列表，按地址去重 | 同步主机、配对码 |
+| 最近主机 | 「最近使用过的主机」「之前连接过的主机」 | `app/src/main/java/com/easytodo/wang/sync/SyncRecentHosts.kt:mergeRecentSyncHost` | 成功配对或连接过的主机记录，保存地址、名称、令牌和最近使用时间；同时保留在主机列表中并支持免 PIN 重连 | 配对主机、主机列表 |
 | 连接主机快捷方式 | 「桌面长按连接主机」「长按图标的连接菜单」 | `app/src/main/java/com/easytodo/wang/sync/SyncShortcuts.kt:SyncShortcuts.publish` | 桌面长按应用图标显示最近主机，点击后启动同步服务连接而不打开主界面 | 同步资料页、同步前台通知 |
 | 发件箱 | 「待发操作」「未确认操作」「操作队列」 | `app/src/main/java/com/easytodo/wang/data/TaskOutbox.kt:TaskOutboxOperation` | 本地任务变化先写入的操作队列，记录完整任务快照，主机确认后删除 | 任务表、同步快照 |
 | 同步前台通知 | 「常驻通知」「同步那一栏通知」 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt:buildNotification` | 前台服务必须保留的常驻通知，显示连接状态并提供取消/重试/设置入口 | 任务提醒系统弹窗 |
