@@ -17,7 +17,7 @@
 
 - 职责：展示七纸舞台、任务列表、搜索、回收站和级联编辑纸。
 - 对外暴露：`EasyTodoApp`、`PaperPileScreen` 与 `TaskEditorScreen`。
-- 关键依赖：Compose 页面 → `TaskViewModel` → `TaskRepository`；`PaperView` 顺序同时影响槽位、筛选映射和数量统计；顶栏同步图标 → `SyncViewModel.syncNow()`。
+- 关键依赖：Compose 页面 → `TaskViewModel` → `TaskRepository`；`PaperView` 顺序同时影响槽位、筛选映射和数量统计；`SettingsSection` 顺序同时影响设置卷下方槽位、档案号和设置搜索结果顺序；顶栏同步图标 → `SyncViewModel.syncNow()`。
 - 代码索引：见 [纸堆舞台与窄屏排列](features/纸堆舞台与窄屏排列/README.md)
 - 决策依据：见 [手机端复刻桌面纸张布局](features/纸堆舞台与窄屏排列/decisions/手机端复刻桌面纸张布局.md)
 - 易错点：新增纸张时必须同步修改 `PaperView`、ViewModel 数量统计和舞台槽位；编辑纸必须通过 ViewModel 保存，不能直接访问存储；当日纸的时间芯片使用 `timeOnly`，其他视图不得跟着去掉日期。
@@ -75,7 +75,7 @@
 - 决策依据：见 [桌面小组件采用RemoteViews与透明弹窗](features/桌面小组件/decisions/桌面小组件采用RemoteViews与透明弹窗.md)
 - 易错点：应用未启动时小组件必须先 `TaskRepository.load()` 再读写，否则会用空列表覆盖 tasks.json；勾选完成必须走 `completeTaskIfDueAt`（INV-011）；RemoteViews 不允许 `<View>` 等任意控件；完成按钮的 PendingIntent requestCode 必须包含任务实例时间，否则不同日期的同一重复任务会互相覆盖 extras。
 - 同步依赖：`MainActivity` 收集 `TaskRepository.tasks` 刷新小组件；修改 Repository 的加载方式、写入串行化或状态发布方式时，必须同步检查小组件刷新是否仍然生效。
-- 今日日期配色依赖：一周组件的 `widget_today` 同时用于实际列布局、`previewLayout` 和静态预览图；修改今日日期颜色或布局时必须三处一起改，否则违反 INV-033。
+- 今日日期配色依赖：一周组件的 `widget_today` 同时用于实际列布局、`previewLayout` 和静态预览 PNG；修改今日日期颜色或布局时必须同时更新三处并重新生成两张预览 PNG，否则违反 INV-033。
 
 ### 局域网同步模块  `app/src/main/java/com/easytodo/wang/sync/`
 
@@ -85,8 +85,8 @@
 - 代码索引：见 [局域网同步](features/局域网同步/README.md)
 - 决策依据：见 [安卓同步改为发件箱确认模型](features/局域网同步/decisions/安卓同步改为发件箱确认模型.md)、[同步前台通知保留常驻并提供状态](features/局域网同步/decisions/同步前台通知保留常驻并提供状态.md)、[桌面快捷方式使用透明跳板连接主机](features/局域网同步/decisions/桌面快捷方式使用透明跳板连接主机.md)
 - 易错点：只允许同步 `TodoTask` 字段（INV-017）；应用远端任务必须保留其 `updatedAt`（INV-018）；不得记录 PIN、令牌或任务内容（INV-019）；手动断开后不得自动重连（INV-020）；本地写必须先发件箱后任务表（INV-021）；只能确认本次发送的操作（INV-022）；远端应用不得写发件箱（INV-023）；协议只接受 3（INV-024）；`targetSdk >= 28` 默认拦截明文 HTTP，同步依赖 Manifest 的 `usesCleartextTraffic`。
-- 主机列表依赖：待办同步页的主机行由 `syncHostEntries` 合并已配对主机、发现候选和手动添加地址；新增主机展示字段时必须同时更新 `SyncRuntimeState`、`refreshRuntime` 和该合并函数，否则已配对主机与扫描结果会显示不一致。
-- 最近主机与快捷方式依赖：最近主机列表同时供设置页、运行时状态和桌面快捷方式使用；配对成功与连接成功必须写入，清除配对必须删除。新增快捷方式入口时要同时检查 `SyncRecentHosts` 去重、`SyncShortcuts` 标签、透明跳板与服务连接动作；已连接主机行不显示状态小字，离线或错误时用 `lastError` 或 `message` 替代地址。
+- 主机列表依赖：待办同步页的主机行由 `syncHostEntries` 合并已配对主机、最近连接过的主机、发现候选和手动添加地址；新增主机展示字段时必须同时更新 `SyncRuntimeState`、`refreshRuntime` 和该合并函数，否则已配对主机、最近主机与扫描结果会显示不一致。
+- 最近主机与快捷方式依赖：最近主机列表同时供设置页、运行时状态和桌面快捷方式使用；配对成功与连接成功必须写入，清除配对或删除主机必须删除。主机列表保留最近主机，`hasStoredPairing` 决定该行点击“连接”是否免 PIN 重连；新增快捷方式或列表入口时要同时检查 `SyncRecentHosts` 去重、`SyncShortcuts` 标签、透明跳板与服务连接动作；已连接主机行不显示状态小字，离线或错误时用 `lastError` 或 `message` 替代地址。
 - 任务下游依赖：同步写入通过 `TaskRepository` 发布到 `tasks`，界面、通知和桌面小组件仍依赖 `MainActivity` 的收集器刷新；后台应用远端任务后不会立即重排提醒或刷新小组件，这是已知限制。
 - 协议依赖：任务 DTO 与 Windows `TodoTask` 契约绑定；协议版本 3 的请求/响应语义见 [interfaces](interfaces.md#局域网同步主机windows)。
 - 通知依赖：前台服务通知不可移除；Android 12+ 系统模板的应用名不可由应用关闭，通知只能使用系统默认内容；通知被移除或权限关闭时只能写应用内提醒。最近任务隐藏由权限页设置控制（见 [最近任务隐藏改为可配置](features/设置资料卷/decisions/最近任务隐藏改为可配置.md)）。

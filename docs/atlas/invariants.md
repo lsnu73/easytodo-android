@@ -196,9 +196,9 @@
 
 - **INV-033** 两个桌面小组件必须使用应用纸张色，组件选择器预览必须与实际组件样式一致；修改组件样式时必须同时更新实际布局、`previewLayout` 和静态预览图。
   - 违反代价：用户添加组件后看到与预览不同的样式，预览失去参考价值，界面风格与应用内纸张不一致。
-  - 强制点：`app/src/main/res/drawable/widget_background.xml` 的纸张渐变与边框；`app/src/main/res/layout/widget_week_column.xml` 的任务项底色；`app/src/main/res/xml/today_widget_info.xml` 与 `week_widget_info.xml` 的 `previewLayout`；`app/src/main/res/layout/widget_today_preview_layout.xml`、`widget_week_preview_layout.xml`；`app/src/main/res/drawable/widget_today_preview.xml`、`widget_week_preview.xml`。
+  - 强制点：`app/src/main/res/drawable/widget_background.xml` 的纸张渐变与边框；`app/src/main/res/layout/widget_week_column.xml` 的任务项底色；`app/src/main/res/xml/today_widget_info.xml` 与 `week_widget_info.xml` 的 `previewLayout`；`app/src/main/res/layout/widget_today_preview_layout.xml`、`widget_week_preview_layout.xml`；`app/src/main/res/drawable-xxhdpi/widget_today_preview.png` 与 `widget_week_preview.png` 的静态预览图。
   - 代码索引：见 [features/桌面小组件/README.md](features/桌面小组件/README.md)
-  - 修订缘由：空 —— 未修订。
+  - 修订缘由：原手绘骨架矢量图与实际布局在按钮尺寸和文字上不一致，静态预览图改为按实际布局渲染的 PNG，强制点路径同步改为 PNG。
 
 - **INV-034** 更新安装包只能从 HTTPS 地址下载；Release 提供 SHA-256 时必须校验一致后才能交给系统安装器，校验失败必须删除安装包并拒绝安装。
   - 违反代价：被替换或传输损坏的安装包进入安装流程，可能导致安装失败或安装非预期内容。

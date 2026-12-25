@@ -1,6 +1,6 @@
 # 桌面小组件
 
-- 最后校验：2026-12-14（@ `main`）
+- 最后校验：2026-12-26（@ `main`）
 - 状态：开发中
 
 ## 1. 业务需求
@@ -11,7 +11,7 @@
 
 - 系统入口：用户在桌面添加 `TodayWidgetProvider` 或 `WeekWidgetProvider`。两者在 `AndroidManifest.xml` 注册，元数据分别指向 `res/xml/today_widget_info.xml` 和 `res/xml/week_widget_info.xml`；元数据同时声明组件预览布局与预览图，Android 12+ 的选择器显示组件样式而不是应用图标，旧版本使用静态预览图。系统按约 30 分钟周期和日期/时间/时区变化广播触发刷新。
 - 外观：两个小组件使用应用纸张色。`res/drawable/widget_background.xml` 是 Paper 到 Paper2 的竖向渐变加 PaperBorder 边框，不绘制打孔、装订线等装饰；标题、任务和时间使用 `widget_text`（Ink）与 `widget_secondary`（Ink2）；一周视图的今日日期使用 `widget_today` 红色，其余日期使用 `widget_text`；添加和刷新按钮是白底细边框圆。一周视图的每个任务项使用 `widget_week_item` 色块背景，项与项之间用上下外边距留出纸色间隔；今日视图的任务行不添加底色。
-- 选择器预览：`res/xml/today_widget_info.xml` 和 `res/xml/week_widget_info.xml` 的 `previewLayout` 分别指向 `res/layout/widget_today_preview_layout.xml` 和 `res/layout/widget_week_preview_layout.xml`，这两个布局用示例任务展示实际外观；旧版本使用的静态预览图 `res/drawable/widget_today_preview.xml`、`res/drawable/widget_week_preview.xml` 使用同一纸张色、边框和任务项底色。
+- 选择器预览：`res/xml/today_widget_info.xml` 和 `res/xml/week_widget_info.xml` 的 `previewLayout` 分别指向 `res/layout/widget_today_preview_layout.xml` 和 `res/layout/widget_week_preview_layout.xml`，这两个布局用示例任务展示实际外观；旧版本和忽略预览布局的桌面使用静态预览图 `res/drawable-xxhdpi/widget_today_preview.png`、`res/drawable-xxhdpi/widget_week_preview.png`，静态预览图按实际组件布局的尺寸、配色、字体和图标渲染，示例任务与预览布局一致。
 - 首次添加与系统刷新：`BaseWidgetProvider.onUpdate`（`app/src/main/java/com/easytodo/wang/widget/WidgetProviders.kt:onUpdate`）调用 `goAsync`，在 IO 协程中执行 `WidgetUpdater.refreshFromStorage`（`app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:refreshFromStorage`）：读取 `TaskRepository`，再经 `app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:WidgetUpdater.updateAll` 构建两个小组件的 `RemoteViews` 并调用 `AppWidgetManager.updateAppWidget`。
 - 今日视图：`WidgetTaskModel.today`（`app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt:today`）取出当天任务实例、按时间升序排序并截断到 6 条；`WidgetUpdater.buildTodayViews`（`app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:buildTodayViews`）渲染标题栏（“今天”、添加、刷新）与任务行。每行从左到右为完成圆圈、标题、时间、步骤序号。
 - 一周视图：`WidgetTaskModel.week`（`app/src/main/java/com/easytodo/wang/data/widget/WidgetTaskModel.kt:week`）生成周一至周日 7 列，每天任务按时间升序并截断到 3 条，并用 `WidgetWeekDay.isToday` 标记与当前本地日期相同的一列；`WidgetUpdater.buildWeekViews`（`app/src/main/java/com/easytodo/wang/widget/WidgetUpdater.kt:buildWeekViews`）用 `RemoteViews.addView` 向水平容器添加 7 个列布局，列内第一行是日期，今日日期文字色设为 `widget_today`，其余日期设为 `widget_text`，其余行是“时间 + 标题”。
@@ -47,8 +47,8 @@
 | `app/src/main/res/values/widget_preview_styles.xml` | 预览样式 | — | 仅预览布局使用的星期、日期和任务项样式 |
 | `app/src/main/res/xml/today_widget_info.xml` | 今日组件元数据 | — | 默认 4×2、可缩放、30 分钟刷新、组件预览布局与预览图 |
 | `app/src/main/res/xml/week_widget_info.xml` | 一周组件元数据 | — | 默认 5×3、可缩放、30 分钟刷新、组件预览布局与预览图 |
-| `app/src/main/res/drawable/widget_today_preview.xml` | 今日组件静态预览图 | — | Android 12 以下选择器显示，使用与组件一致的纸张色和形状 |
-| `app/src/main/res/drawable/widget_week_preview.xml` | 一周组件静态预览图 | — | Android 12 以下选择器显示，使用与组件一致的纸张色、任务项底色、红色今日日期和形状 |
+| `app/src/main/res/drawable-xxhdpi/widget_today_preview.png` | 今日组件静态预览图 | — | Android 12 以下及忽略预览布局的桌面显示，按实际今日组件布局渲染示例任务 |
+| `app/src/main/res/drawable-xxhdpi/widget_week_preview.png` | 一周组件静态预览图 | — | Android 12 以下及忽略预览布局的桌面显示，按实际一周组件布局渲染示例任务、任务项底色和红色今日日期 |
 
 ## 4. 数据流 / 关键流程
 
@@ -80,12 +80,12 @@
 - 一周视图固定为本周一到周日，不提供切换周。
 - 刷新由系统 30 分钟周期和日期/时间/时区广播驱动，不保证分钟级实时；主应用运行时会随任务变化立即刷新。
 - 添加弹窗由透明 Activity 承载，不是系统弹窗；小组件本身不能直接显示输入框。
-- 选择器预览：Android 12+ 使用 `previewLayout` 让系统按真实布局渲染，旧版本回退到静态 `previewImage`；部分厂商桌面可能忽略预览布局，仍显示预览图或应用图标。预览布局和静态预览图都带示例任务，样式与真实组件一致。
+- 选择器预览：Android 12+ 使用 `previewLayout` 让系统按真实布局渲染，旧版本或忽略预览布局的桌面回退到静态 `previewImage`；部分厂商桌面可能忽略预览布局，仍显示预览图或应用图标。预览布局与 PNG 静态预览图使用同一组示例任务、纸张配色、字体和图标尺寸；修改组件样式时必须重新生成两张 PNG。
 - 本次只验证编译、APK 构建和纯函数测试，桌面外观与交互需在设备上验证。
 
 ## 8. 业务规则
 
-- [INV-033](../../invariants.md) —— 两个组件都用纸张色，预览样式必须与实际组件一致。
+- [INV-033](../../invariants.md) —— 两个组件都用纸张色，预览布局与静态预览图必须和实际组件一致。
 
 ## 9. 设计理由
 
