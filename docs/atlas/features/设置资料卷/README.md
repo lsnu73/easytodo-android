@@ -1,20 +1,20 @@
 # 设置资料卷
 
-- 最后校验：2026-12-12（@ `main`）
+- 最后校验：2026-12-26（@ `main`）
 - 状态：开发中
 - 关联坑点：[2026-11-29-背景模糊作用域扩大到设置纸](pitfalls/背景模糊作用域扩大到设置纸.md)
 
 ## 1. 业务需求
 
-用户从顶部齿轮进入电脑端同款设置资料卷，管理 AI 任务生成、权限、待办同步和关于信息，并修改即时通知开关、最近任务隐藏、通知权限、精确提醒、电池优化、自启动与动画档位。关于卷显示当前版本，并提供手动检查更新；发现新版本且发布附带 APK 时自动下载，校验后拉起系统安装器。设置使用不透明牛皮纸、档号、四孔、回形针、资料标签、条码、双线和方格表单；非中央资料使用与纸堆舞台相同的完整纸张尺寸和下方槽位，标题位于纸面 2/3 高度。打开设置时仅模糊和遮挡待办内容层，标题栏、搜索框和通知按钮保持清晰可操作。
+用户从顶部齿轮进入电脑端同款设置资料卷，管理关于、权限、AI 任务生成和待办同步四卷，并修改即时通知开关、最近任务隐藏、通知权限、精确提醒、电池优化、自启动与动画档位。关于卷显示当前版本，并提供手动检查更新；发现新版本且发布附带 APK 时自动下载，校验后拉起系统安装器。设置使用不透明牛皮纸、档号、四孔、回形针、资料标签、条码、双线和方格表单；非中央资料使用与纸堆舞台相同的完整纸张尺寸和下方槽位，标题位于纸面 2/3 高度。打开设置时仅模糊和遮挡待办内容层，标题栏、搜索框和通知按钮保持清晰可操作。
 
 ## 2. 入口与调用链
 
 - 入口：纸堆顶栏齿轮 → `PaperPileScreen.onSettings` → `EasyTodoApp` 切换 `settingsOpen`；再次点击齿轮关闭设置。
 - 页面：`SettingsScreen`（`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:SettingsScreen`）覆盖在当前纸堆上；`PaperPileScreen` 在 Scaffold 内容区只对待办层应用 5dp 模糊和半透明遮罩，标题栏与设置纸不进入该渲染层，底层纸堆不可操作。
-- 分类状态：`EasyTodoApp` 保存 `settingsSection`，`SettingsScreen` 通过 `onSectionChange` 切换“AI 任务生成”“权限”“待办同步”“关于”四卷；搜索设置项时也通过同一回调切换分类。
+- 分类状态：`EasyTodoApp` 保存 `settingsSection`，`SettingsScreen` 通过 `onSectionChange` 切换“关于”“权限”“AI 任务生成”“待办同步”四卷；搜索设置项时也通过同一回调切换分类。
 - 资料纸：`ArchivePaper`（`app/src/main/java/com/easytodo/wang/ui/theme/ArchivePaper.kt:ArchivePaper`）绘制牛皮纸、框线、四孔、档号签、回形针、资料标签和条码；关于卷额外显示资料专用章。预览档案纸也绘制四孔，保持资料纸外观一致。
-- 布局：所有资料纸使用 `paperWidth`、`paperHeight` 和 `paperBaseScale`（`app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt:paperBaseScale`）与任务纸保持相同中央尺寸；非中央资料使用 `SettingsMobileSlots` 或 `SettingsDesktopSlots` 放在中央纸下方。切换分类时只有当前资料与目标资料换位，无关资料保持原槽位。
+- 布局：所有资料纸使用 `paperWidth`、`paperHeight` 和 `paperBaseScale`（`app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt:paperBaseScale`）与任务纸保持相同中央尺寸；非中央资料使用 `SettingsMobileSlots` 或 `SettingsDesktopSlots` 放在中央纸下方。槽位按 `SettingsSection.entries` 索引分配，下方从左到右为关于、权限、AI 任务生成、待办同步，档案号依次为 01–04。切换分类时只有当前资料与目标资料换位，无关资料保持原槽位。
 - 内容：`SettingsDocument` 显示当前卷页眉、双线和表单，编号统一由 `settingsArchiveNumber` 生成。`SettingsPreviewPaper`（`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:SettingsPreviewPaper`）显示“资料 · NN”标签、加粗标题和四条示意正文线，标题仍位于纸面约 2/3 高度。设置根层在指针 `Final` 阶段消费未被资料纸消费的空白点击，避免穿透到待办舞台。
 - 搜索：顶栏搜索框在设置打开时使用“搜索设置项…”占位，`buildSearchResults` 匹配各卷设置条目；点击结果调用 `onSettingsSection` 切换对应分类。
 - 通知权限：权限卷“通知权限”使用固定说明“接收待办到期、提醒与通知中心的系统通知”，右侧只有一个按钮；已允许时显示“已允许”，未允许时显示“去设置”。未授权时点击优先申请 `POST_NOTIFICATIONS`，否则打开通知渠道设置。说明不再显示“系统通知已允许”等授权状态。
@@ -26,7 +26,7 @@
 - 视觉组件：`SettingsVisuals`（`app/src/main/java/com/easytodo/wang/ui/theme/SettingsVisuals.kt:SettingsKeyCell`）统一红色 `§` 分块标记、延伸横线、共边方格表单和纸片按钮；标题单元格背景与所在行边框对齐。带操作按钮的表单行使用 `SettingsFormRow(action=...)`，按钮固定高度并与行上下边框保留内边距，按钮区域左侧绘制从边框到边框的满高分隔线。
 - AI 卷：`SettingsAiDocument`（`app/src/main/java/com/easytodo/wang/ui/SettingsAiDocument.kt:SettingsAiDocument`）管理厂商、模型、参数和思考档位；厂商返回的模型与已添加模型分别放在“可获取模型”和“可用模型”两个无边框列表，API Key 固定单行，高级设置不显示“全部模型高级设置”；模型纸从 AI 主纸右侧级联展开，关闭时播放反向动画，详见 [AI任务生成](../AI任务生成/README.md)。
 - 设置提示：AI 设置产生的连接测试、模型列表等结果，以及首页同步按钮的同步结果，均由 `SettingsToast`（`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:SettingsToast`）显示在屏幕下方，3 秒后自动消失；浮层不拦截点击，可穿透操作后方控件。
-- 待办同步卷：资料 03 的 `SyncSettingsDocument`（`app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:SyncSettingsDocument`）以“扫描主机”按钮和主机列表作为主要入口，显示最近同步、手动同步、设备名与设备 ID；点击主机的“连接”弹出六位 PIN 输入框。主机行按钮按运行时状态切换：在线时提供“断开连接/删除配对”，连接过程中为禁用态“连接中”，离线或出错时恢复“连接”并在旁边显示“删除主机”；已配对主机离线或错误时，主机名右侧显示错误图标，点击弹出共用确认弹窗 `PaperConfirmDialog` 查看原因（主机名加粗、地址弱化、错误红色，单个金色「关闭」按钮），地址保持显示。“手动添加”标题左侧用实心三角形指示展开状态。连接、离线提醒、最近主机快捷方式、删除主机和协议细节见 [局域网同步](../局域网同步/README.md)。
+- 待办同步卷：资料 04 的 `SyncSettingsDocument`（`app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt:SyncSettingsDocument`）以“扫描主机”按钮和主机列表作为主要入口，显示最近同步、手动同步、设备名与设备 ID；点击未连接过主机的“连接”弹出六位 PIN 输入框，最近连接过的主机点击“连接”使用已保存令牌直接重连。主机行按钮按运行时状态切换：在线时提供“断开连接/删除配对”，连接过程中为禁用态“连接中”，离线或出错时恢复“连接”并在旁边显示“删除主机”；已配对主机离线或错误时，主机名右侧显示错误图标，点击弹出共用确认弹窗 `PaperConfirmDialog` 查看原因（主机名加粗、地址弱化、错误红色，单个金色「关闭」按钮），地址保持显示。“手动添加”标题左侧用实心三角形指示展开状态。连接、离线提醒、最近主机快捷方式、删除主机和协议细节见 [局域网同步](../局域网同步/README.md)。
 - 关于卷版本与检查更新：关于卷的版本行显示 `BuildConfig` 对应的 `versionName`，右侧“检查更新”按钮调用 `UpdateChecker.check`（`app/src/main/java/com/easytodo/wang/data/update/UpdateChecker.kt:check`）。检查期间按钮显示“检查中…”并禁用；已是最新版本、仓库尚无发布、网络或接口错误时，通过屏幕下方 `SettingsToast` 提示 3 秒。
 - 自动下载：`UpdateChecker` 从 GitHub 最新发布的 `assets` 中选择 APK 资产，读取 HTTPS 下载地址、`sha256` 和大小。发现更高版本且存在 APK 时，`SettingsScreen.checkUpdate`（`app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt:checkUpdate`）调用 `ApkUpdateDownloader.enqueue`（`app/src/main/java/com/easytodo/wang/data/update/ApkUpdateDownloader.kt:enqueue`），用系统 `DownloadManager` 下载到应用外部私有目录 `Download/EasyTodo-v<版本>.apk`；按钮显示“下载中 N%”。下载记录写入 SharedPreferences `update_download`，包含下载 ID、版本、文件名、`sha256` 和校验状态。发布没有 APK 或下载无法启动时，回退到共用确认弹窗（标题「发现新版本 vX」，正文为当前版本与最新版本，按钮「打开下载页」为金色、「稍后」）。
 - 下载完成与安装：`SettingsScreen` 在页面打开期间每 750ms 查询 `DownloadManager` 状态；完成后调用 `app/src/main/java/com/easytodo/wang/data/update/ApkUpdateDownloader.kt:ApkUpdateDownloader.verify` 核对 `sha256`。校验通过后由 `app/src/main/java/com/easytodo/wang/data/update/ApkUpdateDownloader.kt:ApkUpdateDownloader.install` 检查“安装未知应用”权限，未授权时跳转系统设置，否则通过 `FileProvider` 把 APK 交给系统安装器。系统安装确认由用户完成，应用不提供静默安装。
@@ -46,7 +46,7 @@
 | `app/src/main/java/com/easytodo/wang/data/SettingsRepository.kt` | 设置状态 | `SettingsRepository` | 串行更新并先写盘 |
 | `app/src/main/java/com/easytodo/wang/data/SettingsStorage.kt` | 设置持久化 | `SettingsStorage` | JSON 临时文件原子替换 |
 | `app/src/main/java/com/easytodo/wang/ui/SettingsViewModel.kt` | 设置界面状态 | `SettingsViewModel` | 加载、更新和发布设置 |
-| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | 设置资料卷 | `SettingsSection` | 四卷结构、槽位、表单、预览、通知与后台权限、模型级联纸、版本行、新版本确认弹窗、更新下载状态和安装入口；`SettingsToast` 与首页同步结果共用 |
+| `app/src/main/java/com/easytodo/wang/ui/SettingsScreen.kt` | 设置资料卷 | `SettingsSection` | 四卷顺序、槽位与档案号、表单、预览、通知与后台权限、模型级联纸、版本行、新版本确认弹窗、更新下载状态和安装入口；`SettingsToast` 与首页同步结果共用 |
 | `app/src/main/java/com/easytodo/wang/data/update/UpdateChecker.kt` | 更新检查 | `UpdateRelease` | 请求 GitHub 最新发布、解析版本标签与 APK 资产、比较当前版本并返回检查结果 |
 | `app/src/main/java/com/easytodo/wang/data/update/ApkUpdateDownloader.kt` | 更新下载与安装 | `UpdateDownloadState` | DownloadManager 入队与状态查询、SHA-256 校验、FileProvider 安装、失败清理 |
 | `app/src/main/java/com/easytodo/wang/data/update/UpdateDownloadStore.kt` | 更新下载记录 | `DownloadedUpdate` | SharedPreferences 保存下载 ID、版本、文件名和校验状态；生成安装包文件名 |

@@ -1,6 +1,6 @@
 # 纸堆舞台与窄屏排列
 
-- 最后校验：2026-12-14（@ `main`）
+- 最后校验：2026-12-26（@ `main`）
 - 状态：开发中
 
 ## 1. 业务需求
@@ -10,7 +10,7 @@
 ## 2. 入口与调用链
 
 - 入口：`EasyTodoApp`（`app/src/main/java/com/easytodo/wang/ui/TaskScreens.kt:EasyTodoApp`）默认显示 `PaperPileScreen`。
-- 纸序：`PaperView`（`app/src/main/java/com/easytodo/wang/ui/PaperView.kt:PaperView`）固定为今天、明天、近7天、日历、画布、未定时、已删除。
+- 纸序：`PaperView`（`app/src/main/java/com/easytodo/wang/ui/PaperView.kt:PaperView`）固定为未定时、画布、日历、已删除、近7天、明天、今天。窄屏槽位按纸序索引取 `MobileSlots`：上方从左到右为已删除、画布、日历，下方从左到右为未定时、近7天、明天、今天。
 - 舞台：`PaperPileStage`（`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:PaperPileStage`）为七张纸分别计算位置、旋转和缩放，并绘制当日纸、时间线和编辑纸。
 - 共享尺寸：`paperWidth`、`paperHeight`、`paperBaseScale`（`app/src/main/java/com/easytodo/wang/ui/PaperMotion.kt:paperBaseScale`）供任务纸和设置资料卷共用。
 - 槽位：`paperPose`（`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:paperPose`）在窄屏使用桌面 `MSlots`，宽屏使用桌面 `Slots`；中央纸默认居中，打开右侧纸时左移并缩小。
@@ -39,7 +39,7 @@
 
 | 文件 | 角色 | 关键符号 | 依赖与备注 |
 |---|---|---|
-| `app/src/main/java/com/easytodo/wang/ui/PaperView.kt` | 七纸顺序与筛选映射 | `PaperView` | 固定电脑端纸序 |
+| `app/src/main/java/com/easytodo/wang/ui/PaperView.kt` | 七纸顺序与筛选映射 | `PaperView` | 七纸顺序同时决定窄屏与宽屏槽位 |
 | `app/src/main/java/com/easytodo/wang/ui/TaskViewModel.kt` | 中央纸与数量状态 | `TaskUiState` | 合并任务、纸序和搜索词 |
 | `app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt` | 纸堆舞台 | `SearchResultRow` | 槽位、纸张移动动画、预览纸、窄屏级联参数与 88% 宽度、编辑纸输入法高度、级联关闭、右滑返回、列表横格、普通纸与回收站边距、任务行芯片测量与紧凑标签、当日纸逾期分组、画布入口与顶栏同步结果提示 |
 | `app/src/main/java/com/easytodo/wang/MainActivity.kt` | Activity 入口与输入法模式 | `MainActivity` | `AndroidManifest.xml` 设置 `windowSoftInputMode=adjustResize`，避免系统抬升整页 |

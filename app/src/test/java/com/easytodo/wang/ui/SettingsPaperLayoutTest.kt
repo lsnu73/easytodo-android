@@ -26,7 +26,7 @@ class SettingsPaperLayoutTest {
             assertTrue(slots.all { it.y >= 0.4f })
         }
         assertEquals(
-            listOf(SettingsSection.AI, SettingsSection.PERMISSIONS, SettingsSection.SYNC, SettingsSection.ABOUT),
+            listOf(SettingsSection.ABOUT, SettingsSection.PERMISSIONS, SettingsSection.AI, SettingsSection.SYNC),
             SettingsSection.entries.toList(),
         )
     }

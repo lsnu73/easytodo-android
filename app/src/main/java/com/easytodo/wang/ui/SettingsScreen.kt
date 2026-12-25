@@ -92,10 +92,10 @@ import com.easytodo.wang.ui.theme.SettingsSectionHeading
 import kotlin.math.roundToInt
 
 enum class SettingsSection(val title: String, val hint: String) {
-    AI("AI 任务生成", ""),
-    PERMISSIONS("权限", ""),
-    SYNC("待办同步", ""),
     ABOUT("关于", ""),
+    PERMISSIONS("权限", ""),
+    AI("AI 任务生成", ""),
+    SYNC("待办同步", ""),
 }
 
 internal data class SettingsPaperSlot(
