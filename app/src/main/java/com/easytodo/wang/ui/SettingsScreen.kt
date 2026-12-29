@@ -558,7 +558,7 @@ private fun SettingsDocument(
                     item { SettingsSectionHeading("后台运行") }
                     item {
                         SettingsFormRow(
-                            label = "最近任务",
+                            label = "最近任务隐藏",
                             action = {
                                 SettingsPaperButton(if (settings.hideFromRecents) "已启用" else "启用", settings.hideFromRecents) {
                                     onHideFromRecents(!settings.hideFromRecents)

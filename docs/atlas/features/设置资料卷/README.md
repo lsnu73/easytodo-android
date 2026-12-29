@@ -21,7 +21,7 @@
 - 精确提醒：说明为“允许在准确时间发送提醒；未允许时系统可能延后”，按钮在允许时显示“已允许”，否则“去设置”；未授权或调度抛出 `SecurityException` 时由通知模块降级为近似闹钟。
 - 电池优化：说明为“关闭省电限制，提高后台提醒的及时性”，按钮“已允许/去设置”，读取 `PowerManager.isIgnoringBatteryOptimizations`，未允许时打开系统电池优化列表。
 - 自启动：说明为“部分厂商系统需要允许自启动，后台提醒才可靠”，按钮统一为“去设置”，按厂商尝试打开对应管理页，无法打开时回退应用详情页；系统没有统一授权状态。
-- 最近任务：说明为“从最近任务列表隐藏，减少被系统清理的风险”，按钮“已启用/启用”切换设置值 `hideFromRecents`（默认开启）；`MainActivity` 按设置值运行时调用 `AppTask.setExcludeFromRecents`，不再依赖 Manifest 静态声明。
+- 最近任务隐藏：说明为“从最近任务列表隐藏，减少被系统清理的风险”，按钮“已启用/启用”切换设置值 `hideFromRecents`（默认开启）；`MainActivity` 按设置值运行时调用 `AppTask.setExcludeFromRecents`，不再依赖 Manifest 静态声明。
 - 权限卷布局：删除“测试通知”设置项和底部“使用说明/保持提醒可用”说明；各权限项说明改为对该设置本身的描述，是否已授权只由按钮文字表示。
 - 视觉组件：`SettingsVisuals`（`app/src/main/java/com/easytodo/wang/ui/theme/SettingsVisuals.kt:SettingsKeyCell`）统一红色 `§` 分块标记、延伸横线、共边方格表单和纸片按钮；标题单元格背景与所在行边框对齐。带操作按钮的表单行使用 `SettingsFormRow(action=...)`，按钮固定高度并与行上下边框保留内边距，按钮区域左侧绘制从边框到边框的满高分隔线。
 - AI 卷：`SettingsAiDocument`（`app/src/main/java/com/easytodo/wang/ui/SettingsAiDocument.kt:SettingsAiDocument`）管理厂商、模型、参数和思考档位；厂商返回的模型与已添加模型分别放在“可获取模型”和“可用模型”两个无边框列表，API Key 固定单行，高级设置不显示“全部模型高级设置”；模型纸从 AI 主纸右侧级联展开，关闭时播放反向动画，详见 [AI任务生成](../AI任务生成/README.md)。

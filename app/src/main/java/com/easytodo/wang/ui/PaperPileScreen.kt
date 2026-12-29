@@ -420,7 +420,7 @@ private val SettingsSearchEntries = mapOf(
         "高级设置",
         "重新加载配置文件",
     ),
-    SettingsSection.PERMISSIONS to listOf("通知", "即时弹出", "通知权限", "精确提醒", "最近任务", "隐藏最近任务", "电池优化", "省电", "自启动", "后台运行"),
+    SettingsSection.PERMISSIONS to listOf("通知", "即时弹出", "通知权限", "精确提醒", "最近任务", "最近任务隐藏", "隐藏最近任务", "电池优化", "省电", "自启动", "后台运行"),
     SettingsSection.ABOUT to listOf("纸张过渡", "版本"),
 )
 
