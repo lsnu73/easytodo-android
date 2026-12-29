@@ -327,6 +327,7 @@ class SyncClientController internal constructor(
         _runtime.update {
             it.copy(
                 discovering = false,
+                discoveryAttempted = true,
                 candidates = verified,
                 message = if (verified.isEmpty()) "未发现可用主机" else "发现 ${verified.size} 台主机",
             )

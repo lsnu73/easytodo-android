@@ -86,12 +86,12 @@
 | `app/src/main/java/com/easytodo/wang/sync/SyncApi.kt` | [局域网同步](features/局域网同步/README.md) | — | 同步端点、Bearer 鉴权、SSE 请求、超时与错误解析 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt` | [局域网同步](features/局域网同步/README.md) | — | 逐网卡子网 UDP 广播、全局广播、mDNS 扫描、组播锁与候选生成 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncCrypto.kt` | [局域网同步](features/局域网同步/README.md) | — | 六位 PIN 的 HMAC-SHA256 配对证明 |
-| `app/src/main/java/com/easytodo/wang/sync/SyncModels.kt` | [局域网同步](features/局域网同步/README.md) | 本地任务管理 | 协议 DTO、本地状态、运行时状态、任务映射与批次判断 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncModels.kt` | [局域网同步](features/局域网同步/README.md) | 本地任务管理 | 协议 DTO、本地状态、运行时状态（含 `discoveryAttempted`）、任务映射与批次判断 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncStateStore.kt` | [局域网同步](features/局域网同步/README.md) | — | 同步状态 JSON 原子读写 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncService.kt` | [局域网同步](features/局域网同步/README.md) | 通知中心 | `dataSync` 前台服务、填充式小图标与应用大图标的连接状态通知、取消/重试/设置动作、最近主机连接动作、通知关闭与离线提醒 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncRecentHosts.kt` | [局域网同步](features/局域网同步/README.md) | — | 最近主机归一化、去重、排序、截断、删除主机状态清理和快捷方式候选纯函数 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncShortcuts.kt` | [局域网同步](features/局域网同步/README.md) | — | 将最近主机发布为“连接主机：主机名”动态快捷方式 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncShortcutActivity.kt` | [局域网同步](features/局域网同步/README.md) | — | 快捷方式透明跳板，启动同步服务连接主机后立即结束 |
 | `app/src/main/java/com/easytodo/wang/ui/SyncViewModel.kt` | [局域网同步](features/局域网同步/README.md) | — | 同步运行时状态、用户动作与手动同步结果 |
-| `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt` | [局域网同步](features/局域网同步/README.md) | 设置资料卷 | 扫描主机、主机列表、手动添加三角形指示、PIN 配对弹窗、最近主机免 PIN 重连、按连接状态切换主机按钮、未连接时删除主机、错误图标与弹窗、设备名弹窗、最近同步与手动同步 |
-| `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt` | [局域网同步](features/局域网同步/README.md) | 设置资料卷 | 当前配对主机置顶、保留最近主机并合并扫描候选去重、`hasStoredPairing` 判定免 PIN 重连、手动 IP 补全协议与端口、按在线状态判定主机按钮与错误信息纯函数 |
+| `app/src/main/java/com/easytodo/wang/ui/SyncSettingsScreen.kt` | [局域网同步](features/局域网同步/README.md) | 设置资料卷 | 扫描按钮文案、主机列表、手动添加三角形指示、PIN 配对弹窗、最近主机免 PIN 重连、按连接状态切换主机按钮、未连接时删除主机、错误图标与弹窗、设备名弹窗、最近同步与“手动同步” |
+| `app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt` | [局域网同步](features/局域网同步/README.md) | 设置资料卷 | 当前配对主机置顶、保留最近主机并合并扫描候选去重、`hasStoredPairing` 判定免 PIN 重连、手动 IP 补全协议与端口、`syncScanButtonText` 扫描按钮文案、按在线状态判定主机按钮与错误信息纯函数 |

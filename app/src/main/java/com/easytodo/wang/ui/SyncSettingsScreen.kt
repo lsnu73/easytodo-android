@@ -93,7 +93,11 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SettingsSectionHeading("连接")
         SettingsPaperButton(
-            text = if (state.discovering) "正在扫描局域网…" else "扫描主机",
+            text = syncScanButtonText(
+                discovering = state.discovering,
+                discoveryAttempted = state.discoveryAttempted,
+                hasHosts = hosts.isNotEmpty(),
+            ),
             selected = state.discovering,
             modifier = Modifier
                 .fillMaxWidth()
@@ -102,22 +106,6 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
             enabled = !state.discovering,
         ) {
             viewModel.discover()
-        }
-
-        if (state.discovering) {
-            Text(
-                text = "正在通过局域网广播查找主机…",
-                modifier = Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = SettingsMuted,
-            )
-        } else if (hosts.isEmpty()) {
-            Text(
-                text = "未发现主机，点击上方按钮扫描同一局域网内的电脑",
-                modifier = Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = SettingsMuted,
-            )
         }
 
         hosts.forEach { host ->
@@ -205,7 +193,7 @@ internal fun SyncSettingsDocument(viewModel: SyncViewModel) {
         SettingsFormRow(
             label = "同步",
             action = {
-                SettingsPaperButton("同步", false, enabled = paired) {
+                SettingsPaperButton("手动同步", false, enabled = paired) {
                     viewModel.syncNow()
                 }
             },

@@ -227,6 +227,15 @@ class SyncHostListTest {
     }
 
     @Test
+    fun scanButtonShowsIdleScanningAndEmptyStates() {
+        assertEquals("扫描主机", syncScanButtonText(discovering = false, discoveryAttempted = false, hasHosts = false))
+        assertEquals("正在扫描局域网…", syncScanButtonText(discovering = true, discoveryAttempted = false, hasHosts = false))
+        assertEquals("未发现主机，点击重新扫描", syncScanButtonText(discovering = false, discoveryAttempted = true, hasHosts = false))
+        assertEquals("扫描主机", syncScanButtonText(discovering = false, discoveryAttempted = true, hasHosts = true))
+        assertEquals("正在扫描局域网…", syncScanButtonText(discovering = true, discoveryAttempted = true, hasHosts = true))
+    }
+
+    @Test
     fun pairedHostCanReconnectWithoutPin() {
         val paired = SyncRuntimeState(
             enabled = false,

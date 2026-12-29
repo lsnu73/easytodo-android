@@ -32,6 +32,21 @@ internal fun mergeSyncHosts(entries: List<SyncHostEntry>, manualHosts: List<Stri
 
 private fun normalizeHost(url: String): String = url.trim().trimEnd('/')
 
+internal const val SYNC_SCAN_IDLE_TEXT = "扫描主机"
+internal const val SYNC_SCAN_DISCOVERING_TEXT = "正在扫描局域网…"
+internal const val SYNC_SCAN_EMPTY_TEXT = "未发现主机，点击重新扫描"
+
+/** 扫描按钮文案：扫描中显示进行态，扫描完成后无主机显示重新扫描提示。 */
+internal fun syncScanButtonText(
+    discovering: Boolean,
+    discoveryAttempted: Boolean,
+    hasHosts: Boolean,
+): String = when {
+    discovering -> SYNC_SCAN_DISCOVERING_TEXT
+    discoveryAttempted && !hasHosts -> SYNC_SCAN_EMPTY_TEXT
+    else -> SYNC_SCAN_IDLE_TEXT
+}
+
 internal fun sameSyncHost(a: String, b: String): Boolean =
     normalizeHost(a).equals(normalizeHost(b), ignoreCase = true)
 

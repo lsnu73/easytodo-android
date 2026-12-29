@@ -205,6 +205,7 @@ data class SyncRuntimeState(
     val connection: SyncConnectionState = SyncConnectionState.IDLE,
     val message: String = "",
     val discovering: Boolean = false,
+    val discoveryAttempted: Boolean = false,
     val candidates: List<SyncCandidate> = emptyList(),
     val lastError: String = "",
     val retryStopped: Boolean = false,
