@@ -1,8 +1,8 @@
 # 局域网同步
 
-- 最后校验：2026-12-26（@ `main`）
+- 最后校验：2026-12-29（@ `main`）
 - 状态：开发中（安卓客户端按 v3 协议实现发件箱上传与确认；Windows 主机为 v3）
-- 关联坑点：[2026-12-02-客户端回传远端结果形成回声同步](pitfalls/客户端回传远端结果形成回声同步.md)、[2026-12-03-连接成功但同步前台服务未启动](pitfalls/连接成功但同步前台服务未启动.md)、[2026-12-03-Android12自定义通知仍显示应用名和图标](../通知中心/pitfalls/Android12自定义通知仍显示应用名和图标.md)、[2026-12-03-通知小图标显示系统默认图标](../通知中心/pitfalls/通知小图标显示系统默认图标.md)
+- 关联坑点：[2026-12-02-客户端回传远端结果形成回声同步](pitfalls/客户端回传远端结果形成回声同步.md)、[2026-12-03-连接成功但同步前台服务未启动](pitfalls/连接成功但同步前台服务未启动.md)、[手机热点下扫描不到主机](pitfalls/手机热点下扫描不到主机.md)、[2026-12-03-Android12自定义通知仍显示应用名和图标](../通知中心/pitfalls/Android12自定义通知仍显示应用名和图标.md)、[2026-12-03-通知小图标显示系统默认图标](../通知中心/pitfalls/通知小图标显示系统默认图标.md)
 - 协议版本：3。端点与 JSON 字段形状不变；配对 HMAC 原文前缀仍为 `easytodo-pair-v2`。
 
 ## 1. 业务需求
@@ -20,7 +20,7 @@
 - 最近主机：`SyncState.recentHosts`（`app/src/main/java/com/easytodo/wang/sync/SyncModels.kt:recentHosts`）保存主机地址、主机名、设备令牌、`storeId` 与最近使用时间；`mergeRecentSyncHost`（`app/src/main/java/com/easytodo/wang/sync/SyncRecentHosts.kt:mergeRecentSyncHost`）按地址去重、刷新凭证并按时间倒序截断到 5 条。配对成功与每次连接成功都写入最近主机；最近主机同时显示在待办同步页的主机列表中，连接新主机时保留旧主机记录，清除配对或删除主机时才移除对应记录。
 - 桌面快捷方式：`SyncShortcuts.publish`（`app/src/main/java/com/easytodo/wang/sync/SyncShortcuts.kt:publish`）把最近主机转换为最多 3 个动态快捷方式，标签为“连接主机：主机名”，指向透明 Activity `SyncShortcutActivity`（`app/src/main/java/com/easytodo/wang/sync/SyncShortcutActivity.kt:SyncShortcutActivity`）。该 Activity 读取主机地址后调用 `SyncService.connectRecentHost`，启动前台服务并立即结束，不显示主界面。`SyncService` 的 `ACTION_CONNECT_RECENT_HOST` 分支先执行 `initialize`，再调用 `connectToRecentHost`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:connectToRecentHost`）；切换到其他最近主机时重置游标、最近同步时间和 `resetRequired`，随后走全量合并。找不到可用令牌时提示“该主机需要重新配对”。
 - 发件箱写入：`TaskRepository` 的本地写路径在 `mutate`（`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:mutate`）中比较新旧任务，`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:enqueueLocalChanges` 把变化任务追加为 `TaskOutboxOperation`，先写 sync-outbox.json，再写任务表。首次升级没有发件箱时，`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:loadOutboxLocked` 把现有任务登记为待发一次；启动时若任务表缺少发件箱中的操作，先补写任务表。
-- 发现主机：`SyncSettingsDocument` 的“扫描主机”按钮调用 `discover` → `SyncDiscovery`（`app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt:SyncDiscovery`）并行执行 UDP 广播与 NsdManager mDNS 扫描，候选逐个请求 `/health` 校验协议版本 3、`storeId` 与 `deviceId` 后才显示。主机列表由 `syncHostEntries`（`app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostEntries`）生成：当前已配对主机排第一，其后按最近使用时间列出 `recentHosts` 中连接过的主机，最后是扫描候选，三者按地址去重。主机名优先取扫描结果，其次取当前配对名称或最近主机名称，最后回退到地址；扫描候选没有名称且无最近主机记录时显示“未知主机”。“手动添加”用 `manualHostUrl` 只接受 IP 并补全 `http://` 与端口 58080，加入列表后与扫描结果同样去重。
+- 发现主机：`SyncSettingsDocument` 的“扫描主机”按钮调用 `discover` → `SyncDiscovery`（`app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt:SyncDiscovery`）并行执行 UDP 广播与 NsdManager mDNS 扫描，候选逐个请求 `/health` 校验协议版本 3、`storeId` 与 `deviceId` 后才显示。UDP 发现先通过 `localBroadcastTargets` 枚举启用且非回环网卡的 IPv4 地址与广播地址，再用 `interfaceBroadcastTargets` 去重；广播地址缺失时由 `subnetBroadcast`（`app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt:subnetBroadcast`）按前缀长度计算。`SyncDiscovery.udpCandidates` 为每个网卡绑定本机地址后向子网广播地址发送发现请求，同时保留未绑定套接字的全局 `255.255.255.255` 广播，确保手机开热点且默认网络为蜂窝网络时广播仍从热点网卡发出。主机列表由 `syncHostEntries`（`app/src/main/java/com/easytodo/wang/ui/SyncHostList.kt:syncHostEntries`）生成：当前已配对主机排第一，其后按最近使用时间列出 `recentHosts` 中连接过的主机，最后是扫描候选，三者按地址去重。主机名优先取扫描结果，其次取当前配对名称或最近主机名称，最后回退到地址；扫描候选没有名称且无最近主机记录时显示“未知主机”。“手动添加”用 `manualHostUrl` 只接受 IP 并补全 `http://` 与端口 58080，加入列表后与扫描结果同样去重。
 - 配对：`pair(pin, hostUrl)`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:pair`）先 `/health` 校验协议版本 3，再 `/pair/challenge` 获取一次性挑战；`SyncCrypto.pairProof` 按 `easytodo-pair-v2` 消息做 HMAC-SHA256，提交 `/pair/confirm`；成功后保存令牌、`storeId` 和主机名，清空游标、最近同步时间和重置标记，并把该主机写入最近主机。PIN 输入框在弹窗中显示，输满六位后可点击“连接”提交；配对失败在“最近错误”行显示原因。
 - 连接：`startConnection`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:startConnection`）读取 `/health`，设置主机名，启动前台服务；`storeId` 与本地不同时清空游标、最近同步时间并标记全量重置；连接成功后刷新最近主机记录，随后启动 SSE、30 秒心跳，并按游标、30 天间隔或重置标记触发对账。连接请求完成前状态保持 `CONNECTING`，主机行据此只显示“连接中”。
 - 上行触发：`observeOutbox`（`app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt:observeOutbox`）只监听发件箱变化信号，30 秒防抖后对账；应用远端结果不产生发件箱操作，因此界面、通知和桌面小组件刷新不会触发上传。
@@ -42,7 +42,7 @@
 | `app/src/main/java/com/easytodo/wang/data/TaskRepository.kt` | 任务与发件箱事务层 | `TaskRepository` | 本地写先发件箱后任务表、启动补写、发件箱读取与确认、远端写入口 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt` | 客户端控制器 | `SyncClientController` | 配对、连接、SSE、心跳、发件箱对账、重试、离线状态与结果应用；手动同步返回成功或失败原因 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncApi.kt` | HTTP 与 SSE 客户端 | `SyncHttpException` | 端点、鉴权头、超时、错误解析与地址规范化 |
-| `app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt` | 设备发现 | `SyncDiscovery` | UDP 广播、mDNS 扫描、组播锁与候选生成；协议版本 3 过滤 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt` | 设备发现 | `SyncDiscovery` | UDP 广播（逐网卡绑定本机地址发送子网广播与全局广播）、mDNS 扫描、组播锁与候选生成；协议版本 3 过滤 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncCrypto.kt` | 配对证明 | `SyncCrypto` | PIN 的 HMAC-SHA256 与随机 nonce |
 | `app/src/main/java/com/easytodo/wang/sync/SyncModels.kt` | 协议与运行时模型 | `SyncState` | DTO、状态、运行时状态（含主机名）、任务映射、批次与对账判断纯函数 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncStateStore.kt` | 状态持久化 | `SyncStateStore` | sync-state.json 原子读写 |
@@ -95,7 +95,7 @@
 
 - 任务 JSON 按 Windows `TodoTask` 契约映射；Windows 完成态只有 `status`，安卓回填 `completedAtMillis=updatedAt`，完成时间精度会丢失。
 - 明文 HTTP 仅适用于可信局域网，未做应用层加密或 TLS。
-- UDP 只向 `255.255.255.255` 广播，未逐网卡发送子网广播；mDNS 使用已弃用的 `resolveService`。
+- UDP 发现会逐网卡绑定本机 IPv4 地址，向各网卡子网广播地址与 `255.255.255.255` 发送请求，并监听全部套接字的应答；mDNS 使用已弃用的 `resolveService`。手机热点场景已按网卡子网广播修复，真机复测待补 ?
 - 前台服务为 `dataSync` 类型，受系统每日运行时长和电池策略限制；通知使用系统默认模板，Android 12+ 系统头部的应用名无法由应用移除，只保留应用图标剪影作为小图标。
 - 后台应用远端任务后不会立即重排本地提醒或刷新桌面小组件，需等待应用前台收集或下一次调度。
 - 同步前台通知被用户移除或通知被关闭时，后台 SSE 仍可能继续运行，但用户无法从通知栏看到状态；应用内通知中心的提醒依赖服务存活与运行时代码。
@@ -129,3 +129,4 @@
 - [客户端回传远端结果形成回声同步](pitfalls/客户端回传远端结果形成回声同步.md) —— 远端应用若触发本地变更监听，会把刚拉回的数据再上传。
 - [明文HTTP被系统默认拦截导致同步失败](pitfalls/明文HTTP被系统默认拦截导致同步失败.md) —— targetSdk 28 起必须显式允许局域网明文 HTTP。
 - [连接成功但同步前台服务未启动](pitfalls/连接成功但同步前台服务未启动.md) —— 连接入口必须自己启动前台服务，不能依赖 Activity 时序。
+- [手机热点下扫描不到主机](pitfalls/手机热点下扫描不到主机.md) —— 手机开热点时默认网络仍是蜂窝网络，UDP 发现必须逐网卡绑定地址发送子网广播。

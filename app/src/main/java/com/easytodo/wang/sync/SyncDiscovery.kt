@@ -6,9 +6,13 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URLDecoder
+import java.util.Collections
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -16,6 +20,52 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+
+/** 每个网卡的本机 IPv4 地址与其子网广播地址。 */
+internal data class UdpBroadcastTarget(val localAddress: Inet4Address, val broadcastAddress: Inet4Address)
+
+/** 从网卡地址对里提取 IPv4 子网广播目标，跳过 IPv6、缺失广播地址和重复项。 */
+internal fun interfaceBroadcastTargets(
+    addresses: List<Pair<InetAddress, InetAddress?>>,
+): List<UdpBroadcastTarget> = addresses.mapNotNull { (local, broadcast) ->
+    if (local is Inet4Address && broadcast is Inet4Address) {
+        UdpBroadcastTarget(local, broadcast)
+    } else {
+        null
+    }
+}.distinctBy { it.localAddress to it.broadcastAddress }
+
+/** 按 IPv4 地址和前缀长度计算子网广播地址；/31、/32 等无广播地址的网段返回 null。 */
+internal fun subnetBroadcast(local: Inet4Address, prefixLength: Int): Inet4Address? {
+    if (prefixLength !in 1..30) return null
+    val address = local.address.fold(0) { acc, byte -> (acc shl 8) or (byte.toInt() and 0xFF) }
+    val mask = (-1) shl (32 - prefixLength)
+    val broadcast = address or mask.inv()
+    val bytes = byteArrayOf(
+        (broadcast ushr 24).toByte(),
+        (broadcast ushr 16).toByte(),
+        (broadcast ushr 8).toByte(),
+        broadcast.toByte(),
+    )
+    return InetAddress.getByAddress(bytes) as? Inet4Address
+}
+
+private fun localBroadcastTargets(): List<UdpBroadcastTarget> {
+    val interfaces = runCatching { Collections.list(NetworkInterface.getNetworkInterfaces()) }
+        .getOrDefault(emptyList())
+    val pairs = mutableListOf<Pair<InetAddress, InetAddress?>>()
+    interfaces.forEach { iface ->
+        val up = runCatching { iface.isUp }.getOrDefault(false)
+        val loopback = runCatching { iface.isLoopback }.getOrDefault(false)
+        if (!up || loopback) return@forEach
+        runCatching { iface.interfaceAddresses }.getOrDefault(emptyList()).forEach { address ->
+            val broadcast = address.broadcast
+                ?: (address.address as? Inet4Address)?.let { subnetBroadcast(it, address.networkPrefixLength.toInt()) }
+            pairs += address.address to broadcast
+        }
+    }
+    return interfaceBroadcastTargets(pairs)
+}
 
 /** mDNS 与 UDP 广播发现；只产出候选，不直接视为可信主机，连上前仍需 pair/health 校验。 */
 internal class SyncDiscovery(context: Context) {
@@ -35,43 +85,78 @@ internal class SyncDiscovery(context: Context) {
 
     private suspend fun udpCandidates(port: Int, timeoutMs: Long): List<SyncCandidate> =
         withContext(Dispatchers.IO) {
-            val socket = DatagramSocket()
-            socket.broadcast = true
-            socket.soTimeout = 300
             val nonce = SyncCrypto.randomBase64(16)
             val payload = json.encodeToString(DiscoveryRequest(clientNonce = nonce)).toByteArray()
-            socket.send(DatagramPacket(payload, payload.size, InetAddress.getByName("255.255.255.255"), port))
-            val deadline = System.currentTimeMillis() + timeoutMs
+            val globalBroadcast = InetAddress.getByName(GLOBAL_BROADCAST_ADDRESS)
+            val sockets = mutableListOf<DatagramSocket>()
             val found = mutableListOf<SyncCandidate>()
             val buffer = ByteArray(4096)
             try {
-                while (System.currentTimeMillis() < deadline) {
-                    val packet = DatagramPacket(buffer, buffer.size)
-                    try {
-                        socket.receive(packet)
-                    } catch (_: SocketTimeoutException) {
-                        continue
+                // 手机开热点时默认网络仍是蜂窝网络，255.255.255.255 可能从蜂窝口发出；
+                // 逐网卡绑定本机地址并发送子网广播，才能到达热点下的电脑。
+                val wildcard = openDiscoverySocket(null)
+                if (wildcard != null) {
+                    sockets += wildcard
+                    sendDiscovery(wildcard, payload, globalBroadcast, port)
+                }
+                localBroadcastTargets().forEach { target ->
+                    val socket = openDiscoverySocket(target.localAddress) ?: return@forEach
+                    sockets += socket
+                    sendDiscovery(socket, payload, target.broadcastAddress, port)
+                    if (target.broadcastAddress != globalBroadcast) {
+                        sendDiscovery(socket, payload, globalBroadcast, port)
                     }
-                    val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
-                    val offer = runCatching { json.decodeFromString<DiscoveryOffer>(text) }.getOrNull() ?: continue
-                    if (offer.magic != DISCOVERY_MAGIC || offer.type != "OFFER") continue
-                    if (offer.ver != PROTOCOL_VERSION) continue
-                    if (offer.clientNonce.isNotEmpty() && offer.clientNonce != nonce) continue
-                    if (offer.deviceId.isBlank() || offer.httpPort <= 0) continue
-                    val ip = packet.address?.hostAddress ?: continue
-                    found += SyncCandidate(
-                        deviceId = offer.deviceId,
-                        deviceName = offer.deviceName,
-                        storeId = offer.storeId,
-                        hostUrl = "http://$ip:${offer.httpPort}",
-                        source = "UDP",
-                    )
+                }
+                if (sockets.isEmpty()) return@withContext emptyList()
+                val deadline = System.currentTimeMillis() + timeoutMs
+                while (System.currentTimeMillis() < deadline) {
+                    sockets.forEach { socket ->
+                        val packet = DatagramPacket(buffer, buffer.size)
+                        try {
+                            socket.receive(packet)
+                        } catch (_: SocketTimeoutException) {
+                            return@forEach
+                        } catch (_: Exception) {
+                            return@forEach
+                        }
+                        parseOffer(packet, nonce)?.let(found::add)
+                    }
                 }
             } finally {
-                socket.close()
+                sockets.forEach { runCatching { it.close() } }
             }
-            found
+            found.distinctBy { listOf(it.storeId, it.deviceId, it.hostUrl) }
         }
+
+    private fun openDiscoverySocket(localAddress: InetAddress?): DatagramSocket? = runCatching {
+        DatagramSocket(null).apply {
+            reuseAddress = true
+            broadcast = true
+            soTimeout = UDP_SOCKET_TIMEOUT_MS
+            bind(if (localAddress != null) InetSocketAddress(localAddress, 0) else InetSocketAddress(0))
+        }
+    }.getOrNull()
+
+    private fun sendDiscovery(socket: DatagramSocket, payload: ByteArray, address: InetAddress, port: Int) {
+        runCatching { socket.send(DatagramPacket(payload, payload.size, address, port)) }
+    }
+
+    private fun parseOffer(packet: DatagramPacket, nonce: String): SyncCandidate? {
+        val text = String(packet.data, packet.offset, packet.length, Charsets.UTF_8)
+        val offer = runCatching { json.decodeFromString<DiscoveryOffer>(text) }.getOrNull() ?: return null
+        if (offer.magic != DISCOVERY_MAGIC || offer.type != "OFFER") return null
+        if (offer.ver != PROTOCOL_VERSION) return null
+        if (offer.clientNonce.isNotEmpty() && offer.clientNonce != nonce) return null
+        if (offer.deviceId.isBlank() || offer.httpPort <= 0) return null
+        val ip = packet.address?.hostAddress ?: return null
+        return SyncCandidate(
+            deviceId = offer.deviceId,
+            deviceName = offer.deviceName,
+            storeId = offer.storeId,
+            hostUrl = "http://$ip:${offer.httpPort}",
+            source = "UDP",
+        )
+    }
 
     @Suppress("DEPRECATION")
     private suspend fun mdnsCandidates(timeoutMs: Long): List<SyncCandidate> = withContext(Dispatchers.IO) {
@@ -134,5 +219,10 @@ internal class SyncDiscovery(context: Context) {
             hostUrl = "http://$host:$port",
             source = "mDNS",
         )
+    }
+
+    private companion object {
+        const val GLOBAL_BROADCAST_ADDRESS = "255.255.255.255"
+        const val UDP_SOCKET_TIMEOUT_MS = 250
     }
 }

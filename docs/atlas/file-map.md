@@ -84,7 +84,7 @@
 | `app/src/main/java/com/easytodo/wang/ui/theme/SettingsVisuals.kt` | [设置资料卷](features/设置资料卷/README.md) | 木纹桌面与活页纸外观 | 红色分块标记、延伸横线、方格表单、满高分隔线操作区和纸片按钮 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncClientController.kt` | [局域网同步](features/局域网同步/README.md) | 本地任务管理 | 配对、连接、SSE、心跳、发件箱对账、重试、离线状态、删除主机、结果应用与手动同步结果 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncApi.kt` | [局域网同步](features/局域网同步/README.md) | — | 同步端点、Bearer 鉴权、SSE 请求、超时与错误解析 |
-| `app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt` | [局域网同步](features/局域网同步/README.md) | — | UDP 广播、mDNS 扫描、组播锁与候选生成 |
+| `app/src/main/java/com/easytodo/wang/sync/SyncDiscovery.kt` | [局域网同步](features/局域网同步/README.md) | — | 逐网卡子网 UDP 广播、全局广播、mDNS 扫描、组播锁与候选生成 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncCrypto.kt` | [局域网同步](features/局域网同步/README.md) | — | 六位 PIN 的 HMAC-SHA256 配对证明 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncModels.kt` | [局域网同步](features/局域网同步/README.md) | 本地任务管理 | 协议 DTO、本地状态、运行时状态、任务映射与批次判断 |
 | `app/src/main/java/com/easytodo/wang/sync/SyncStateStore.kt` | [局域网同步](features/局域网同步/README.md) | — | 同步状态 JSON 原子读写 |
