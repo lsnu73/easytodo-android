@@ -1,12 +1,12 @@
 # 手机端任务列表与编辑
 
-- 最后校验：2026-12-14（@ `main`）
+- 最后校验：2026-12-29（@ `main`）
 - 状态：开发中
 
 
 ## 1. 业务需求
 
-用户需要在手机上查看、搜索和完成任务，并在中央纸右侧添加或编辑任务。顶栏搜索跨纸张匹配任务标题并显示结果下拉层，选中结果后可继续下一次搜索；编辑纸复刻电脑端作文纸详情，可修改标题、备注、截止时间、提醒和重复规则，时间显示到分钟。关闭编辑纸时自动保存当前草稿，添加标题时支持中文日期、提醒和重复词识别并直接写入任务。“今天”纸把更早日期未完成和今天已过截止时间的任务放在“逾期”分组，其余任务按原顺序排列。任务行右侧的时间、提醒、重复、步骤和关系芯片不再使用图标，按类型使用不同底色；标题宽度不足时提醒和重复芯片自动换成单字短标签。新建任务纸页眉显示“添”，编辑任务纸页眉显示“详”。涉及父子步骤或前置依赖的任务先打开分步时间线，可切换为步骤族画布，再打开节点详情。
+用户需要在手机上查看、搜索和完成任务，并在中央纸右侧添加或编辑任务。顶栏搜索跨纸张匹配任务标题并显示结果下拉层，选中结果后可继续下一次搜索；编辑纸复刻电脑端作文纸详情，可修改标题、备注、截止时间、提醒和重复规则，时间显示到分钟。关闭编辑纸时自动保存当前草稿，添加标题时支持中文日期、提醒和重复词识别并直接写入任务。“今天”纸先按原顺序显示未完成任务，再把更早日期未完成和今天已过截止时间的任务归入“逾期”分组放在未完成待办下方，已完成任务仍放在末尾“已完成”分组。任务行右侧的时间、提醒、重复、步骤和关系芯片不再使用图标，按类型使用不同底色；标题宽度不足时提醒和重复芯片自动换成单字短标签。新建任务纸页眉显示“添”，编辑任务纸页眉显示“详”。涉及父子步骤或前置依赖的任务先打开分步时间线，可切换为步骤族画布，再打开节点详情。
 
 ## 2. 入口与调用链
 
@@ -31,7 +31,7 @@
 - 添加窗口：新建任务纸不显示“可输入：明天下午3点开会、周五、12月20日、提前5分钟”的示例提示，也不显示步骤列表；中文解析仍在标题输入时生效。
 - AI 拆解：新建任务纸点击“AI 拆解”，标题或细节任一有内容即可使用；生成期间按钮显示转圈和“AI 处理中…”，首次使用弹出共用确认弹窗（标题「AI 任务拆解」，正文「任务标题与细节将发送到您在设置中配置的 AI 服务商。是否继续？」，按钮「同意并继续」（金色）与「取消」），确认后调用 `TaskViewModel.generateWithAi`；成功或降级结果关闭编辑纸并通过 Snackbar 反馈，详见 [AI任务生成](../AI任务生成/README.md)。
 - 步骤：父任务详情显示直接步骤，点击步骤切换完成状态；每行右侧可点开「设置时间」为该子任务单独选择截止时间；步骤列表只在编辑已有任务时显示，添加窗口不显示；普通列表不显示步骤行。
-- 列表展示：`TaskListPresentation` 负责今天/近 7 天分组、完成组、阻塞过滤和时间/提醒/重复/步骤标签。“今天”纸先输出“逾期”分组：`TaskQueries.overdueTasks`（`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:overdueTasks`）取更早日期未完成且未被阻塞的任务，再并入今天已过截止时间的任务，按任务 ID 去重后按截止时间排序；其余今天任务保持原有顺序，已完成任务仍放在末尾“已完成”分组（`app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:TaskListPresentation`）。
+- 列表展示：`TaskListPresentation` 负责今天/近 7 天分组、完成组、阻塞过滤和时间/提醒/重复/步骤标签。“今天”纸先输出今天未逾期的未完成任务，再输出“逾期”分组：`TaskQueries.overdueTasks`（`app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:overdueTasks`）取更早日期未完成且未被阻塞的任务，再并入今天已过截止时间的任务，按任务 ID 去重后按截止时间排序；已完成任务仍放在末尾“已完成”分组（`app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:TaskListPresentation`）。
 - 任务芯片：`TaskListPresentation.chips`（`app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:chips`）为时间、提醒、重复、步骤序号、步骤进度和关系生成 `TaskChip`，用 `TaskChipKind` 区分类型；提醒和重复芯片只显示文字，不显示图标。`TaskRow`（`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:TaskRow`）在 `BoxWithConstraints` 中测量标题和完整芯片宽度，当完整芯片会把标题压到实际标题宽度以下时调用 `TaskListPresentation.useCompactChips` 与 `TaskListPresentation.compactChips`；`compactReminderText` 把准时缩为“准”，`compactRecurrenceText` 把每天、每周、每年、只工作日、只节假日分别缩为“天”“周”“年”“公”“假”，每月保持原标签。芯片区域至少给标题保留 48dp，空间仍不足时芯片横向滚动；时间、提醒、重复、步骤和逾期芯片使用不同底色与文字色。
 - 编辑纸页眉：`DetailSheetHeader`（`app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:DetailSheetHeader`）在新建任务时显示大号红字“添”，编辑已有任务时显示“详”，左侧内边距为 18dp，与日历和画布页眉的字形位置对齐。
 - 键盘让位：编辑纸输入标题或备注时不移动舞台和木纹背景，只缩短编辑纸自身高度；具体计算见 [纸堆舞台与窄屏排列](../纸堆舞台与窄屏排列/README.md) 与 [INV-039](../../invariants.md)。

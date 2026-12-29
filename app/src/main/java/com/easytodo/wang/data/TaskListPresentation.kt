@@ -59,11 +59,11 @@ object TaskListPresentation {
                     .distinctBy { it.id }
                     .sortedWith(activeTaskOrder())
                 val overdueIds = overdue.mapTo(mutableSetOf()) { it.id }
+                items += todayTasks.filterNot { it.id in overdueIds }.map { TaskListItem.Task(it) }
                 if (overdue.isNotEmpty()) {
                     items += TaskListItem.Group("逾期")
                     items += overdue.map { TaskListItem.Task(it) }
                 }
-                items += todayTasks.filterNot { it.id in overdueIds }.map { TaskListItem.Task(it) }
                 val completed = tasks.filter {
                     it.kind == TaskKind.TASK && !it.isDeleted && it.isCompleted &&
                         TaskQueries.completedOn(it, today, zoneId)

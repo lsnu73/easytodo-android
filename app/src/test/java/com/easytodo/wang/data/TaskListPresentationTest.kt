@@ -212,7 +212,7 @@ class TaskListPresentationTest {
     }
 
     @Test
-    fun todayPlacesOverdueTasksInLeadingGroup() {
+    fun todayPlacesOverdueTasksAfterUnfinishedTasks() {
         val yesterday = task("yesterday", today.minusDays(1).atTime(9, 0))
         val earlierToday = task("earlier", today.atTime(9, 0))
         val laterToday = task("later", today.atTime(15, 0))
@@ -225,7 +225,32 @@ class TaskListPresentationTest {
         )
 
         assertEquals(
-            listOf("逾期", "yesterday", "earlier", "later"),
+            listOf("later", "逾期", "yesterday", "earlier"),
+            presentation.items.map {
+                when (it) {
+                    is TaskListItem.Group -> it.title
+                    is TaskListItem.Task -> it.task.title
+                }
+            },
+        )
+    }
+
+    @Test
+    fun todayPlacesOverdueBetweenUnfinishedAndCompletedGroups() {
+        val yesterday = task("yesterday", today.minusDays(1).atTime(9, 0))
+        val earlierToday = task("earlier", today.atTime(9, 0))
+        val laterToday = task("later", today.atTime(15, 0))
+        val completed = task("completed", today.atTime(8, 0), completed = true)
+
+        val presentation = TaskListPresentation.build(
+            listOf(yesterday, earlierToday, laterToday, completed),
+            TaskFilter.TODAY,
+            nowMillis = now,
+            zoneId = zone,
+        )
+
+        assertEquals(
+            listOf("later", "逾期", "yesterday", "earlier", "已完成", "completed"),
             presentation.items.map {
                 when (it) {
                     is TaskListItem.Group -> it.title

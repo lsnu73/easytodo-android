@@ -12,7 +12,7 @@
 | `app/src/main/java/com/easytodo/wang/data/TaskOutbox.kt` | [本地任务管理](features/本地任务管理/README.md) | 局域网同步 | 待发操作的操作 ID、完整任务快照、入队时间与 JSON 原子持久化 |
 | `app/src/main/java/com/easytodo/wang/data/TaskRelations.kt` | [分步任务与依赖](features/分步任务与依赖/README.md) | 本地任务管理、画布视图 | 阻塞判断、后续步骤、未完成阻塞项、步骤族、时间线父任务优先行序、循环、连线与修改时间冲突校验 |
 | `app/src/main/java/com/easytodo/wang/data/RailLayout.kt` | [分步任务与依赖](features/分步任务与依赖/README.md) | — | 时间线正向边车道分配、交叉计数、3 轨道上限和超限降级 |
-| `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt` | [本地任务管理](features/本地任务管理/README.md) | 手机端任务列表与编辑、日历视图 | 列表分组、今天逾期分组、阻塞过滤、带类型的任务芯片与紧凑标签；当日纸可只显示时间和拆分逾期 |
+| `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt` | [本地任务管理](features/本地任务管理/README.md) | 手机端任务列表与编辑、日历视图 | 列表分组、今天未完成/逾期/已完成分组顺序、阻塞过滤、带类型的任务芯片与紧凑标签；当日纸可只显示时间和拆分逾期 |
 | `app/src/main/java/com/easytodo/wang/data/AiTaskDraft.kt` | [AI任务生成](features/AI任务生成/README.md) | 本地任务管理 | AI 主任务、一层步骤与前置任务的写入草稿 |
 | `app/src/main/java/com/easytodo/wang/data/CanvasLayoutStore.kt` | [画布视图](features/画布视图/README.md) | — | 画布布局模型与 JSON 原子持久化 |
 | `app/src/main/java/com/easytodo/wang/data/CanvasLayoutMath.kt` | [画布视图](features/画布视图/README.md) | 分步任务与依赖 | 响应式重置、自动缩放、视口空位查找和不重叠放置 |
