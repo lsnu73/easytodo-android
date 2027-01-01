@@ -108,14 +108,16 @@ class TaskRepository(
 
     suspend fun setCompleted(id: String, completed: Boolean) = mutate { tasks ->
         val now = nowMillis()
-        tasks.map { task ->
+        tasks.flatMap { task ->
             if (task.id == id && !task.isDeleted) {
-                if (completed) completeTask(task, now) else task.copy(
-                    completedAtMillis = null,
-                    updatedAtMillis = now,
+                if (completed) completeTask(task, now) else listOf(
+                    task.copy(
+                        completedAtMillis = null,
+                        updatedAtMillis = now,
+                    ),
                 )
             } else {
-                task
+                listOf(task)
             }
         }
     }
@@ -124,14 +126,14 @@ class TaskRepository(
         var applied = false
         val now = nowMillis()
         mutate { tasks ->
-            tasks.map { task ->
+            tasks.flatMap { task ->
                 if (task.id == id && !task.isDeleted && !task.isCompleted &&
                     task.dueAtMillis == expectedDueAtMillis
                 ) {
                     applied = true
                     completeTask(task, now)
                 } else {
-                    task
+                    listOf(task)
                 }
             }
         }
@@ -444,7 +446,7 @@ class TaskRepository(
         }
     }
 
-    private fun completeTask(task: TodoTask, now: Long): TodoTask {
+    private fun completeTask(task: TodoTask, now: Long): List<TodoTask> {
         val nextOccurrence = if (task.recurrence != RecurrenceRule.NONE) {
             RecurrenceCalculator.nextOccurrence(
                 baseTimeMillis = task.dueAtMillis ?: now,
@@ -455,19 +457,12 @@ class TaskRepository(
         } else {
             null
         }
-        return if (nextOccurrence != null) {
-            task.copy(
-                dueAtMillis = nextOccurrence,
-                completedAtMillis = null,
-                snoozedReminderAtMillis = null,
-                updatedAtMillis = now,
-            )
-        } else {
-            task.copy(
-                completedAtMillis = now,
-                updatedAtMillis = now,
-            )
-        }
+        return TaskCompletion.complete(
+            task = task,
+            nowMillis = now,
+            nextOccurrenceMillis = nextOccurrence,
+            historyTaskId = UUID.randomUUID().toString(),
+        )
     }
 
     private suspend fun mutate(transform: (List<TodoTask>) -> List<TodoTask>): List<TodoTask> =

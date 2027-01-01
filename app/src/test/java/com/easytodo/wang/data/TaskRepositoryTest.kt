@@ -133,7 +133,7 @@ class TaskRepositoryTest {
 
         repository.setCompleted(task.id, true)
 
-        val firstAdvance = repository.tasks.value.single()
+        val firstAdvance = repository.tasks.value.first { it.id == task.id }
         assertEquals(2_000L + 24L * 60L * 60L * 1000L, firstAdvance.dueAtMillis)
         assertNull(firstAdvance.completedAtMillis)
         assertFalse(firstAdvance.isCompleted)
@@ -141,9 +141,34 @@ class TaskRepositoryTest {
         now = 3_000L
         repository.setCompleted(task.id, true)
 
-        val secondAdvance = repository.tasks.value.single()
+        val secondAdvance = repository.tasks.value.first { it.id == task.id }
         assertEquals(2_000L + 2L * 24L * 60L * 60L * 1000L, secondAdvance.dueAtMillis)
         assertNull(secondAdvance.completedAtMillis)
+    }
+
+    @Test
+    fun completingRecurringTaskRecordsTheFinishedOccurrence() = runBlocking {
+        var now = 1_000L
+        val repository = TaskRepository(
+            storage = InMemoryTaskStorage(),
+            nowMillis = { now },
+            zoneId = ZoneId.of("UTC"),
+        )
+        val task = repository.addTask(
+            title = "每日回顾",
+            dueAtMillis = 2_000L,
+            recurrence = RecurrenceRule.DAILY,
+        )
+
+        now = 3_000L
+        repository.setCompleted(task.id, true)
+
+        val history = repository.tasks.value.single { it.id != task.id }
+        assertEquals("每日回顾", history.title)
+        assertEquals(2_000L, history.dueAtMillis)
+        assertEquals(3_000L, history.completedAtMillis)
+        assertEquals(RecurrenceRule.NONE, history.recurrence)
+        assertEquals(2, repository.tasks.value.size)
     }
 
     @Test
@@ -253,7 +278,8 @@ class TaskRepositoryTest {
         assertTrue(repository.completeTaskIfDueAt(task.id, 2_000L))
         assertFalse(repository.completeTaskIfDueAt(task.id, 2_000L))
 
-        assertEquals(2_000L + 24L * 60L * 60L * 1000L, repository.tasks.value.single().dueAtMillis)
+        assertEquals(2_000L + 24L * 60L * 60L * 1000L, repository.tasks.value.first { it.id == task.id }.dueAtMillis)
+        assertEquals(1, repository.tasks.value.count { it.id != task.id && it.isCompleted })
     }
 
     @Test

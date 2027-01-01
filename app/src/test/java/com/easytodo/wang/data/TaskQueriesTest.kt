@@ -184,6 +184,52 @@ class TaskQueriesTest {
     }
 
     @Test
+    fun dayPaperShowsTheFinishedOccurrenceOfATodayRecurringTask() {
+        val recurring = task(
+            title = "每日站会",
+            dueAtMillis = atDate(today),
+            recurrence = RecurrenceRule.DAILY,
+        )
+        val next = RecurrenceCalculator.nextOccurrence(atDate(today), RecurrenceRule.DAILY, zoneId)
+        val (advanced, history) = TaskCompletion.complete(recurring, now, next, "history")
+
+        val day = TaskQueries.dayPaperTasks(
+            listOf(advanced, history),
+            today,
+            nowMillis = now,
+            zoneId = zoneId,
+        )
+
+        assertEquals(listOf("每日站会"), day.map { it.title })
+        assertTrue(day.single().isCompleted)
+        assertEquals(atDate(today), day.single().dueAtMillis)
+    }
+
+    @Test
+    fun pastCalendarDotsShowFinishedOccurrencesOfRecurringTask() {
+        val yesterday = today.minusDays(1)
+        val recurring = task(
+            title = "每日站会",
+            dueAtMillis = atDate(yesterday),
+            recurrence = RecurrenceRule.DAILY,
+        )
+        val next = RecurrenceCalculator.nextOccurrence(atDate(yesterday), RecurrenceRule.DAILY, zoneId)
+        val (advanced, history) = TaskCompletion.complete(recurring, now, next, "history")
+
+        val result = TaskQueries.pastCalendarTasksByDay(
+            tasks = listOf(advanced, history),
+            startDate = yesterday,
+            endDate = yesterday,
+            today = today,
+            nowMillis = now,
+            zoneId = zoneId,
+        )
+
+        assertEquals(listOf("每日站会"), result.getValue(yesterday).map { it.title })
+        assertTrue(result.getValue(yesterday).single().isCompleted)
+    }
+
+    @Test
     fun searchMatchesTitleAndNoteIgnoringCase() {
         val tasks = listOf(task("Weekly Report", null, note = "Write Summary"))
 

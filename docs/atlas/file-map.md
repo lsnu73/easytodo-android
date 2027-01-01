@@ -19,6 +19,7 @@
 | `app/src/main/java/com/easytodo/wang/data/TaskStorage.kt` | [本地任务管理](features/本地任务管理/README.md) | — | JSON 文件持久化与损坏备份 |
 | `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt` | [本地任务管理](features/本地任务管理/README.md) | 日历视图 | 筛选、搜索、排序、重复实例展开、逾期任务、当日纸任务合并和过去日历任务集合 |
 | `app/src/main/java/com/easytodo/wang/data/RecurrenceCalculator.kt` | [本地任务管理](features/本地任务管理/README.md) | 日历视图 | 下一次发生、指定日匹配和区间展开 |
+| `app/src/main/java/com/easytodo/wang/data/TaskCompletion.kt` | [本地任务管理](features/本地任务管理/README.md) | 日历视图、手机端任务列表与编辑 | 完成结果纯函数：普通任务就地写完成时间，重复任务返回推进后的任务与本次完成记录 |
 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCalendar.kt` | [日历视图](features/日历视图/README.md) | 本地任务管理 | 节假日状态、自动加载、手动刷新、缓存有效期和每日额度 |
 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayApiClient.kt` | [日历视图](features/日历视图/README.md) | — | 节假日 API 请求、10 秒超时和响应解析 |
 | `app/src/main/java/com/easytodo/wang/data/holiday/HolidayCache.kt` | [日历视图](features/日历视图/README.md) | — | 节假日缓存 JSON 原子读写与损坏降级 |

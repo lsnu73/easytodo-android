@@ -57,6 +57,40 @@ class TaskListPresentationTest {
     }
 
     @Test
+    fun todayMovesFinishedRecurringOccurrenceIntoCompletedGroup() {
+        val recurring = task("每日站会", today.atTime(8, 0), recurrence = RecurrenceRule.DAILY)
+        val next = RecurrenceCalculator.nextOccurrence(
+            today.atTime(8, 0).atZone(zone).toInstant().toEpochMilli(),
+            RecurrenceRule.DAILY,
+            zone,
+        )
+        val (advanced, history) = TaskCompletion.complete(
+            task = recurring,
+            nowMillis = now,
+            nextOccurrenceMillis = next,
+            historyTaskId = "history",
+        )
+
+        val presentation = TaskListPresentation.build(
+            listOf(advanced, history),
+            TaskFilter.TODAY,
+            nowMillis = now,
+            zoneId = zone,
+        )
+
+        assertEquals(
+            listOf("已完成", "每日站会"),
+            presentation.items.map {
+                when (it) {
+                    is TaskListItem.Group -> it.title
+                    is TaskListItem.Task -> it.task.title
+                }
+            },
+        )
+        assertEquals("history", presentation.items.filterIsInstance<TaskListItem.Task>().single().task.id)
+    }
+
+    @Test
     fun tomorrowAndWeekUseOccurrenceDatesForGrouping() {
         val recurring = task("daily", today.atTime(8, 0), recurrence = RecurrenceRule.DAILY)
         val tomorrow = TaskListPresentation.build(listOf(recurring), TaskFilter.TOMORROW, nowMillis = now, zoneId = zone)

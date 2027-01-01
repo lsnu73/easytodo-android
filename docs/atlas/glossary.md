@@ -66,3 +66,4 @@
 | 任务芯片 | 「时间芯片」「提醒芯片」「重复芯片」「小标签」 | `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:TaskChip` | 任务行右侧显示时间、提醒、重复、步骤和关系的彩色标签，不显示图标 | 分组标题；通知状态小字 |
 | 紧凑标签 | 「宽度不足时的短标签」「缩写标签」 | `app/src/main/java/com/easytodo/wang/data/TaskListPresentation.kt:compactChips` | 任务标题空间不足时替换任务芯片显示的短字标签，准时变准，每天、每周、每年、只工作日、只节假日分别变天、周、年、公、假 | 完整任务芯片；标题截断 |
 | 历史任务点 | 「过去日期小点」「日历上的小点」 | `app/src/main/java/com/easytodo/wang/data/TaskQueries.kt:pastCalendarTasksByDay` | 日历中过去日期格下方的小点，数量表示当天任务数，包含已完成任务和重复实例，最多 8 个 | 今天与未来日期的活动任务点 |
+| 完成记录 | 「完成过的重复待办」「今天完成的待办」「已完成的那条」 | `app/src/main/java/com/easytodo/wang/data/TaskCompletion.kt:TaskCompletion.complete` | 重复任务完成时另存的一条已完成任务，沿用本次截止时间并写入完成时间，供当日纸、“今天”纸已完成分组和日历历史小点按日期显示 | 推进到下一实例的原任务；日历未来虚拟实例 |

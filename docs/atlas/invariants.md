@@ -235,3 +235,9 @@
   - 强制点：`app/src/main/java/com/easytodo/wang/ui/PaperPileScreen.kt:PaperPileStage` 用 `WindowInsets.ime.getBottom` 减去 `WindowInsets.navigationBars.getBottom` 计算 `editorHeight`，只作用于 `editor-paper`；`AndroidManifest.xml` 的 `MainActivity` 设置 `windowSoftInputMode="adjustResize"`；`app/src/main/java/com/easytodo/wang/ui/TaskEditorScreen.kt:TaskEditorScreen` 不调用 `imePadding`。
   - 代码索引：见 [features/纸堆舞台与窄屏排列/README.md](features/纸堆舞台与窄屏排列/README.md)
   - 修订缘由：空 —— 未修订。
+
+- **INV-040** 完成带重复规则的任务时必须同时留下一条已完成记录，记录保留本次实例的截止时间和完成时间，并清除重复规则、提醒、延期提醒和前置关系；只推进原任务的截止时间视为未完成。
+  - 违反代价：滚动实例模型会把完成痕迹一起改写成下一实例，当日纸、“今天”纸的已完成分组和过去日期小点都看不到这次完成，用户无法确认自己完成过。
+  - 强制点：`app/src/main/java/com/easytodo/wang/data/TaskCompletion.kt:TaskCompletion.complete` 生成推进任务与完成记录两条结果；`app/src/main/java/com/easytodo/wang/data/TaskRepository.kt:completeTask` 只在 `RecurrenceCalculator.nextOccurrence` 有结果时调用该函数。
+  - 代码索引：见 [features/本地任务管理/README.md](features/本地任务管理/README.md)
+  - 修订缘由：空 —— 未修订。
